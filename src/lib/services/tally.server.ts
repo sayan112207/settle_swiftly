@@ -42,10 +42,15 @@ import {
   type SyncCursors,
   type TallyTransport,
 } from "@/lib/tally/sync";
+import { pushWrite, type PendingWrite } from "@/lib/tally/writes";
 import { todayInTimezone } from "@/lib/services/dashboard-rules";
+import { z } from "zod";
 
 /** Pairing codes last ten minutes: long enough to install, short enough to leak harmlessly. */
 const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
+
+/** At most this many receipts are posted to Tally per sync pass. */
+const WRITES_PER_PASS = 20;
 
 /** The weekly reconcile, which finds vouchers deleted in Tally. */
 const RECONCILE_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
@@ -154,6 +159,73 @@ export async function syncNow(caller: Caller): Promise<SyncOutcome> {
     .maybeSingle();
   if (!live) throw new ApiError(409, "not_connected", "Connect Tally first.");
   return syncConnection(live.id);
+}
+
+const queueReceiptSchema = z.object({
+  payment_id: z.string().uuid(),
+  deposit_ledger: z.string().trim().min(1, "Choose the bank or cash ledger in Tally.").max(200),
+});
+
+/** Database refusals from `tally_queue_receipt`, in words. */
+const QUEUE_RECEIPT_ERRORS: Record<string, [number, string]> = {
+  forbidden: [404, "Payment not found."],
+  payment_already_in_tally: [409, "This payment came from Tally, so it's already there."],
+  deposit_ledger_required: [422, "Choose the bank or cash ledger in Tally."],
+  tally_not_connected: [409, "Connect Tally first."],
+  invoice_not_from_tally: [
+    409,
+    "Only payments on invoices that came from Tally can be posted to Tally.",
+  ],
+  currency_not_supported: [409, "Only rupee payments can be posted to Tally."],
+  write_exists: [409, "This payment is already waiting to go to Tally."],
+};
+
+/**
+ * Asks for a payment to be posted to Tally as a receipt. It waits for an owner
+ * or admin to approve it, then goes out on the next sync pass.
+ */
+export async function queueReceipt(caller: Caller, body: unknown): Promise<{ id: string }> {
+  const parsed = queueReceiptSchema.safeParse(body);
+  if (!parsed.success) throw validationError(parsed.error);
+  const { data, error } = await caller.supabase.rpc("tally_queue_receipt", {
+    p_payment: parsed.data.payment_id,
+    p_deposit_ledger: parsed.data.deposit_ledger,
+  });
+  if (error) {
+    const known = Object.entries(QUEUE_RECEIPT_ERRORS).find(([code]) =>
+      error.message.includes(code),
+    );
+    if (known) throw new ApiError(known[1][0], known[0], known[1][1]);
+    throw error;
+  }
+  return { id: data };
+}
+
+/** Approves a write-back. Owners and admins only; the database checks. */
+export async function approveWrite(caller: Caller, writeId: string): Promise<void> {
+  if (!z.string().uuid().safeParse(writeId).success) {
+    throw new ApiError(404, "not_found", "Not found.");
+  }
+  const { error } = await caller.supabase.rpc("tally_approve_write", { p_write: writeId });
+  if (!error) return;
+  if (error.message.includes("forbidden")) {
+    throw new ApiError(403, "forbidden", "Only workspace admins can approve posting to Tally.");
+  }
+  if (error.message.includes("write_not_awaiting_approval")) {
+    throw new ApiError(
+      409,
+      "not_awaiting_approval",
+      "This has already been approved or cancelled.",
+    );
+  }
+  if (error.code === "23505") {
+    throw new ApiError(
+      409,
+      "invoice_busy",
+      "Another receipt for this invoice is still on its way to Tally. Approve this one after it lands.",
+    );
+  }
+  throw error;
 }
 
 // ---------------------------------------------------------------------------
@@ -287,7 +359,7 @@ export type SyncOutcome = {
   connection_id: string;
   ok: boolean;
   kind: "full" | "incremental" | "none";
-  counts: Partial<Record<Exclude<keyof TallyBatchResult, "skipped">, number>>;
+  counts: Partial<Record<Exclude<keyof TallyBatchResult, "skipped"> | "writes_sent", number>>;
   skipped: TallySkip[];
   error: string | null;
 };
@@ -337,6 +409,13 @@ export async function syncConnection(connectionId: string): Promise<SyncOutcome>
   let runId: string | null = null;
   try {
     const company = await chooseCompany(connection, transport);
+    // Writes go first, so this pass's pull reads them back and confirms them.
+    outcome.counts.writes_sent = await pushApprovedWrites(
+      connection.org_id,
+      transport,
+      company,
+      today,
+    );
     const cursors = await readCursors(connectionId);
     const kind = cursors.voucher === 0 ? "full" : "incremental";
     runId = await startRun(connection.org_id, connectionId, kind);
@@ -378,6 +457,62 @@ export async function syncConnection(connectionId: string): Promise<SyncOutcome>
   }
   if (runId) await finishRun(runId, { ...outcome.counts, skipped: outcome.skipped }, outcome.error);
   return outcome;
+}
+
+/**
+ * Posts this org's approved receipts into Tally, oldest first. Each write's
+ * status is recorded as soon as Tally answers, so a pass that dies halfway
+ * leaves nothing ambiguous except the one write in flight, which is marked
+ * `unknown` and searched for before it is tried again.
+ */
+async function pushApprovedWrites(
+  orgId: string,
+  transport: TallyTransport,
+  company: string,
+  today: string,
+): Promise<number> {
+  const db = getAdminSupabase();
+  const { data: writes, error } = await db
+    .from("tally_writes")
+    .select("id, marker, status, payload")
+    .eq("org_id", orgId)
+    .eq("kind", "receipt")
+    .in("status", ["queued", "unknown"])
+    .order("approved_at", { ascending: true })
+    .limit(WRITES_PER_PASS);
+  if (error) throw error;
+
+  let sent = 0;
+  for (const write of writes ?? []) {
+    // Marked before the request: if we die mid-request, the next pass searches first.
+    await setWriteStatus(write.id, "unknown", null, "Sending to Tally.");
+    const outcome = await pushWrite(transport, company, write as PendingWrite, today);
+    if (outcome.status === "sent") {
+      sent += 1;
+      await setWriteStatus(write.id, "sent", outcome.voucherGuid, null);
+    } else {
+      await setWriteStatus(write.id, outcome.status, null, outcome.error);
+    }
+    // Tally isn't there: stop rather than mark every remaining write.
+    if (outcome.status === "queued") break;
+  }
+  return sent;
+}
+
+/** Records a write's progress. */
+async function setWriteStatus(
+  writeId: string,
+  status: "sent" | "failed" | "unknown" | "queued",
+  voucherGuid: string | null,
+  message: string | null,
+): Promise<void> {
+  const { error } = await getAdminSupabase().rpc("tally_set_write_status", {
+    p_write: writeId,
+    p_status: status,
+    ...(voucherGuid ? { p_voucher_guid: voucherGuid } : {}),
+    ...(message ? { p_error: message } : {}),
+  });
+  if (error) throw error;
 }
 
 /**

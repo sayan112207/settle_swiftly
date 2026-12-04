@@ -144,24 +144,73 @@ begin
 end $$;
 reset role;
 
--- 7. Write-back: an approved receipt coming back links to the payment it
--- mirrored instead of creating a second one.
+-- 7. Write-back: a member asks for a payment to go to Tally, an owner approves
+-- it, and the receipt coming back links to that payment instead of creating
+-- a second one.
 do $$
-declare v_inv uuid; v_pay uuid; v_write uuid;
+declare v_inv uuid; v_pay uuid; v_manual uuid;
 begin
   select id into v_inv from public.invoices where source_ref = 'V-2088';
-  insert into public.payments (org_id, invoice_id, amount, currency, paid_on)
-  values (current_setting('t.org')::uuid, v_inv, 50000, 'INR', '2026-11-25') returning id into v_pay;
-  insert into public.tally_writes (org_id, kind, invoice_id, payment_id, payload, marker)
-  values (current_setting('t.org')::uuid, 'receipt', v_inv, v_pay, '{}', '11111111-1111-4111-8111-111111111111')
-  returning id into v_write;
-  perform set_config('t.write', v_write::text, false);
+  insert into public.payments (org_id, invoice_id, amount, currency, paid_on, reference)
+  values (current_setting('t.org')::uuid, v_inv, 50000, 'INR', '2026-11-25', 'UTR 4417') returning id into v_pay;
   perform set_config('t.pay', v_pay::text, false);
+  -- A payment on an invoice that didn't come from Tally can't be posted there.
+  select p.id into v_manual from public.payments p join public.invoices i on i.id = p.invoice_id
+   where i.org_id = current_setting('t.org')::uuid and i.source <> 'tally' limit 1;
+  if v_manual is null then
+    insert into public.payments (org_id, invoice_id, amount, currency, paid_on)
+    select i.org_id, i.id, 1, 'INR', '2026-11-25' from public.invoices i
+     where i.org_id = current_setting('t.org')::uuid and i.source <> 'tally' limit 1
+    returning id into v_manual;
+  end if;
+  perform set_config('t.manual_pay', coalesce(v_manual::text, ''), false);
 end $$;
 
 set role authenticated;
+select set_config('request.jwt.claim.sub', current_setting('t.member'), false);
+do $$
+declare v_write uuid;
+begin
+  v_write := public.tally_queue_receipt(current_setting('t.pay')::uuid, ' HDFC Bank ');
+  perform set_config('t.write', v_write::text, false);
+  assert (select status from public.tally_writes where id = v_write) = 'awaiting_approval', 'not awaiting approval';
+  assert (select payload from public.tally_writes where id = v_write) = jsonb_build_object(
+    'date', '2026-11-25', 'party_ledger', 'Patel & Sons', 'deposit_ledger', 'HDFC Bank',
+    'bill_reference', 'INV-2088', 'amount', '50000.00', 'narration', 'Settle Swiftly UTR 4417'),
+    format('payload: %s', (select payload from public.tally_writes where id = v_write));
+  begin
+    perform public.tally_queue_receipt(current_setting('t.pay')::uuid, 'HDFC Bank');
+    raise exception 'queued the same payment twice';
+  exception when raise_exception then
+    if sqlerrm <> 'write_exists' then raise; end if;
+  end;
+  if current_setting('t.manual_pay') <> '' then
+    begin
+      perform public.tally_queue_receipt(current_setting('t.manual_pay')::uuid, 'HDFC Bank');
+      raise exception 'queued a payment on a non-Tally invoice';
+    exception when raise_exception then
+      if sqlerrm <> 'invoice_not_from_tally' then raise; end if;
+    end;
+  end if;
+  begin
+    perform public.tally_approve_write(v_write);
+    raise exception 'member approved a write';
+  exception when raise_exception then
+    if sqlerrm <> 'forbidden' then raise; end if;
+  end;
+end $$;
 select set_config('request.jwt.claim.sub', current_setting('t.owner'), false);
 select public.tally_approve_write(current_setting('t.write')::uuid);
+reset role;
+
+-- The sync job marks it sent; the next pull reads it back with the marker.
+set role service_role;
+do $$ begin
+  perform public.tally_set_write_status(current_setting('t.write')::uuid, 'sent');
+  assert (select attempts from public.tally_writes where id = current_setting('t.write')::uuid) = 1, 'attempts';
+  perform set_config('t.marker',
+    (select marker::text from public.tally_writes where id = current_setting('t.write')::uuid), false);
+end $$;
 reset role;
 
 set role service_role;
@@ -172,7 +221,7 @@ begin
     'payments', jsonb_build_array(jsonb_build_object(
       'source_ref', 'R-77#INV-2088', 'party_name', 'Patel & Sons', 'invoice_number', 'INV-2088',
       'amount', '50000.00', 'paid_on', '2026-11-25', 'reference', '', 'method', 'Receipt',
-      'write_marker', '11111111-1111-4111-8111-111111111111'))));
+      'write_marker', current_setting('t.marker')))));
   assert (v_counts ->> 'payments_linked')::int = 1, format('payments_linked: %s', v_counts);
   assert (v_counts ->> 'payments_created')::int = 0, format('duplicate payment: %s', v_counts);
   assert (select status from public.tally_writes where id = current_setting('t.write')::uuid) = 'confirmed',

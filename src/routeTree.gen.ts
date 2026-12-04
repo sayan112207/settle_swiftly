@@ -69,8 +69,10 @@ import { Route as ApiV1InternalTallyStatusRouteImport } from './routes/api/v1/in
 import { Route as ApiV1InternalTallySyncRouteImport } from './routes/api/v1/internal/tally/sync'
 import { Route as ApiV1AccountsAccountIdContactsIndexRouteImport } from './routes/api/v1/accounts/$accountId/contacts/index'
 import { Route as ApiV1AccountsAccountIdContactsContactIdRouteImport } from './routes/api/v1/accounts/$accountId/contacts/$contactId'
+import { Route as ApiV1IntegrationsTallyWritesIndexRouteImport } from './routes/api/v1/integrations/tally/writes/index'
 import { Route as ApiV1OutboxAlertsAlertIdDismissRouteImport } from './routes/api/v1/outbox/alerts/$alertId/dismiss'
 import { Route as ApiV1OutboxRemindersReminderIdCancelRouteImport } from './routes/api/v1/outbox/reminders/$reminderId/cancel'
+import { Route as ApiV1IntegrationsTallyWritesWriteIdApproveRouteImport } from './routes/api/v1/integrations/tally/writes/$writeId/approve'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -390,6 +392,12 @@ const ApiV1AccountsAccountIdContactsContactIdRoute =
     path: '/api/v1/accounts/$accountId/contacts/$contactId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1IntegrationsTallyWritesIndexRoute =
+  ApiV1IntegrationsTallyWritesIndexRouteImport.update({
+    id: '/api/v1/integrations/tally/writes/',
+    path: '/api/v1/integrations/tally/writes/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1OutboxAlertsAlertIdDismissRoute =
   ApiV1OutboxAlertsAlertIdDismissRouteImport.update({
     id: '/api/v1/outbox/alerts/$alertId/dismiss',
@@ -400,6 +408,12 @@ const ApiV1OutboxRemindersReminderIdCancelRoute =
   ApiV1OutboxRemindersReminderIdCancelRouteImport.update({
     id: '/api/v1/outbox/reminders/$reminderId/cancel',
     path: '/api/v1/outbox/reminders/$reminderId/cancel',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1IntegrationsTallyWritesWriteIdApproveRoute =
+  ApiV1IntegrationsTallyWritesWriteIdApproveRouteImport.update({
+    id: '/api/v1/integrations/tally/writes/$writeId/approve',
+    path: '/api/v1/integrations/tally/writes/$writeId/approve',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -466,6 +480,8 @@ export interface FileRoutesByFullPath {
   '/api/v1/outbox/alerts/$alertId/dismiss': typeof ApiV1OutboxAlertsAlertIdDismissRoute
   '/api/v1/outbox/reminders/$reminderId/cancel': typeof ApiV1OutboxRemindersReminderIdCancelRoute
   '/api/v1/accounts/$accountId/contacts/': typeof ApiV1AccountsAccountIdContactsIndexRoute
+  '/api/v1/integrations/tally/writes/': typeof ApiV1IntegrationsTallyWritesIndexRoute
+  '/api/v1/integrations/tally/writes/$writeId/approve': typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -526,6 +542,8 @@ export interface FileRoutesByTo {
   '/api/v1/outbox/alerts/$alertId/dismiss': typeof ApiV1OutboxAlertsAlertIdDismissRoute
   '/api/v1/outbox/reminders/$reminderId/cancel': typeof ApiV1OutboxRemindersReminderIdCancelRoute
   '/api/v1/accounts/$accountId/contacts': typeof ApiV1AccountsAccountIdContactsIndexRoute
+  '/api/v1/integrations/tally/writes': typeof ApiV1IntegrationsTallyWritesIndexRoute
+  '/api/v1/integrations/tally/writes/$writeId/approve': typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -591,6 +609,8 @@ export interface FileRoutesById {
   '/api/v1/outbox/alerts/$alertId/dismiss': typeof ApiV1OutboxAlertsAlertIdDismissRoute
   '/api/v1/outbox/reminders/$reminderId/cancel': typeof ApiV1OutboxRemindersReminderIdCancelRoute
   '/api/v1/accounts/$accountId/contacts/': typeof ApiV1AccountsAccountIdContactsIndexRoute
+  '/api/v1/integrations/tally/writes/': typeof ApiV1IntegrationsTallyWritesIndexRoute
+  '/api/v1/integrations/tally/writes/$writeId/approve': typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -657,6 +677,8 @@ export interface FileRouteTypes {
     | '/api/v1/outbox/alerts/$alertId/dismiss'
     | '/api/v1/outbox/reminders/$reminderId/cancel'
     | '/api/v1/accounts/$accountId/contacts/'
+    | '/api/v1/integrations/tally/writes/'
+    | '/api/v1/integrations/tally/writes/$writeId/approve'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -717,6 +739,8 @@ export interface FileRouteTypes {
     | '/api/v1/outbox/alerts/$alertId/dismiss'
     | '/api/v1/outbox/reminders/$reminderId/cancel'
     | '/api/v1/accounts/$accountId/contacts'
+    | '/api/v1/integrations/tally/writes'
+    | '/api/v1/integrations/tally/writes/$writeId/approve'
   id:
     | '__root__'
     | '/'
@@ -781,6 +805,8 @@ export interface FileRouteTypes {
     | '/api/v1/outbox/alerts/$alertId/dismiss'
     | '/api/v1/outbox/reminders/$reminderId/cancel'
     | '/api/v1/accounts/$accountId/contacts/'
+    | '/api/v1/integrations/tally/writes/'
+    | '/api/v1/integrations/tally/writes/$writeId/approve'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -823,6 +849,8 @@ export interface RootRouteChildren {
   ApiV1OutboxAlertsAlertIdDismissRoute: typeof ApiV1OutboxAlertsAlertIdDismissRoute
   ApiV1OutboxRemindersReminderIdCancelRoute: typeof ApiV1OutboxRemindersReminderIdCancelRoute
   ApiV1AccountsAccountIdContactsIndexRoute: typeof ApiV1AccountsAccountIdContactsIndexRoute
+  ApiV1IntegrationsTallyWritesIndexRoute: typeof ApiV1IntegrationsTallyWritesIndexRoute
+  ApiV1IntegrationsTallyWritesWriteIdApproveRoute: typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1247,6 +1275,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AccountsAccountIdContactsContactIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/integrations/tally/writes/': {
+      id: '/api/v1/integrations/tally/writes/'
+      path: '/api/v1/integrations/tally/writes'
+      fullPath: '/api/v1/integrations/tally/writes/'
+      preLoaderRoute: typeof ApiV1IntegrationsTallyWritesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/outbox/alerts/$alertId/dismiss': {
       id: '/api/v1/outbox/alerts/$alertId/dismiss'
       path: '/api/v1/outbox/alerts/$alertId/dismiss'
@@ -1259,6 +1294,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/outbox/reminders/$reminderId/cancel'
       fullPath: '/api/v1/outbox/reminders/$reminderId/cancel'
       preLoaderRoute: typeof ApiV1OutboxRemindersReminderIdCancelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/integrations/tally/writes/$writeId/approve': {
+      id: '/api/v1/integrations/tally/writes/$writeId/approve'
+      path: '/api/v1/integrations/tally/writes/$writeId/approve'
+      fullPath: '/api/v1/integrations/tally/writes/$writeId/approve'
+      preLoaderRoute: typeof ApiV1IntegrationsTallyWritesWriteIdApproveRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -1393,6 +1435,10 @@ const rootRouteChildren: RootRouteChildren = {
     ApiV1OutboxRemindersReminderIdCancelRoute,
   ApiV1AccountsAccountIdContactsIndexRoute:
     ApiV1AccountsAccountIdContactsIndexRoute,
+  ApiV1IntegrationsTallyWritesIndexRoute:
+    ApiV1IntegrationsTallyWritesIndexRoute,
+  ApiV1IntegrationsTallyWritesWriteIdApproveRoute:
+    ApiV1IntegrationsTallyWritesWriteIdApproveRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -242,7 +242,77 @@ begin
 end;
 $$;
 
--- Approves a queued write-back. Phase 2; nothing creates writes yet.
+-- Asks for a payment recorded here to be posted to Tally as a receipt. Any
+-- member can ask; an owner or admin approves (`tally_approve_write`). Only for
+-- invoices that came from Tally, since the receipt has to name the customer's
+-- Tally ledger and the bill. The payload is built here from our own records,
+-- so nothing the browser sends ends up in Tally except the deposit ledger.
+create or replace function public.tally_queue_receipt(p_payment uuid, p_deposit_ledger text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_payment public.payments;
+  v_invoice public.invoices;
+  v_account public.accounts;
+  v_id      uuid;
+begin
+  select * into v_payment from public.payments p where p.id = p_payment;
+  if v_payment.id is null or not app.is_org_member(v_payment.org_id) then
+    raise exception 'forbidden';
+  end if;
+  if v_payment.source = 'tally' then
+    raise exception 'payment_already_in_tally';
+  end if;
+  if nullif(btrim(p_deposit_ledger), '') is null or length(p_deposit_ledger) > 200 then
+    raise exception 'deposit_ledger_required';
+  end if;
+  if not exists (
+    select 1 from public.tally_connections c
+     where c.org_id = v_payment.org_id and c.revoked_at is null
+  ) then
+    raise exception 'tally_not_connected';
+  end if;
+
+  select * into v_invoice from public.invoices i where i.id = v_payment.invoice_id;
+  select * into v_account from public.accounts a where a.id = v_invoice.account_id;
+  if v_invoice.source <> 'tally' or v_account.source <> 'tally' then
+    raise exception 'invoice_not_from_tally';
+  end if;
+  if v_payment.currency <> 'INR' then
+    raise exception 'currency_not_supported';
+  end if;
+  if exists (
+    select 1 from public.tally_writes w
+     where w.payment_id = v_payment.id and w.status not in ('failed', 'cancelled')
+  ) then
+    raise exception 'write_exists';
+  end if;
+
+  insert into public.tally_writes (org_id, kind, invoice_id, payment_id, payload, created_by)
+  values (
+    v_payment.org_id, 'receipt', v_invoice.id, v_payment.id,
+    jsonb_build_object(
+      'date', v_payment.paid_on,
+      'party_ledger', v_account.name,
+      'deposit_ledger', btrim(p_deposit_ledger),
+      -- The bill's name in Tally: after the `#` in `<voucher guid>#<bill>`.
+      'bill_reference', coalesce(nullif(split_part(v_invoice.source_ref, '#', 2), ''), v_invoice.invoice_number),
+      'amount', to_char(v_payment.amount, 'FM999999999999990.00'),
+      'narration', left(concat_ws(' ', 'Settle Swiftly', nullif(v_payment.reference, '')), 200)
+    ),
+    auth.uid()
+  )
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+grant execute on function public.tally_queue_receipt(uuid, text) to authenticated;
+revoke execute on function public.tally_queue_receipt(uuid, text) from public, anon;
+
+-- Approves a write-back, which queues it for the next sync.
 create or replace function public.tally_approve_write(p_write uuid)
 returns void
 language plpgsql

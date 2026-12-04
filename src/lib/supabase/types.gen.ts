@@ -2041,6 +2041,10 @@ export type Database = {
         Args: { p_org: string }
         Returns: undefined
       }
+      tally_queue_receipt: {
+        Args: { p_deposit_ledger: string; p_payment: string }
+        Returns: string
+      }
       tally_redeem_pairing_code: {
         Args: {
           p_code_hash: string
