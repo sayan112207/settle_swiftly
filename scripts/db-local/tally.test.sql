@@ -73,7 +73,8 @@ declare
   v_batch jsonb := jsonb_build_object(
     'accounts', jsonb_build_array(
       jsonb_build_object('source_ref', 'L-PATEL', 'name', 'Patel & Sons', 'term_days', 30, 'email', 'AP@Patel.example'),
-      jsonb_build_object('source_ref', 'L-NORTH', 'name', 'Northline Creative', 'term_days', 45)
+      -- Phone only: the contact is created with email off.
+      jsonb_build_object('source_ref', 'L-NORTH', 'name', 'Northline Creative', 'term_days', 45, 'phone', '+91 80 4100 2200')
     ),
     'invoices', jsonb_build_array(
       jsonb_build_object('source_ref', 'V-2088', 'party_name', 'Patel & Sons', 'invoice_number', 'INV-2088',
@@ -103,7 +104,9 @@ begin
   v_counts := public.tally_apply_batch(current_setting('t.conn')::uuid, v_batch);
   assert (v_counts ->> 'accounts_linked')::int = 1, format('accounts_linked: %s', v_counts);
   assert (v_counts ->> 'accounts_created')::int = 1, format('accounts_created: %s', v_counts);
-  assert (v_counts ->> 'contacts_created')::int = 1, format('contacts_created: %s', v_counts);
+  assert (v_counts ->> 'contacts_created')::int = 2, format('contacts_created: %s', v_counts);
+  assert (select not c.channel_email from public.contacts c join public.accounts a on a.id = c.account_id where a.source_ref = 'L-NORTH'),
+    'phone-only contact has email switched on';
   assert (v_counts ->> 'invoices_linked')::int = 1, format('invoices_linked: %s', v_counts);
   assert (v_counts ->> 'invoices_created')::int = 5, format('invoices_created: %s', v_counts);
   assert (v_counts ->> 'payments_created')::int = 1, format('payments_created: %s', v_counts);

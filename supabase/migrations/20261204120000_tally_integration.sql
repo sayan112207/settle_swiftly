@@ -549,10 +549,13 @@ begin
     -- with none: contacts are ours to manage once they exist.
     if (nullif(btrim(v_item ->> 'email'), '') is not null or nullif(btrim(v_item ->> 'phone'), '') is not null)
        and not exists (select 1 from public.contacts c where c.account_id = v_account.id) then
-      insert into public.contacts (org_id, account_id, name, email, phone, priority)
+      -- Email is on only when there is an address (contacts_channel_reachable);
+      -- WhatsApp and SMS stay off until someone confirms the number.
+      insert into public.contacts (org_id, account_id, name, email, phone, priority, channel_email)
       values (
         v_org, v_account.id, 'Accounts',
-        lower(nullif(btrim(v_item ->> 'email'), '')), nullif(btrim(v_item ->> 'phone'), ''), 'P0'
+        lower(nullif(btrim(v_item ->> 'email'), '')), nullif(btrim(v_item ->> 'phone'), ''), 'P0',
+        nullif(btrim(v_item ->> 'email'), '') is not null
       );
       v_counts := jsonb_set(v_counts, '{contacts_created}', to_jsonb((v_counts ->> 'contacts_created')::int + 1));
     end if;
