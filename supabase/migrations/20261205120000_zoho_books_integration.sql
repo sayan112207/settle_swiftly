@@ -427,6 +427,7 @@ as $$
   select exists (select 1 from locked);
 $$;
 
+-- p_error '' means the pass ended without an error.
 create or replace function public.zoho_unlock(p_connection uuid, p_api_calls integer, p_error text)
 returns void
 language sql
@@ -438,8 +439,8 @@ as $$
          api_calls_today = case when c.api_calls_day = current_date
                                 then c.api_calls_today + p_api_calls else p_api_calls end,
          api_calls_day = current_date,
-         last_error = p_error,
-         last_synced_at = case when p_error is null then now() else c.last_synced_at end
+         last_error = nullif(p_error, ''),
+         last_synced_at = case when nullif(p_error, '') is null then now() else c.last_synced_at end
    where c.id = p_connection;
 $$;
 
