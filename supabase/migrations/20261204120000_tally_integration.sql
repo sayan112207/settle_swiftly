@@ -614,13 +614,17 @@ begin
   end loop;
 
   -- Deleted or cancelled in Tally ------------------------------------------
+  -- A loop, not `returning into`: one voucher can carry several bills.
   for v_item in select * from jsonb_array_elements(coalesce(p_batch -> 'voided', '[]'::jsonb)) loop
-    update public.invoices i
-       set status = 'void'
-     where i.org_id = v_org and i.source = 'tally' and i.source_ref = v_item #>> '{}'
-       and i.status <> 'void'
-    returning * into v_invoice;
-    if found then
+    for v_invoice in
+      update public.invoices i
+         set status = 'void'
+       where i.org_id = v_org and i.source = 'tally'
+         -- Voided entries are voucher GUIDs; an invoice's ref is `<GUID>#<bill>`.
+         and split_part(i.source_ref, '#', 1) = v_item #>> '{}'
+         and i.status <> 'void'
+      returning *
+    loop
       select * into v_account from public.accounts a where a.id = v_invoice.account_id;
       perform app.log_activity(
         v_account, 'invoice_edited',
@@ -628,7 +632,7 @@ begin
         'Deleted or cancelled in Tally, so it is no longer chased.', 'warn'
       );
       v_counts := jsonb_set(v_counts, '{invoices_voided}', to_jsonb((v_counts ->> 'invoices_voided')::int + 1));
-    end if;
+    end loop;
   end loop;
 
   -- Cursors move only with the batch they came from.

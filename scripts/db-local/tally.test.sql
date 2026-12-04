@@ -78,13 +78,18 @@ declare
     'invoices', jsonb_build_array(
       jsonb_build_object('source_ref', 'V-2088', 'party_name', 'Patel & Sons', 'invoice_number', 'INV-2088',
                          'amount', '118000.00', 'issue_date', '2026-09-03', 'due_date', '2026-10-03'),
-      jsonb_build_object('source_ref', 'V-2117', 'party_name', 'Northline Creative', 'invoice_number', 'INV-2117',
+      jsonb_build_object('source_ref', 'V-2117#INV-2117', 'party_name', 'Northline Creative', 'invoice_number', 'INV-2117',
                          'amount', '48000.00', 'issue_date', '2026-09-28', 'due_date', '2026-11-12'),
       -- Same number, two financial years.
       jsonb_build_object('source_ref', 'V-FY25-1', 'party_name', 'Northline Creative', 'invoice_number', '1',
                          'amount', '1000.00', 'issue_date', '2025-04-02', 'due_date', '2025-05-02'),
       jsonb_build_object('source_ref', 'V-FY26-1', 'party_name', 'Northline Creative', 'invoice_number', '1',
                          'amount', '2000.00', 'issue_date', '2026-04-02', 'due_date', '2026-05-02'),
+      -- One voucher, two bills.
+      jsonb_build_object('source_ref', 'V-MULTI#A-1', 'party_name', 'Northline Creative', 'invoice_number', 'A-1',
+                         'amount', '300.00', 'issue_date', '2026-06-02', 'due_date', '2026-07-02'),
+      jsonb_build_object('source_ref', 'V-MULTI#A-2', 'party_name', 'Northline Creative', 'invoice_number', 'A-2',
+                         'amount', '400.00', 'issue_date', '2026-06-02', 'due_date', '2026-07-02'),
       jsonb_build_object('source_ref', 'V-X', 'party_name', 'Nobody Ltd', 'invoice_number', 'INV-9',
                          'amount', '10.00', 'issue_date', '2026-04-02', 'due_date', '2026-05-02')
     ),
@@ -100,7 +105,7 @@ begin
   assert (v_counts ->> 'accounts_created')::int = 1, format('accounts_created: %s', v_counts);
   assert (v_counts ->> 'contacts_created')::int = 1, format('contacts_created: %s', v_counts);
   assert (v_counts ->> 'invoices_linked')::int = 1, format('invoices_linked: %s', v_counts);
-  assert (v_counts ->> 'invoices_created')::int = 3, format('invoices_created: %s', v_counts);
+  assert (v_counts ->> 'invoices_created')::int = 5, format('invoices_created: %s', v_counts);
   assert (v_counts ->> 'payments_created')::int = 1, format('payments_created: %s', v_counts);
   assert jsonb_array_length(v_counts -> 'skipped') = 1, format('skipped: %s', v_counts);
 
@@ -130,8 +135,12 @@ begin
   -- 6. Deleted in Tally: voided, logged.
   v_counts := public.tally_apply_batch(current_setting('t.conn')::uuid, '{"voided": ["V-2117"]}');
   assert (v_counts ->> 'invoices_voided')::int = 1, format('voided: %s', v_counts);
-  assert (select status from public.invoices where source_ref = 'V-2117') = 'void', 'invoice not void';
+  assert (select status from public.invoices where source_ref = 'V-2117#INV-2117') = 'void', 'invoice not void';
   assert exists (select 1 from public.activity_log where title = 'INV-2117 removed in Tally'), 'void not logged';
+
+  -- A voucher with two bills voids both.
+  v_counts := public.tally_apply_batch(current_setting('t.conn')::uuid, '{"voided": ["V-MULTI"]}');
+  assert (v_counts ->> 'invoices_voided')::int = 2, format('multi-bill void: %s', v_counts);
 end $$;
 reset role;
 
