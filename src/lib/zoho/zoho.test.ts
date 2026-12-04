@@ -362,15 +362,10 @@ describe("sync", () => {
     ]);
     expect(calls[3]?.params.get("date_start")).toBe("2025-04-01");
     expect(batches[0]?.cursors?.contacts?.backfill?.page).toBe(2);
-    expect(batches[1]?.cursors?.contacts).toEqual({
-      modified_since: startedAt.toISOString(),
-      backfill: null,
-    });
+    const fiveBefore = new Date(startedAt.getTime() - 5 * 60 * 1000).toISOString();
+    expect(batches[1]?.cursors?.contacts).toEqual({ modified_since: fiveBefore, backfill: null });
     expect(batches[2]?.cursors?.invoices?.backfill?.phase).toBe("recent");
-    expect(batches[3]?.cursors?.invoices).toEqual({
-      modified_since: startedAt.toISOString(),
-      backfill: null,
-    });
+    expect(batches[3]?.cursors?.invoices).toEqual({ modified_since: fiveBefore, backfill: null });
     expect(batches.flatMap((b) => b.invoices ?? []).length).toBe(5);
   });
 
@@ -402,7 +397,7 @@ describe("sync", () => {
     expect(calls[1]?.params.get("page")).toBe("2");
   });
 
-  test("incremental: modified since the cursor, less five minutes; cursor moves to the newest record", async () => {
+  test("incremental: modified since the cursor; the next cursor is this pass's start less five minutes", async () => {
     const { calls, fetchFn } = fakeZoho((call) =>
       call.path === "/contacts" ? { body: CONTACTS_PAGE_2 } : { body: INVOICES_UNPAID },
     );
@@ -411,13 +406,13 @@ describe("sync", () => {
       contacts: { modified_since: "2026-12-03T00:00:00.000Z", backfill: null },
       invoices: { modified_since: "2026-11-01T00:00:00.000Z", backfill: null },
     };
-    const batches = await collect(
-      pullZoho(client, { cursors, today: "2026-12-04", startedAt: new Date() }),
-    );
-    expect(calls[0]?.params.get("last_modified_time")).toBe("2026-12-02T23:55:00+0000");
+    const startedAt = new Date("2026-12-04T05:00:00Z");
+    const batches = await collect(pullZoho(client, { cursors, today: "2026-12-04", startedAt }));
+    expect(calls[0]?.params.get("last_modified_time")).toBe("2026-12-03T00:00:00+0000");
+    expect(calls[1]?.params.get("last_modified_time")).toBe("2026-11-01T00:00:00+0000");
     expect(calls.length).toBe(2);
-    expect(batches[0]?.cursors?.contacts?.modified_since).toBe("2026-12-03T13:10:00.000Z");
-    expect(batches[1]?.cursors?.invoices?.modified_since).toBe("2026-11-20T06:30:00.000Z");
+    expect(batches[0]?.cursors?.contacts?.modified_since).toBe("2026-12-04T04:55:00.000Z");
+    expect(batches[1]?.cursors?.invoices?.modified_since).toBe("2026-12-04T04:55:00.000Z");
   });
 
   test("reconcile voids only what Zoho no longer lists, and only after a full read", async () => {
@@ -473,14 +468,23 @@ describe("write-back", () => {
     expect(outcome).toEqual({ status: "failed", error: PAYMENT_TOO_LARGE.message });
   });
 
-  test("a 5xx on the POST is unknown, not retried blind", async () => {
+  test("a 5xx on the POST is looked up at once, never re-posted", async () => {
     const { calls, fetchFn } = fakeZoho(() => ({
       status: 502,
       body: { code: 1, message: "Bad gateway" },
     }));
     const outcome = await pushPayment(clientFor(fetchFn).client, write(), null);
     expect(outcome.status).toBe("unknown");
-    expect(calls.length).toBe(1);
+    expect(calls.map((c) => c.method)).toEqual(["POST", "GET", "GET", "GET"]);
+
+    const landed = fakeZoho((call) =>
+      call.method === "POST"
+        ? { status: 502, body: { code: 1, message: "Bad gateway" } }
+        : { body: PAYMENT_SEARCH_HIT },
+    );
+    const found = await pushPayment(clientFor(landed.fetchFn).client, write(), null);
+    expect(found).toEqual({ status: "confirmed", zohoPaymentId: "7700001" });
+    expect(landed.calls.map((c) => c.method)).toEqual(["POST", "GET"]);
   });
 
   test("an unknown write that landed is found by reference and not posted again", async () => {

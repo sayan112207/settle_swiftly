@@ -472,14 +472,16 @@ begin
     update public.payments p
        set source = 'zoho', source_ref = 'payment:' || p_zoho_payment_id
      where p.id = v_write.payment_id and p.source_ref is null;
-    perform app.zoho_resettle(v_write.invoice_id);
   end if;
+  perform app.zoho_resettle(v_write.invoice_id);
 end;
 $$;
 
 -- Keeps an invoice's "<id>#settled" payment equal to what Zoho says is settled,
--- less the payments we posted ourselves. Settled amount comes from the last
--- sync, stored on the row as `zoho_settled` in the batch apply below.
+-- less the payments of ours Zoho may already hold: those linked to a Zoho
+-- payment, and those whose write is `unknown` (posted, outcome unclear). Either
+-- way the invoice's paid total here then equals Zoho's. Settled amounts come
+-- from the last sync, kept in app.zoho_invoice_settled.
 create table app.zoho_invoice_settled (
   invoice_id   uuid primary key references public.invoices (id) on delete cascade,
   settled      numeric(15, 2) not null check (settled >= 0),
@@ -498,7 +500,8 @@ as $$
 declare
   v_invoice public.invoices;
   v_settled app.zoho_invoice_settled;
-  v_ours    numeric(15, 2);
+  v_linked  numeric(15, 2);
+  v_pending numeric(15, 2);
   v_rest    numeric(15, 2);
   v_ref     text;
 begin
@@ -509,15 +512,19 @@ begin
   end if;
   v_ref := v_invoice.source_ref || '#settled';
 
-  select coalesce(sum(p.amount), 0) into v_ours
+  select coalesce(sum(p.amount), 0) into v_linked
     from public.payments p
    where p.invoice_id = p_invoice and p.source = 'zoho' and p.source_ref like 'payment:%';
-  v_rest := v_settled.settled - v_ours;
+  select coalesce(sum(p.amount), 0) into v_pending
+    from public.payments p
+    join public.zoho_writes w on w.payment_id = p.id and w.status = 'unknown'
+   where p.invoice_id = p_invoice and p.source_ref is null;
+  v_rest := v_settled.settled - v_linked - v_pending;
 
   if v_rest <= 0 then
     delete from public.payments p
      where p.invoice_id = p_invoice and p.source = 'zoho' and p.source_ref = v_ref;
-    return case when v_rest < 0 then 'short' when found then 'removed' else 'none' end;
+    return case when v_settled.settled < v_linked then 'short' when found then 'removed' else 'none' end;
   end if;
 
   update public.payments p
@@ -829,10 +836,13 @@ begin
   -- A first contact from Zoho's email and phone, only for an account with none.
   if (nullif(btrim(p_item ->> 'email'), '') is not null or nullif(btrim(p_item ->> 'phone'), '') is not null)
      and not exists (select 1 from public.contacts c where c.account_id = v_account.id) then
-    insert into public.contacts (org_id, account_id, name, email, phone, priority)
+    -- Email is on only when there is an address (contacts_channel_reachable);
+    -- WhatsApp and SMS stay off until someone confirms the number.
+    insert into public.contacts (org_id, account_id, name, email, phone, priority, channel_email)
     values (
       p_org, v_account.id, coalesce(nullif(btrim(p_item ->> 'contact_person'), ''), 'Accounts'),
-      lower(nullif(btrim(p_item ->> 'email'), '')), nullif(btrim(p_item ->> 'phone'), ''), 'P0'
+      lower(nullif(btrim(p_item ->> 'email'), '')), nullif(btrim(p_item ->> 'phone'), ''), 'P0',
+      nullif(btrim(p_item ->> 'email'), '') is not null
     );
     io_counts := jsonb_set(io_counts, '{contacts_created}', to_jsonb((io_counts ->> 'contacts_created')::int + 1));
   end if;

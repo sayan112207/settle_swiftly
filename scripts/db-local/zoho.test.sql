@@ -103,7 +103,7 @@ begin
     'accounts', jsonb_build_array(
       jsonb_build_object('source_ref', '1001', 'name', 'Bluepeak Media LLP', 'term_days', 45,
                          'email', 'AP@bluepeak.example', 'phone', '+91 98450 11111', 'contact_person', 'Ritu Shah'),
-      jsonb_build_object('source_ref', '1002', 'name', 'Orchid Hotels', 'term_days', 30)
+      jsonb_build_object('source_ref', '1002', 'name', 'Orchid Hotels', 'term_days', 30, 'phone', '080 4100 2200')
     ),
     'invoices', jsonb_build_array(
       jsonb_build_object('source_ref', '9001', 'customer_ref', '1001', 'customer_name', 'Bluepeak Media LLP',
@@ -134,7 +134,9 @@ begin
   assert (v_counts ->> 'invoices_linked')::int = 1, format('invoices_linked: %s', v_counts);
   assert (v_counts ->> 'invoices_created')::int = 2, format('invoices_created: %s', v_counts);
   assert (v_counts ->> 'settled_changed')::int = 2, format('settled_changed: %s', v_counts);
-  assert (v_counts ->> 'contacts_created')::int = 1, format('contacts_created: %s', v_counts);
+  assert (v_counts ->> 'contacts_created')::int = 2, format('contacts_created: %s', v_counts);
+  assert (select not c.channel_email from public.contacts c join public.accounts a on a.id = c.account_id where a.source_ref = '1002'),
+    'phone-only contact has email switched on';
 
   assert (select amount from public.invoices where source_ref = '9001') = 59000, 'Zoho amount not taken';
   assert (select term_days from public.accounts where source_ref = '1001') = 45, 'terms not taken';
@@ -252,6 +254,18 @@ set role service_role;
 do $$
 declare v_counts jsonb;
 begin
+  -- Posted, outcome unclear, and it did land: Zoho shows 40,000 settled while
+  -- our payment of 40,000 is still unlinked. Counted once, not twice.
+  perform public.zoho_set_write_status(current_setting('t.write')::uuid, 'unknown', null, 'Bad gateway');
+  perform public.zoho_apply_batch(current_setting('t.conn')::uuid, jsonb_build_object(
+    'invoices', jsonb_build_array(
+      jsonb_build_object('source_ref', '9002', 'customer_ref', '1002', 'customer_name', 'Orchid Hotels',
+                         'invoice_number', 'INV-000118', 'issue_date', '2026-11-02', 'due_date', '2026-12-02',
+                         'amount', '118000.00', 'currency', 'INR', 'settled', '40000.00',
+                         'last_payment_date', '2026-12-04', 'status', 'partially_paid'))));
+  assert (select amount_paid from public.v_invoice_aging v join public.invoices i on i.id = v.invoice_id where i.source_ref = '9002') = 40000,
+    'an unknown write that landed is counted twice';
+
   perform public.zoho_set_write_status(current_setting('t.write')::uuid, 'confirmed', '7700001');
   assert (select source_ref from public.payments where id = current_setting('t.pay')::uuid) = 'payment:7700001',
     'payment not linked';

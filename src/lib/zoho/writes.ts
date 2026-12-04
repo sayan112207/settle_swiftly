@@ -96,6 +96,15 @@ export async function pushPayment(
         return { status: "failed", error: error.message.slice(0, 500) };
       }
     }
+    // The POST may have landed. Look straight away, so an uncertain write is
+    // usually settled in the same pass; if the lookup fails too, the next pass
+    // looks again before posting.
+    try {
+      const landed = await findPaymentByReference(client, write.reference);
+      if (landed) return { status: "confirmed", zohoPaymentId: landed };
+    } catch {
+      // Still unknown.
+    }
     return { status: "unknown", error: describe(error) };
   }
 }

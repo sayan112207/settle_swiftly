@@ -8,9 +8,11 @@
  * - First sync ("backfill"): page through everything relevant, saving the page
  *   reached in each batch. When the last page is done, `modified_since`
  *   becomes the time the backfill started.
- * - After that: everything modified since the cursor, less a few minutes of
- *   overlap. Zoho can't sort by modification time, so the new cursor is only
- *   written with the last page; applying a record twice changes nothing.
+ * - After that: everything modified since the cursor. After a complete read
+ *   the cursor becomes the pass's start less a few minutes (for clock skew
+ *   between us and Zoho, and writes Zoho hadn't committed yet). Zoho can't sort
+ *   by modification time, so the cursor is only written with the last page;
+ *   applying a record twice changes nothing.
  *
  * Invoices backfill in two phases: every unpaid invoice whatever its age, then
  * every invoice dated from the start of last financial year (paid ones too,
@@ -18,9 +20,9 @@
  */
 import type { ZohoBackfill, ZohoBatch } from "./batch";
 import type { ZohoClient } from "./client";
-import { laterOf, mapContacts, mapInvoices, toZohoTime } from "./map";
+import { mapContacts, mapInvoices, toZohoTime } from "./map";
 
-/** Re-read this much before the cursor, for clock skew and late commits. */
+/** How far behind the pass's start the next cursor is set. */
 export const OVERLAP_MS = 5 * 60 * 1000;
 
 /** Pages read per object per pass, so one pass stays short. */
@@ -60,7 +62,7 @@ export function previousFinancialYearStart(today: string): string {
 
 /** The modified-since filter for an incremental read. */
 function sinceParam(cursor: string): string {
-  return toZohoTime(new Date(Date.parse(cursor) - OVERLAP_MS));
+  return toZohoTime(new Date(cursor));
 }
 
 /** One sync pass. Yields a batch per page read. */
@@ -70,6 +72,8 @@ export async function* pullZoho(
 ): AsyncGenerator<ZohoBatch> {
   const maxPages = input.maxPages ?? MAX_PAGES_PER_PASS;
   const started = input.startedAt.toISOString();
+  // Where the next incremental read starts once this one completes.
+  const next = new Date(input.startedAt.getTime() - OVERLAP_MS).toISOString();
 
   // Contacts -----------------------------------------------------------------
   const contacts = input.cursors.contacts;
@@ -89,14 +93,16 @@ export async function* pullZoho(
         cursors: {
           contacts: hasMore
             ? { backfill: { ...backfill, page: page + 1 } }
-            : { modified_since: backfill.started, backfill: null },
+            : {
+                modified_since: new Date(Date.parse(backfill.started) - OVERLAP_MS).toISOString(),
+                backfill: null,
+              },
         },
       };
       if (!hasMore) break;
       page += 1;
     }
   } else {
-    let newest: string | null = contacts.modified_since;
     for (let page = 1; page <= maxPages; page += 1) {
       const { items, hasMore } = await client.page(
         "/contacts",
@@ -104,11 +110,9 @@ export async function* pullZoho(
         { filter_by: "Status.All", last_modified_time: sinceParam(contacts.modified_since) },
         page,
       );
-      const mapped = mapContacts(items);
-      newest = laterOf(newest, mapped.newest);
       yield {
-        accounts: mapped.accounts,
-        ...(!hasMore ? { cursors: { contacts: { modified_since: newest } } } : {}),
+        accounts: mapContacts(items).accounts,
+        ...(!hasMore ? { cursors: { contacts: { modified_since: next } } } : {}),
       };
       if (!hasMore) break;
     }
@@ -140,13 +144,17 @@ export async function* pullZoho(
         state = { ...state, phase: next.name, page: 1 };
         cursor = { invoices: { backfill: state } };
       } else {
-        cursor = { invoices: { modified_since: state.started, backfill: null } };
+        cursor = {
+          invoices: {
+            modified_since: new Date(Date.parse(state.started) - OVERLAP_MS).toISOString(),
+            backfill: null,
+          },
+        };
       }
       yield { invoices: mapInvoices(items).invoices, cursors: cursor };
       if (!hasMore && !next) break;
     }
   } else {
-    let newest: string | null = invoices.modified_since;
     for (let page = 1; page <= maxPages; page += 1) {
       const { items, hasMore } = await client.page(
         "/invoices",
@@ -154,11 +162,9 @@ export async function* pullZoho(
         { filter_by: "Status.All", last_modified_time: sinceParam(invoices.modified_since) },
         page,
       );
-      const mapped = mapInvoices(items);
-      newest = laterOf(newest, mapped.newest);
       yield {
-        invoices: mapped.invoices,
-        ...(!hasMore ? { cursors: { invoices: { modified_since: newest } } } : {}),
+        invoices: mapInvoices(items).invoices,
+        ...(!hasMore ? { cursors: { invoices: { modified_since: next } } } : {}),
       };
       if (!hasMore) break;
     }

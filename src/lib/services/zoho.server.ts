@@ -650,7 +650,7 @@ export async function syncConnection(connectionId: string): Promise<ZohoSyncOutc
     } else if (failure instanceof ZohoAuthError && failure.code === "reauth_required") {
       outcome.error = "Zoho Books needs to be connected again.";
     } else {
-      outcome.error = failure instanceof Error ? failure.message : "Sync failed.";
+      outcome.error = errorMessage(failure);
     }
   } finally {
     outcome.api_calls = client.calls;
@@ -662,6 +662,20 @@ export async function syncConnection(connectionId: string): Promise<ZohoSyncOutc
     });
   }
   return outcome;
+}
+
+/** A failure's message: Error, a Supabase error object, or a fallback. */
+function errorMessage(failure: unknown): string {
+  if (failure instanceof Error) return failure.message;
+  if (
+    failure &&
+    typeof failure === "object" &&
+    "message" in failure &&
+    typeof failure.message === "string"
+  ) {
+    return failure.message;
+  }
+  return "Sync failed.";
 }
 
 /** Validates and applies one batch, adding its counts to the outcome. */
