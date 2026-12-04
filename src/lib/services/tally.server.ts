@@ -1,0 +1,505 @@
+/**
+ * The Tally integration's server side: pairing a connector, reporting its
+ * state to Settings, and running sync passes through the gateway.
+ *
+ * Two kinds of caller:
+ * - Signed-in owners and admins, through `/api/v1/integrations/tally/*`. These
+ *   use the caller-bound client; the database functions check the role.
+ * - The connector and the gateway, which have no user session. Those paths use
+ *   the service-role client and the database functions granted only to it.
+ */
+
+import { getTallyGatewaySecret, getTallyGatewayUrl } from "@/lib/env.server";
+import { ApiError, type Caller, validationError } from "@/lib/services/api.server";
+import { getAdminSupabase } from "@/lib/supabase/admin-client.server";
+import type { Json } from "@/lib/supabase/types.gen";
+import {
+  tallyBatchResultSchema,
+  tallyBatchSchema,
+  type TallyBatch,
+  type TallyBatchResult,
+  type TallySkip,
+} from "@/lib/tally/batch";
+import { parseCompanies } from "@/lib/tally/map";
+import {
+  authenticateRequestSchema,
+  gatewayTallyReplySchema,
+  pairRequestSchema,
+  statusReportSchema,
+} from "@/lib/tally/protocol";
+import { companiesRequest } from "@/lib/tally/requests";
+import {
+  generateDeviceToken,
+  generatePairingCode,
+  normalizePairingCode,
+  sha256Hex,
+} from "@/lib/tally/secrets";
+import {
+  financialYearEnd,
+  indianFinancialYearStart,
+  pullTally,
+  reconcileTally,
+  type SyncCursors,
+  type TallyTransport,
+} from "@/lib/tally/sync";
+import { todayInTimezone } from "@/lib/services/dashboard-rules";
+
+/** Pairing codes last ten minutes: long enough to install, short enough to leak harmlessly. */
+const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
+
+/** The weekly reconcile, which finds vouchers deleted in Tally. */
+const RECONCILE_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
+
+// ---------------------------------------------------------------------------
+// Settings (signed-in owners and admins)
+// ---------------------------------------------------------------------------
+
+export type TallyStatus = {
+  connection: {
+    id: string;
+    machine_name: string | null;
+    connector_version: string | null;
+    online: boolean;
+    tally_reachable: boolean | null;
+    tally_company_name: string | null;
+    last_seen_at: string | null;
+    last_synced_at: string | null;
+    last_error: string | null;
+  } | null;
+  recent_runs: {
+    kind: string;
+    started_at: string;
+    finished_at: string | null;
+    counts: Json;
+    error: string | null;
+  }[];
+};
+
+/** A connector heard from within two heartbeats is online. */
+const ONLINE_WITHIN_MS = 2 * 60 * 1000;
+
+/** The org's live connection and its last few sync runs, for Settings. */
+export async function getTallyStatus(caller: Caller): Promise<TallyStatus> {
+  const { data: connection, error } = await caller.supabase
+    .from("tally_connections")
+    .select(
+      "id, machine_name, connector_version, tally_reachable, tally_company_name, last_seen_at, last_synced_at, last_error",
+    )
+    .eq("org_id", caller.orgId)
+    .is("revoked_at", null)
+    .maybeSingle();
+  if (error) throw error;
+  if (!connection) return { connection: null, recent_runs: [] };
+
+  const { data: runs, error: runsError } = await caller.supabase
+    .from("tally_sync_runs")
+    .select("kind, started_at, finished_at, counts, error")
+    .eq("connection_id", connection.id)
+    .order("started_at", { ascending: false })
+    .limit(5);
+  if (runsError) throw runsError;
+
+  const seen = connection.last_seen_at ? Date.parse(connection.last_seen_at) : 0;
+  return {
+    connection: { ...connection, online: Date.now() - seen < ONLINE_WITHIN_MS },
+    recent_runs: runs ?? [],
+  };
+}
+
+/** Creates a pairing code for this org. The code is returned once and stored hashed. */
+export async function createPairingCode(
+  caller: Caller,
+): Promise<{ code: string; expires_at: string }> {
+  const code = generatePairingCode();
+  const expiresAt = new Date(Date.now() + PAIRING_CODE_TTL_MS).toISOString();
+  const { error } = await caller.supabase.rpc("tally_create_pairing_code", {
+    p_org: caller.orgId,
+    p_code_hash: await sha256Hex(code),
+    p_expires_at: expiresAt,
+  });
+  if (error) throw error;
+  return { code: `${code.slice(0, 4)}-${code.slice(4)}`, expires_at: expiresAt };
+}
+
+/** Revokes the org's connector and closes its socket at the gateway. */
+export async function disconnectTally(caller: Caller): Promise<void> {
+  const { data: live } = await caller.supabase
+    .from("tally_connections")
+    .select("id")
+    .eq("org_id", caller.orgId)
+    .is("revoked_at", null)
+    .maybeSingle();
+  const { error } = await caller.supabase.rpc("tally_disconnect", { p_org: caller.orgId });
+  if (error) throw error;
+  if (live) await closeAtGateway(live.id, "revoked");
+}
+
+/** "Sync now" from Settings: owners and admins only. */
+export async function syncNow(caller: Caller): Promise<SyncOutcome> {
+  const { data: member, error } = await caller.supabase
+    .from("org_members")
+    .select("role")
+    .eq("org_id", caller.orgId)
+    .eq("user_id", caller.userId)
+    .maybeSingle();
+  if (error) throw error;
+  if (member?.role !== "owner" && member?.role !== "admin") {
+    throw new ApiError(403, "forbidden", "Only workspace admins can sync Tally.");
+  }
+  const { data: live } = await caller.supabase
+    .from("tally_connections")
+    .select("id")
+    .eq("org_id", caller.orgId)
+    .is("revoked_at", null)
+    .maybeSingle();
+  if (!live) throw new ApiError(409, "not_connected", "Connect Tally first.");
+  return syncConnection(live.id);
+}
+
+// ---------------------------------------------------------------------------
+// Connector and gateway (no session)
+// ---------------------------------------------------------------------------
+
+/** `POST /api/v1/connector/pair`: swaps a pairing code for a device token. */
+export async function redeemPairing(body: unknown): Promise<{
+  device_token: string;
+  connection_id: string;
+  gateway_url: string;
+}> {
+  const parsed = pairRequestSchema.safeParse(body);
+  if (!parsed.success) throw validationError(parsed.error);
+  const token = generateDeviceToken();
+  const { data, error } = await getAdminSupabase().rpc("tally_redeem_pairing_code", {
+    p_code_hash: await sha256Hex(normalizePairingCode(parsed.data.code)),
+    p_token_hash: await sha256Hex(token),
+    p_machine_name: parsed.data.machine_name,
+    p_connector_version: parsed.data.connector_version,
+  });
+  if (error) {
+    if (error.message.includes("pairing_code_invalid")) {
+      throw new ApiError(
+        422,
+        "pairing_code_invalid",
+        "That code didn't work. Codes last 10 minutes and work once; create a new one in Settings.",
+      );
+    }
+    throw error;
+  }
+  const row = data?.[0];
+  if (!row) throw new Error("tally_redeem_pairing_code returned no row");
+  return {
+    device_token: token,
+    connection_id: row.connection_id,
+    gateway_url: `${getTallyGatewayUrl().replace(/^http/, "ws")}/connect`,
+  };
+}
+
+/** The gateway asks who a device token belongs to before accepting a socket. */
+export async function authenticateDevice(
+  body: unknown,
+): Promise<{ connection_id: string; org_id: string }> {
+  const parsed = authenticateRequestSchema.safeParse(body);
+  if (!parsed.success) throw validationError(parsed.error);
+  const { data, error } = await getAdminSupabase().rpc("tally_connection_for_token", {
+    p_token_hash: await sha256Hex(parsed.data.token),
+  });
+  if (error) throw error;
+  const row = data?.[0];
+  if (!row) throw new ApiError(401, "unauthorized", "This connector has been disconnected.");
+  return row;
+}
+
+/** The gateway relays what the connector said about itself and Tally. */
+export async function recordConnectorStatus(body: unknown): Promise<void> {
+  const parsed = statusReportSchema.safeParse(body);
+  if (!parsed.success) throw validationError(parsed.error);
+  const { connection_id: connectionId, ...status } = parsed.data;
+  const { error } = await getAdminSupabase().rpc("tally_touch_connection", {
+    p_connection: connectionId,
+    p_status: status,
+  });
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------------------
+// Gateway client
+// ---------------------------------------------------------------------------
+
+/** Tally (or the path to it) couldn't answer. `code` says which part failed. */
+export class TallyTransportError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "TallyTransportError";
+  }
+}
+
+/** Sends XML to Tally through the gateway and the connection's connector. */
+export function gatewayTransport(connectionId: string): TallyTransport {
+  return async (xml) => {
+    const response = await fetch(`${getTallyGatewayUrl()}/connections/${connectionId}/tally`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${getTallyGatewaySecret()}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ body: xml }),
+      signal: AbortSignal.timeout(90_000),
+    });
+    const reply = gatewayTallyReplySchema.safeParse(await response.json().catch(() => null));
+    if (!reply.success) {
+      throw new TallyTransportError("gateway_error", `The gateway answered ${response.status}.`);
+    }
+    if (!reply.data.ok)
+      throw new TallyTransportError(reply.data.error.code, reply.data.error.message);
+    if (reply.data.status !== 200) {
+      throw new TallyTransportError("http_error", `Tally answered HTTP ${reply.data.status}.`);
+    }
+    return reply.data.body;
+  };
+}
+
+/** Tells the gateway to drop a connector's socket. Best effort. */
+async function closeAtGateway(connectionId: string, reason: "revoked" | "replaced"): Promise<void> {
+  try {
+    await fetch(`${getTallyGatewayUrl()}/connections/${connectionId}/close`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${getTallyGatewaySecret()}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ reason }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (error) {
+    // The token is already revoked; the gateway re-checks it on reconnect.
+    console.warn("[tally] close at gateway failed", error);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Sync
+// ---------------------------------------------------------------------------
+
+export type SyncOutcome = {
+  connection_id: string;
+  ok: boolean;
+  kind: "full" | "incremental" | "none";
+  counts: Partial<Record<Exclude<keyof TallyBatchResult, "skipped">, number>>;
+  skipped: TallySkip[];
+  error: string | null;
+};
+
+/** The cron entry point: one pass for every live connection, one after another. */
+export async function syncAllConnections(): Promise<SyncOutcome[]> {
+  const { data, error } = await getAdminSupabase()
+    .from("tally_connections")
+    .select("id")
+    .is("revoked_at", null);
+  if (error) throw error;
+  const outcomes: SyncOutcome[] = [];
+  for (const { id } of data ?? []) outcomes.push(await syncConnection(id));
+  return outcomes;
+}
+
+/**
+ * One sync pass for one connection: pick the company, pull what changed,
+ * apply it batch by batch, and record the run. Never throws for a Tally-side
+ * problem; that is recorded on the connection and the run instead.
+ */
+export async function syncConnection(connectionId: string): Promise<SyncOutcome> {
+  const db = getAdminSupabase();
+  const outcome: SyncOutcome = {
+    connection_id: connectionId,
+    ok: false,
+    kind: "none",
+    counts: {},
+    skipped: [],
+    error: null,
+  };
+
+  const { data: connection, error } = await db
+    .from("tally_connections")
+    .select("id, org_id, tally_company_guid, tally_company_name, orgs(timezone)")
+    .eq("id", connectionId)
+    .is("revoked_at", null)
+    .maybeSingle();
+  if (error) throw error;
+  if (!connection) return { ...outcome, error: "Not connected." };
+
+  const timezone =
+    (connection.orgs as unknown as { timezone: string } | null)?.timezone ?? "Asia/Kolkata";
+  const today = todayInTimezone(timezone);
+  const transport = gatewayTransport(connectionId);
+
+  let runId: string | null = null;
+  try {
+    const company = await chooseCompany(connection, transport);
+    const cursors = await readCursors(connectionId);
+    const kind = cursors.voucher === 0 ? "full" : "incremental";
+    runId = await startRun(connection.org_id, connectionId, kind);
+    outcome.kind = kind;
+
+    const pass = await pullTally(transport, { company, cursors, today });
+    outcome.skipped.push(...pass.skipped);
+    for (const batch of pass.batches) await applyBatch(connectionId, batch, outcome);
+
+    if (await reconcileDue(connectionId)) {
+      const reconcileRun = await startRun(connection.org_id, connectionId, "reconcile");
+      const known = await knownVoucherRefs(connection.org_id, indianFinancialYearStart(today));
+      await applyBatch(
+        connectionId,
+        await reconcileTally(transport, { company, today, known }),
+        outcome,
+      );
+      await finishRun(reconcileRun, {}, null);
+    }
+
+    if (pass.billWiseOff.length > 0) {
+      outcome.skipped.push({
+        kind: "account",
+        ref: pass.billWiseOff.slice(0, 5).join(", "),
+        reason:
+          "Bill-by-bill is off for these ledgers in Tally, so their invoices can't be read one by one.",
+      });
+    }
+    outcome.ok = true;
+  } catch (failure) {
+    outcome.error =
+      failure instanceof TallyTransportError || failure instanceof Error
+        ? failure.message
+        : "The sync failed.";
+    await db.rpc("tally_touch_connection", {
+      p_connection: connectionId,
+      p_status: { last_error: outcome.error },
+    });
+  }
+  if (runId) await finishRun(runId, { ...outcome.counts, skipped: outcome.skipped }, outcome.error);
+  return outcome;
+}
+
+/**
+ * The company to sync. First time: the one company open in Tally, which is
+ * then remembered. After that: the remembered company must be open, or the
+ * pass stops rather than read another company's books.
+ */
+async function chooseCompany(
+  connection: { id: string; tally_company_guid: string | null; tally_company_name: string | null },
+  transport: TallyTransport,
+): Promise<string> {
+  const companies = parseCompanies(await transport(companiesRequest()));
+  if (connection.tally_company_guid) {
+    const match = companies.find((company) => company.guid === connection.tally_company_guid);
+    if (!match) {
+      throw new TallyTransportError(
+        "wrong_company",
+        `Tally has a different company open. Open ${connection.tally_company_name ?? "the connected company"} to sync.`,
+      );
+    }
+    return match.name;
+  }
+  if (companies.length !== 1) {
+    throw new TallyTransportError(
+      "choose_company",
+      companies.length === 0
+        ? "No company is open in Tally. Open the company to connect."
+        : "Several companies are open in Tally. For the first sync, open only the one to connect.",
+    );
+  }
+  const [only] = companies as [(typeof companies)[number]];
+  const { error } = await getAdminSupabase().rpc("tally_touch_connection", {
+    p_connection: connection.id,
+    p_status: { tally_company_guid: only.guid, tally_company_name: only.name },
+  });
+  if (error) throw error;
+  return only.name;
+}
+
+/** The connection's alteration cursors; zero when it has never synced. */
+async function readCursors(connectionId: string): Promise<SyncCursors> {
+  const { data, error } = await getAdminSupabase()
+    .from("tally_sync_cursors")
+    .select("object_type, last_alter_id")
+    .eq("connection_id", connectionId);
+  if (error) throw error;
+  const cursor = (type: string) =>
+    data?.find((row) => row.object_type === type)?.last_alter_id ?? 0;
+  return { ledger: cursor("ledger"), voucher: cursor("voucher") };
+}
+
+/** Validates a batch and applies it in one transaction, adding to the outcome's counts. */
+async function applyBatch(connectionId: string, batch: TallyBatch, outcome: SyncOutcome) {
+  const parsed = tallyBatchSchema.parse(batch);
+  const { data, error } = await getAdminSupabase().rpc("tally_apply_batch", {
+    p_connection: connectionId,
+    p_batch: parsed as unknown as Json,
+  });
+  if (error) throw error;
+  const result = tallyBatchResultSchema.parse(data);
+  const { skipped, ...counts } = result;
+  for (const [key, value] of Object.entries(counts) as [keyof typeof counts, number][]) {
+    outcome.counts[key] = (outcome.counts[key] ?? 0) + value;
+  }
+  outcome.skipped.push(
+    ...skipped.map((skip) => ({
+      kind: (skip.kind === "account" || skip.kind === "payment"
+        ? skip.kind
+        : "invoice") as TallySkip["kind"],
+      ref: skip.ref,
+      reason: skip.reason,
+    })),
+  );
+}
+
+/** Opens a sync-run row and returns its id. */
+async function startRun(
+  orgId: string,
+  connectionId: string,
+  kind: "full" | "incremental" | "reconcile",
+): Promise<string> {
+  const { data, error } = await getAdminSupabase()
+    .from("tally_sync_runs")
+    .insert({ org_id: orgId, connection_id: connectionId, kind })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return data.id;
+}
+
+/** Closes a sync-run row with what it did. */
+async function finishRun(runId: string, counts: Record<string, unknown>, error: string | null) {
+  await getAdminSupabase()
+    .from("tally_sync_runs")
+    .update({ finished_at: new Date().toISOString(), counts: counts as Json, error })
+    .eq("id", runId);
+}
+
+/** True when the last successful reconcile is over a week old. */
+async function reconcileDue(connectionId: string): Promise<boolean> {
+  const { data } = await getAdminSupabase()
+    .from("tally_sync_runs")
+    .select("started_at")
+    .eq("connection_id", connectionId)
+    .eq("kind", "reconcile")
+    .is("error", null)
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return !data || Date.now() - Date.parse(data.started_at) > RECONCILE_EVERY_MS;
+}
+
+/** Our Tally invoice refs dated in the current financial year. */
+async function knownVoucherRefs(orgId: string, yearStart: string): Promise<string[]> {
+  const { data, error } = await getAdminSupabase()
+    .from("invoices")
+    .select("source_ref")
+    .eq("org_id", orgId)
+    .eq("source", "tally")
+    .neq("status", "void")
+    .gte("issue_date", yearStart)
+    .lte("issue_date", financialYearEnd(yearStart));
+  if (error) throw error;
+  return (data ?? []).map((row) => row.source_ref).filter((ref): ref is string => ref !== null);
+}
