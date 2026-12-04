@@ -17,6 +17,10 @@ import { PRODUCT_NAME } from "@/lib/brand";
 import { formatINR } from "@/lib/format";
 import { parseDelimitedInvoices, type ParsedInvoiceRow } from "@/lib/parsers/invoice-import";
 import {
+  looksLikeTallyBillsReceivable,
+  parseTallyBillsReceivable,
+} from "@/lib/parsers/tally-bills-receivable";
+import {
   addEntriesSearchSchema,
   invoiceDraftPendingAccountSchema,
   invoiceDraftSchema,
@@ -96,6 +100,7 @@ function AddEntriesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [paste, setPaste] = useState("");
   const [parseError, setParseError] = useState<string | null>(null);
+  const [importNotice, setImportNotice] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ invoices: number; accounts: CreatedAccount[] } | null>(null);
   const accountsQuery = useQuery({
     queryKey: accountsQueryKeys.list({ sort: "name", dir: "asc" }),
@@ -290,9 +295,25 @@ function AddEntriesPage() {
     setSaved(null);
   }
 
-  /** Parses raw CSV/paste text with the given delimiter and adds the resulting rows as drafts, surfacing any parse error. */
+  /**
+   * Parses raw CSV/paste text with the given delimiter and adds the resulting
+   * rows as drafts, surfacing any parse error. A Tally Bills Receivable export
+   * is recognised by its header and read with the Tally parser; anything else
+   * goes through the generic importer.
+   */
   function parseInput(value: string, delimiter: "," | "\t") {
+    setImportNotice(null);
     try {
+      if (looksLikeTallyBillsReceivable(value, delimiter)) {
+        const result = parseTallyBillsReceivable(value, delimiter);
+        if (result.rows.length === 0) {
+          setParseError("This Tally export has no open bills to import.");
+          return;
+        }
+        addParsedRows(result.rows);
+        setImportNotice(tallyImportNotice(result.rows.length, result.skipped));
+        return;
+      }
       addParsedRows(parseDelimitedInvoices(value, delimiter));
     } catch (error) {
       setParseError(error instanceof Error ? error.message : "The file couldn't be parsed.");
@@ -422,6 +443,14 @@ function AddEntriesPage() {
       ) : null}
       {!accountsQuery.isPending && !accountsQuery.error && mode === "paste" ? (
         <PastePanel value={paste} onChange={setPaste} onParse={() => parseInput(paste, "\t")} />
+      ) : null}
+      {importNotice ? (
+        <p
+          role="status"
+          className="rounded-card border border-hairline bg-subtle p-4 text-body text-fg"
+        >
+          {importNotice}
+        </p>
       ) : null}
       {parseError ? (
         <p
@@ -612,6 +641,10 @@ function UploadPanel({
       <p className="mt-1 text-prose text-fg-soft">
         Up to 500 rows or 5 MB. Include account, invoice number, amount, invoice date, and due date.
         Customers you haven't billed before are added as you save.
+      </p>
+      <p className="mt-2 text-prose text-fg-soft">
+        From Tally: open Bills Receivable, press Export, and choose ASCII (Comma delimited). Upload
+        that file as it is.
       </p>
       <input
         ref={inputRef}
@@ -913,4 +946,20 @@ function validateDraft(
   if (key !== null && drafts.some((draft) => invoiceKey(draft) === key))
     errors.push("Duplicate invoice number in this import.");
   return [...new Set(errors)];
+}
+
+/**
+ * The line shown after a Tally export is read: how many bills came in, and
+ * how many were left out with the first few reasons, so nothing disappears
+ * silently.
+ */
+function tallyImportNotice(count: number, skipped: { line: number; reason: string }[]): string {
+  const read = `Read ${count} open ${count === 1 ? "bill" : "bills"} from a Tally Bills Receivable export. Amounts are what's still owed on each bill.`;
+  if (skipped.length === 0) return read;
+  const shown = skipped
+    .slice(0, 3)
+    .map((entry) => `line ${entry.line}: ${entry.reason}`)
+    .join(" ");
+  const more = skipped.length > 3 ? ` And ${skipped.length - 3} more.` : "";
+  return `${read} Skipped ${skipped.length}: ${shown}${more}`;
 }
