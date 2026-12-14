@@ -88,6 +88,8 @@ export type Database = {
           send_window_days: string[] | null
           send_window_mode: string
           send_window_opens: string | null
+          source: Database["public"]["Enums"]["record_source"]
+          source_ref: string | null
           stop_note: string | null
           stop_reason: string | null
           tds_rate: number | null
@@ -120,6 +122,8 @@ export type Database = {
           send_window_days?: string[] | null
           send_window_mode?: string
           send_window_opens?: string | null
+          source?: Database["public"]["Enums"]["record_source"]
+          source_ref?: string | null
           stop_note?: string | null
           stop_reason?: string | null
           tds_rate?: number | null
@@ -152,6 +156,8 @@ export type Database = {
           send_window_days?: string[] | null
           send_window_mode?: string
           send_window_opens?: string | null
+          source?: Database["public"]["Enums"]["record_source"]
+          source_ref?: string | null
           stop_note?: string | null
           stop_reason?: string | null
           tds_rate?: number | null
@@ -1203,6 +1209,8 @@ export type Database = {
           promise_broken_count: number
           promised_at: string | null
           promised_date: string | null
+          source: Database["public"]["Enums"]["record_source"]
+          source_ref: string | null
           status: Database["public"]["Enums"]["invoice_status"]
           updated_at: string
         }
@@ -1223,6 +1231,8 @@ export type Database = {
           promise_broken_count?: number
           promised_at?: string | null
           promised_date?: string | null
+          source?: Database["public"]["Enums"]["record_source"]
+          source_ref?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           updated_at?: string
         }
@@ -1243,6 +1253,8 @@ export type Database = {
           promise_broken_count?: number
           promised_at?: string | null
           promised_date?: string | null
+          source?: Database["public"]["Enums"]["record_source"]
+          source_ref?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           updated_at?: string
         }
@@ -1337,6 +1349,8 @@ export type Database = {
           org_id: string
           paid_on: string
           reference: string | null
+          source: Database["public"]["Enums"]["record_source"]
+          source_ref: string | null
         }
         Insert: {
           amount: number
@@ -1348,6 +1362,8 @@ export type Database = {
           org_id: string
           paid_on?: string
           reference?: string | null
+          source?: Database["public"]["Enums"]["record_source"]
+          source_ref?: string | null
         }
         Update: {
           amount?: number
@@ -1359,6 +1375,8 @@ export type Database = {
           org_id?: string
           paid_on?: string
           reference?: string | null
+          source?: Database["public"]["Enums"]["record_source"]
+          source_ref?: string | null
         }
         Relationships: [
           {
@@ -1566,6 +1584,204 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      tally_connections: {
+        Row: {
+          connector_version: string | null
+          created_at: string
+          created_by: string | null
+          device_token_hash: string
+          id: string
+          last_error: string | null
+          last_seen_at: string | null
+          last_synced_at: string | null
+          machine_name: string | null
+          org_id: string
+          revoked_at: string | null
+          tally_company_guid: string | null
+          tally_company_name: string | null
+          tally_reachable: boolean | null
+          tally_version: string | null
+          updated_at: string
+        }
+        Insert: {
+          connector_version?: string | null
+          created_at?: string
+          created_by?: string | null
+          device_token_hash: string
+          id?: string
+          last_error?: string | null
+          last_seen_at?: string | null
+          last_synced_at?: string | null
+          machine_name?: string | null
+          org_id: string
+          revoked_at?: string | null
+          tally_company_guid?: string | null
+          tally_company_name?: string | null
+          tally_reachable?: boolean | null
+          tally_version?: string | null
+          updated_at?: string
+        }
+        Update: {
+          connector_version?: string | null
+          created_at?: string
+          created_by?: string | null
+          device_token_hash?: string
+          id?: string
+          last_error?: string | null
+          last_seen_at?: string | null
+          last_synced_at?: string | null
+          machine_name?: string | null
+          org_id?: string
+          revoked_at?: string | null
+          tally_company_guid?: string | null
+          tally_company_name?: string | null
+          tally_reachable?: boolean | null
+          tally_version?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      tally_pairing_codes: {
+        Row: {
+          code_hash: string
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          org_id: string
+          used_at: string | null
+        }
+        Insert: {
+          code_hash: string
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          org_id: string
+          used_at?: string | null
+        }
+        Update: {
+          code_hash?: string
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          org_id?: string
+          used_at?: string | null
+        }
+        Relationships: []
+      }
+      tally_sync_cursors: {
+        Row: {
+          connection_id: string
+          last_alter_id: number
+          object_type: string
+          updated_at: string
+        }
+        Insert: {
+          connection_id: string
+          last_alter_id?: number
+          object_type: string
+          updated_at?: string
+        }
+        Update: {
+          connection_id?: string
+          last_alter_id?: number
+          object_type?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      tally_sync_runs: {
+        Row: {
+          connection_id: string
+          counts: Json
+          error: string | null
+          finished_at: string | null
+          id: string
+          kind: string
+          org_id: string
+          started_at: string
+        }
+        Insert: {
+          connection_id: string
+          counts?: Json
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          kind: string
+          org_id: string
+          started_at?: string
+        }
+        Update: {
+          connection_id?: string
+          counts?: Json
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          kind?: string
+          org_id?: string
+          started_at?: string
+        }
+        Relationships: []
+      }
+      tally_writes: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          attempts: number
+          created_at: string
+          created_by: string | null
+          id: string
+          invoice_id: string
+          kind: Database["public"]["Enums"]["tally_write_kind"]
+          last_error: string | null
+          marker: string
+          org_id: string
+          payload: Json
+          payment_id: string | null
+          status: Database["public"]["Enums"]["tally_write_status"]
+          tally_voucher_guid: string | null
+          updated_at: string
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          attempts?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invoice_id: string
+          kind: Database["public"]["Enums"]["tally_write_kind"]
+          last_error?: string | null
+          marker?: string
+          org_id: string
+          payload: Json
+          payment_id?: string | null
+          status?: Database["public"]["Enums"]["tally_write_status"]
+          tally_voucher_guid?: string | null
+          updated_at?: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          attempts?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invoice_id?: string
+          kind?: Database["public"]["Enums"]["tally_write_kind"]
+          last_error?: string | null
+          marker?: string
+          org_id?: string
+          payload?: Json
+          payment_id?: string | null
+          status?: Database["public"]["Enums"]["tally_write_status"]
+          tally_voucher_guid?: string | null
+          updated_at?: string
+        }
+        Relationships: []
       }
       waitlist: {
         Row: {
@@ -1802,6 +2018,58 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      tally_apply_batch: {
+        Args: { p_batch: Json; p_connection: string }
+        Returns: Json
+      }
+      tally_approve_write: {
+        Args: { p_write: string }
+        Returns: undefined
+      }
+      tally_connection_for_token: {
+        Args: { p_token_hash: string }
+        Returns: {
+          connection_id: string
+          org_id: string
+        }[]
+      }
+      tally_create_pairing_code: {
+        Args: { p_code_hash: string; p_expires_at: string; p_org: string }
+        Returns: string
+      }
+      tally_disconnect: {
+        Args: { p_org: string }
+        Returns: undefined
+      }
+      tally_queue_receipt: {
+        Args: { p_deposit_ledger: string; p_payment: string }
+        Returns: string
+      }
+      tally_redeem_pairing_code: {
+        Args: {
+          p_code_hash: string
+          p_connector_version: string
+          p_machine_name: string
+          p_token_hash: string
+        }
+        Returns: {
+          connection_id: string
+          org_id: string
+        }[]
+      }
+      tally_set_write_status: {
+        Args: {
+          p_error?: string
+          p_status: Database["public"]["Enums"]["tally_write_status"]
+          p_voucher_guid?: string
+          p_write: string
+        }
+        Returns: undefined
+      }
+      tally_touch_connection: {
+        Args: { p_connection: string; p_status: Json }
+        Returns: undefined
+      }
     }
     Enums: {
       contact_channel: "email" | "whatsapp" | "sms"
@@ -1819,6 +2087,9 @@ export type Database = {
       org_role: "owner" | "admin" | "member"
       reminder_status: "scheduled" | "sent" | "failed" | "cancelled"
       reminder_tone: "gentle" | "standard" | "firm"
+      record_source: "manual" | "import" | "tally" | "zoho"
+      tally_write_kind: "receipt" | "credit_note" | "debit_note"
+      tally_write_status: "awaiting_approval" | "queued" | "sent" | "confirmed" | "failed" | "unknown" | "cancelled"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1962,6 +2233,9 @@ export const Constants = {
       org_role: ["owner", "admin", "member"],
       reminder_status: ["scheduled", "sent", "failed", "cancelled"],
       reminder_tone: ["gentle", "standard", "firm"],
+      record_source: ["manual", "import", "tally", "zoho"],
+      tally_write_kind: ["receipt", "credit_note", "debit_note"],
+      tally_write_status: ["awaiting_approval", "queued", "sent", "confirmed", "failed", "unknown", "cancelled"],
     },
   },
 } as const
