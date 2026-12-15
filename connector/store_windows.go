@@ -47,7 +47,7 @@ func newTokenStore() TokenStore { return winStore{} }
 
 // Load returns "" when no token is stored.
 func (winStore) Load() (string, error) {
-	target, err := syscall.UTF16PtrFromString(credentialTarget)
+	target, err := syscall.UTF16PtrFromString(credentialTarget())
 	if err != nil {
 		return "", err
 	}
@@ -65,7 +65,7 @@ func (winStore) Load() (string, error) {
 }
 
 func (winStore) Save(token string) error {
-	target, err := syscall.UTF16PtrFromString(credentialTarget)
+	target, err := syscall.UTF16PtrFromString(credentialTarget())
 	if err != nil {
 		return err
 	}
@@ -85,7 +85,7 @@ func (winStore) Save(token string) error {
 }
 
 func (winStore) Delete() error {
-	target, err := syscall.UTF16PtrFromString(credentialTarget)
+	target, err := syscall.UTF16PtrFromString(credentialTarget())
 	if err != nil {
 		return err
 	}

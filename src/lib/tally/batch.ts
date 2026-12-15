@@ -49,6 +49,11 @@ export const tallyBatchSchema = z.object({
   payments: z.array(tallyBatchPaymentSchema).default([]),
   /** Voucher GUIDs deleted or cancelled in Tally. */
   voided: z.array(ref).default([]),
+  /**
+   * Voucher GUIDs whose every current bill is in `invoices` or `payments`:
+   * bills we stored for them that aren't in this batch were removed in Tally.
+   */
+  projected: z.array(ref).default([]),
   /** Highest alteration ids seen, moved only when the whole pass has landed. */
   cursors: z
     .object({
@@ -76,6 +81,8 @@ export const tallyBatchResultSchema = z.object({
   payments_linked: z.number(),
   payments_updated: z.number(),
   invoices_voided: z.number(),
+  invoices_restored: z.number(),
+  payments_removed: z.number(),
   skipped: z.array(z.object({ kind: z.string(), ref: z.string(), reason: z.string() })),
 });
 
@@ -86,5 +93,5 @@ export type TallySkip = { kind: "account" | "invoice" | "payment"; ref: string; 
 
 /** An empty batch, for merging into. */
 export function emptyBatch(): TallyBatch {
-  return { accounts: [], invoices: [], payments: [], voided: [], cursors: {} };
+  return { accounts: [], invoices: [], payments: [], voided: [], projected: [], cursors: {} };
 }

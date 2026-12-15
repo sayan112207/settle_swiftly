@@ -24,11 +24,12 @@ import type {
   TallyBatchPayment,
   TallySkip,
 } from "@/lib/tally/batch";
-import { readWriteMarker } from "@/lib/tally/requests";
+import { readWriteMarker, writeMarkerTag } from "@/lib/tally/requests";
 import {
   absoluteMoney,
   attr,
   findAll,
+  hasElement,
   isDebit,
   isForeignAmount,
   list,
@@ -182,8 +183,13 @@ function partyEntry(voucher: XmlNode, party: string): XmlNode | undefined {
 export type VoucherResult = {
   invoices: TallyBatchInvoice[];
   payments: TallyBatchPayment[];
-  /** GUIDs of cancelled vouchers. */
+  /** GUIDs of cancelled vouchers, and of optional (memo) ones. */
   voided: string[];
+  /**
+   * GUIDs of vouchers read in full: `invoices` and `payments` hold every bill
+   * they now carry, so any other bill we stored for them is gone in Tally.
+   */
+  projected: string[];
   skipped: TallySkip[];
   maxAlterId: number;
 };
@@ -195,6 +201,7 @@ export function mapVouchers(xml: string, cursor: number): VoucherResult {
     invoices: [],
     payments: [],
     voided: [],
+    projected: [],
     skipped: [],
     maxAlterId: maxAlterId(vouchers, cursor),
   };
@@ -208,7 +215,12 @@ export function mapVouchers(xml: string, cursor: number): VoucherResult {
       result.voided.push(guid);
       continue;
     }
-    if (yes(voucher["ISOPTIONAL"])) continue;
+    // An optional (memo) voucher isn't in the books. One we never imported is
+    // a no-op in `tally_apply_batch`; one we did is removed, like a cancel.
+    if (yes(voucher["ISOPTIONAL"])) {
+      result.voided.push(guid);
+      continue;
+    }
 
     const kind = voucherKind(voucher);
     const date = tallyDate(voucher["DATE"]);
@@ -236,6 +248,9 @@ export function mapVouchers(xml: string, cursor: number): VoucherResult {
     }
     const narration = text(voucher["NARRATION"]);
     const bills = list(entry["BILLALLOCATIONS.LIST"]);
+    // Read whole from here on: its bills below are all it carries now. A sales
+    // voucher with no bills joins only once its one invoice is read.
+    if (kind !== "sales" || bills.length > 0) result.projected.push(guid);
 
     if (kind === "sales") {
       if (bills.length === 0) {
@@ -248,6 +263,7 @@ export function mapVouchers(xml: string, cursor: number): VoucherResult {
           });
           continue;
         }
+        result.projected.push(guid);
         result.invoices.push({
           source_ref: `${guid}#${number}`,
           party_name: party,
@@ -308,8 +324,14 @@ export function mapVouchers(xml: string, cursor: number): VoucherResult {
 
 /** GUIDs present in Tally, for the weekly reconcile. */
 export function parseVoucherGuids(xml: string): Set<string> {
+  const doc = assertTallyOk(xml);
+  // An empty set voids every invoice we hold, so it has to come from a real
+  // collection reply, not an error page or some other document that parsed.
+  if (!hasElement(doc, "COLLECTION")) {
+    throw new TallyXmlError("Tally's reply wasn't the voucher list we asked for.");
+  }
   return new Set(
-    findAll(assertTallyOk(xml), "VOUCHER")
+    findAll(doc, "VOUCHER")
       .map((voucher) => text(voucher["GUID"]) || attr(voucher, "REMOTEID"))
       .filter(Boolean),
   );
@@ -425,8 +447,11 @@ export function parseImportResult(xml: string): ImportResult {
 
 /** The GUID of the voucher carrying our marker, or null if Tally has none. */
 export function parseMarkerSearch(xml: string, marker: string): string | null {
-  const match = findAll(assertTallyOk(xml), "VOUCHER").find(
-    (voucher) => readWriteMarker(text(voucher["NARRATION"])) === marker.toLowerCase(),
+  // The exact tag anywhere in the narration: a payment reference copied into
+  // the narration can carry another `[SS:…]` tag ahead of ours.
+  const tag = writeMarkerTag(marker).toLowerCase();
+  const match = findAll(assertTallyOk(xml), "VOUCHER").find((voucher) =>
+    text(voucher["NARRATION"]).toLowerCase().includes(tag),
   );
   return match ? text(match["GUID"]) || attr(match, "REMOTEID") || null : null;
 }

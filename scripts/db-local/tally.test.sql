@@ -18,6 +18,10 @@ begin
   insert into public.accounts (org_id, name) values (v_org, 'Patel & Sons Pvt Ltd') returning id into v_acc;
   insert into public.invoices (org_id, account_id, invoice_number, amount, issue_date, due_date)
   values (v_org, v_acc, 'INV-2088', 100000, '2026-09-03', '2026-10-03');
+  -- A manual account Tally never knows about, for the non-Tally receipt check.
+  insert into public.accounts (org_id, name) values (v_org, 'Walk-in Customer') returning id into v_acc;
+  insert into public.invoices (org_id, account_id, invoice_number, amount, issue_date, due_date)
+  values (v_org, v_acc, 'CASH-1', 500, '2026-09-03', '2026-10-03');
   perform set_config('t.owner', v_owner::text, false);
   perform set_config('t.member', v_member::text, false);
   perform set_config('t.org', v_org::text, false);
@@ -38,7 +42,9 @@ select public.tally_create_pairing_code(current_setting('t.org')::uuid, repeat('
 
 -- Members can't read pairing codes or call server-only functions.
 do $$ begin
-  assert (select count(*) from public.tally_pairing_codes) = 0, 'pairing codes readable by members';
+  perform count(*) from public.tally_pairing_codes;
+  raise exception 'pairing codes readable by members';
+exception when insufficient_privilege then null;
 end $$;
 do $$ begin
   perform public.tally_apply_batch(gen_random_uuid(), '{}');
@@ -109,6 +115,8 @@ begin
     'phone-only contact has email switched on';
   assert (v_counts ->> 'invoices_linked')::int = 1, format('invoices_linked: %s', v_counts);
   assert (v_counts ->> 'invoices_created')::int = 5, format('invoices_created: %s', v_counts);
+  assert not exists (select 1 from public.accounts where name = 'Walk-in Customer' and source = 'tally'),
+    'unrelated manual account linked';
   assert (v_counts ->> 'payments_created')::int = 1, format('payments_created: %s', v_counts);
   assert jsonb_array_length(v_counts -> 'skipped') = 1, format('skipped: %s', v_counts);
 
@@ -144,6 +152,31 @@ begin
   -- A voucher with two bills voids both.
   v_counts := public.tally_apply_batch(current_setting('t.conn')::uuid, '{"voided": ["V-MULTI"]}');
   assert (v_counts ->> 'invoices_voided')::int = 2, format('multi-bill void: %s', v_counts);
+
+  -- Reinstated in Tally: the void Tally caused is undone.
+  v_counts := public.tally_apply_batch(current_setting('t.conn')::uuid, jsonb_build_object(
+    'invoices', jsonb_build_array(
+      jsonb_build_object('source_ref', 'V-MULTI#A-1', 'party_name', 'Northline Creative', 'invoice_number', 'A-1',
+                         'amount', '300.00', 'issue_date', '2026-06-02', 'due_date', '2026-07-02'),
+      jsonb_build_object('source_ref', 'V-MULTI#A-2', 'party_name', 'Northline Creative', 'invoice_number', 'A-2',
+                         'amount', '400.00', 'issue_date', '2026-06-02', 'due_date', '2026-07-02'))));
+  assert (v_counts ->> 'invoices_restored')::int = 2, format('restored: %s', v_counts);
+  assert (select status from public.invoices where source_ref = 'V-MULTI#A-1') = 'open', 'not reopened';
+
+  -- A bill taken off a voucher that is still there is voided; the other stays.
+  v_counts := public.tally_apply_batch(current_setting('t.conn')::uuid, jsonb_build_object(
+    'invoices', jsonb_build_array(
+      jsonb_build_object('source_ref', 'V-MULTI#A-1', 'party_name', 'Northline Creative', 'invoice_number', 'A-1',
+                         'amount', '300.00', 'issue_date', '2026-06-02', 'due_date', '2026-07-02')),
+    'projected', jsonb_build_array('V-MULTI')));
+  assert (v_counts ->> 'invoices_voided')::int = 1, format('dropped bill: %s', v_counts);
+  assert (select status from public.invoices where source_ref = 'V-MULTI#A-2') = 'void', 'dropped bill not void';
+  assert (select status from public.invoices where source_ref = 'V-MULTI#A-1') = 'open', 'kept bill voided';
+
+  -- A cancelled receipt no longer counts as received.
+  v_counts := public.tally_apply_batch(current_setting('t.conn')::uuid, '{"voided": ["R-1"]}');
+  assert (v_counts ->> 'payments_removed')::int = 1, format('payments_removed: %s', v_counts);
+  assert not exists (select 1 from public.payments where source_ref = 'R-1#INV-2117'), 'cancelled receipt kept';
 end $$;
 reset role;
 
@@ -158,15 +191,19 @@ begin
   values (current_setting('t.org')::uuid, v_inv, 50000, 'INR', '2026-11-25', 'UTR 4417') returning id into v_pay;
   perform set_config('t.pay', v_pay::text, false);
   -- A payment on an invoice that didn't come from Tally can't be posted there.
-  select p.id into v_manual from public.payments p join public.invoices i on i.id = p.invoice_id
-   where i.org_id = current_setting('t.org')::uuid and i.source <> 'tally' limit 1;
-  if v_manual is null then
-    insert into public.payments (org_id, invoice_id, amount, currency, paid_on)
-    select i.org_id, i.id, 1, 'INR', '2026-11-25' from public.invoices i
-     where i.org_id = current_setting('t.org')::uuid and i.source <> 'tally' limit 1
-    returning id into v_manual;
-  end if;
-  perform set_config('t.manual_pay', coalesce(v_manual::text, ''), false);
+  insert into public.payments (org_id, invoice_id, amount, currency, paid_on)
+  select i.org_id, i.id, 1, 'INR', '2026-11-25' from public.invoices i
+   where i.org_id = current_setting('t.org')::uuid and i.invoice_number = 'CASH-1'
+  returning id into v_manual;
+  assert v_manual is not null, 'no manual payment fixture';
+  perform set_config('t.manual_pay', v_manual::text, false);
+  -- The company the first sync pinned; approval binds writes to it.
+  -- A note from the server (here, the pinned company) isn't a sign of life.
+  update public.tally_connections set last_seen_at = '2026-01-01' where id = current_setting('t.conn')::uuid;
+  perform public.tally_note_connection(current_setting('t.conn')::uuid,
+    '{"tally_company_guid": "CO-1", "tally_company_name": "Meridian Traders"}');
+  assert (select last_seen_at from public.tally_connections where id = current_setting('t.conn')::uuid)
+       = '2026-01-01', 'a server note marked the connector as seen';
 end $$;
 
 set role authenticated;
@@ -187,14 +224,12 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'write_exists' then raise; end if;
   end;
-  if current_setting('t.manual_pay') <> '' then
-    begin
-      perform public.tally_queue_receipt(current_setting('t.manual_pay')::uuid, 'HDFC Bank');
-      raise exception 'queued a payment on a non-Tally invoice';
-    exception when raise_exception then
-      if sqlerrm <> 'invoice_not_from_tally' then raise; end if;
-    end;
-  end if;
+  begin
+    perform public.tally_queue_receipt(current_setting('t.manual_pay')::uuid, 'HDFC Bank');
+    raise exception 'queued a payment on a non-Tally invoice';
+  exception when raise_exception then
+    if sqlerrm <> 'invoice_not_from_tally' then raise; end if;
+  end;
   begin
     perform public.tally_approve_write(v_write);
     raise exception 'member approved a write';
@@ -206,9 +241,15 @@ select set_config('request.jwt.claim.sub', current_setting('t.owner'), false);
 select public.tally_approve_write(current_setting('t.write')::uuid);
 reset role;
 
--- The sync job marks it sent; the next pull reads it back with the marker.
+-- The sync job claims it (once, and only for the approved company), marks it
+-- sent, and the next pull reads it back with the marker.
 set role service_role;
 do $$ begin
+  assert (select tally_company_guid from public.tally_writes where id = current_setting('t.write')::uuid) = 'CO-1',
+    'write not bound to the company';
+  assert public.tally_claim_write(current_setting('t.write')::uuid, 'CO-2') is null, 'claimed for another company';
+  assert public.tally_claim_write(current_setting('t.write')::uuid, 'CO-1') = 'queued', 'first claim';
+  assert public.tally_claim_write(current_setting('t.write')::uuid, 'CO-1') is null, 'claimed twice';
   perform public.tally_set_write_status(current_setting('t.write')::uuid, 'sent');
   assert (select attempts from public.tally_writes where id = current_setting('t.write')::uuid) = 1, 'attempts';
   perform set_config('t.marker',
@@ -231,6 +272,21 @@ begin
     'write not confirmed';
   assert (select source_ref from public.payments where id = current_setting('t.pay')::uuid) = 'R-77#INV-2088',
     'payment not linked';
+
+  -- A second voucher carrying the same marker is a duplicate, not a payment.
+  v_counts := public.tally_apply_batch(current_setting('t.conn')::uuid, jsonb_build_object(
+    'payments', jsonb_build_array(jsonb_build_object(
+      'source_ref', 'R-78#INV-2088', 'party_name', 'Patel & Sons', 'invoice_number', 'INV-2088',
+      'amount', '50000.00', 'paid_on', '2026-11-25', 'reference', '', 'method', 'Receipt',
+      'write_marker', current_setting('t.marker')))));
+  assert (v_counts ->> 'payments_created')::int = 0, format('duplicate marker imported: %s', v_counts);
+  assert jsonb_array_length(v_counts -> 'skipped') = 1, format('duplicate marker not reported: %s', v_counts);
+
+  -- Cancelling our own receipt in Tally keeps the payment recorded here.
+  v_counts := public.tally_apply_batch(current_setting('t.conn')::uuid, '{"voided": ["R-77"]}');
+  assert (v_counts ->> 'payments_removed')::int = 1, format('own receipt: %s', v_counts);
+  assert (select source from public.payments where id = current_setting('t.pay')::uuid) = 'manual',
+    'own receipt not unlinked';
 end $$;
 reset role;
 
@@ -246,6 +302,36 @@ do $$ begin
   raise exception 'batch applied after disconnect';
 exception when raise_exception then
   if sqlerrm <> 'connection_revoked' then raise; end if;
+end $$;
+reset role;
+
+-- 9. Pairing again retires the live connection and says which one it was.
+set role authenticated;
+select set_config('request.jwt.claim.sub', current_setting('t.owner'), false);
+select public.tally_create_pairing_code(current_setting('t.org')::uuid, repeat('b', 64), now() + interval '10 minutes');
+reset role;
+set role service_role;
+do $$
+declare v_first uuid; v_row record;
+begin
+  select connection_id into v_first
+    from public.tally_redeem_pairing_code(repeat('b', 64), repeat('3', 64), 'PC-2', '0.1.0');
+  perform set_config('t.conn2', v_first::text, false);
+end $$;
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub', current_setting('t.owner'), false);
+select public.tally_create_pairing_code(current_setting('t.org')::uuid, repeat('c', 64), now() + interval '10 minutes');
+reset role;
+set role service_role;
+do $$
+declare v_row record;
+begin
+  select * into v_row from public.tally_redeem_pairing_code(repeat('c', 64), repeat('4', 64), 'PC-3', '0.1.0');
+  assert v_row.replaced_connection_id = current_setting('t.conn2')::uuid, 'replaced connection not returned';
+  assert not exists (select 1 from public.tally_connection_for_token(repeat('3', 64))), 'old token still resolves';
+  assert (select connection_id from public.tally_connection_for_token(repeat('4', 64))) = v_row.connection_id,
+    'new token does not resolve';
 end $$;
 reset role;
 

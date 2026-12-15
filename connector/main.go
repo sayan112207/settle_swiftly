@@ -104,5 +104,5 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: settle-connector pair <code> | run | check | unpair | version  [--api URL] [--tally-port N]")
+	fmt.Fprintln(os.Stderr, "usage: settle-connector pair [--api URL] [--tally-port N] <code> | run | check | unpair | version")
 }

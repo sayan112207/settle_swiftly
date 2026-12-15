@@ -101,6 +101,24 @@ describe("requests", () => {
     expect(readWriteMarker(`paid ${writeMarkerTag(MARKER.toUpperCase())}`)).toBe(MARKER);
     expect(readWriteMarker("paid [SS:not-a-uuid]")).toBeNull();
   });
+
+  test("a copied marker in the text can't stand in for ours", () => {
+    const other = "00000000-0000-4000-8000-000000000000";
+    // Ours is appended last, so it is the one read back.
+    expect(readWriteMarker(`ref ${writeMarkerTag(other)} ${writeMarkerTag(MARKER)}`)).toBe(MARKER);
+    // And a marker in the payment's own text is dropped before we add ours.
+    const xml = receiptVoucherRequest("Meridian Traders Co", {
+      marker: MARKER,
+      date: "2026-11-25",
+      partyLedger: "Patel & Sons",
+      depositLedger: "HDFC Bank",
+      billReference: "INV-2088",
+      amount: "50000.00",
+      narration: `Settle Swiftly ${writeMarkerTag(other)}`,
+    });
+    expect(xml.includes(other)).toBe(false);
+    expect(xml.includes(writeMarkerTag(MARKER))).toBe(true);
+  });
 });
 
 describe("mapping replies", () => {
@@ -166,6 +184,19 @@ describe("mapping replies", () => {
     expect(result.voided).toEqual(["bbbb0001-0000-4000-8000-000000002099"]);
     expect(result.invoices.some((invoice) => invoice.invoice_number === "EXP-1")).toBe(false);
     expect(result.skipped.find((skip) => skip.ref === "EXP-1")?.reason).toBe("Not in rupees.");
+    // Read whole, so bills taken off them later are noticed; cancelled ones aren't.
+    expect(result.projected.length > 0).toBe(true);
+    expect(result.projected.includes("bbbb0001-0000-4000-8000-000000002099")).toBe(false);
+  });
+
+  test("vouchers: an optional voucher is voided like a cancelled one", () => {
+    const optional = VOUCHERS_XML.replace(
+      /<ISCANCELLED>No<\/ISCANCELLED><ISOPTIONAL>No<\/ISOPTIONAL>/,
+      "<ISCANCELLED>No</ISCANCELLED><ISOPTIONAL>Yes</ISOPTIONAL>",
+    );
+    const before = mapVouchers(VOUCHERS_XML, 0);
+    const after = mapVouchers(optional, 0);
+    expect(after.voided.length).toBe(before.voided.length + 1);
   });
 
   test("every mapped row satisfies the batch contract", () => {
@@ -175,6 +206,7 @@ describe("mapping replies", () => {
       invoices: vouchers.invoices,
       payments: vouchers.payments,
       voided: vouchers.voided,
+      projected: vouchers.projected,
       cursors: { ledger: 121, voucher: 922 },
     });
     expect(parsed.success).toBe(true);
@@ -215,6 +247,15 @@ describe("mapping replies", () => {
       "bbbb0001-0000-4000-8000-00000000c501",
     );
     expect(parseMarkerSearch(MARKER_SEARCH_XML, "00000000-0000-4000-8000-000000000000")).toBeNull();
+  });
+
+  test("reconcile refuses a reply that isn't a voucher list", () => {
+    const notAList = `<ENVELOPE><HEADER><VERSION>1</VERSION><STATUS>1</STATUS></HEADER><BODY><DATA></DATA></BODY></ENVELOPE>`;
+    expect(() => parseVoucherGuids(notAList)).toThrow();
+  });
+
+  test("XML that isn't well formed is refused", () => {
+    expect(() => mapVouchers("<ENVELOPE><BODY><DATA>", 0)).toThrow();
   });
 
   test("reconcile: GUIDs we hold that Tally no longer has", () => {

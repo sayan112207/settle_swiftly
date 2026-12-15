@@ -304,17 +304,33 @@ function AddEntriesPage() {
   function parseInput(value: string, delimiter: "," | "\t") {
     setImportNotice(null);
     try {
-      if (looksLikeTallyBillsReceivable(value, delimiter)) {
+      // A complete generic header wins: a sheet that also happens to have
+      // Party, Reference and Pending columns keeps its own Amount. Tally's
+      // own export opens with title rows, so it never parses as generic.
+      let generic: ReturnType<typeof parseDelimitedInvoices> | null = null;
+      let genericError: unknown = null;
+      try {
+        generic = parseDelimitedInvoices(value, delimiter);
+      } catch (error) {
+        genericError = error;
+      }
+      if (generic === null && looksLikeTallyBillsReceivable(value, delimiter)) {
         const result = parseTallyBillsReceivable(value, delimiter);
         if (result.rows.length === 0) {
-          setParseError("This Tally export has no open bills to import.");
+          // Say why: every row may have been skipped for a reason worth fixing.
+          setParseError(
+            result.skipped.length === 0
+              ? "This Tally export has no open bills to import."
+              : `This Tally export has no open bills to import. ${skippedSummary(result.skipped)}`,
+          );
           return;
         }
         addParsedRows(result.rows);
         setImportNotice(tallyImportNotice(result.rows.length, result.skipped));
         return;
       }
-      addParsedRows(parseDelimitedInvoices(value, delimiter));
+      if (generic === null) throw genericError;
+      addParsedRows(generic);
     } catch (error) {
       setParseError(error instanceof Error ? error.message : "The file couldn't be parsed.");
     }
@@ -956,10 +972,15 @@ function validateDraft(
 function tallyImportNotice(count: number, skipped: { line: number; reason: string }[]): string {
   const read = `Read ${count} open ${count === 1 ? "bill" : "bills"} from a Tally Bills Receivable export. Amounts are what's still owed on each bill.`;
   if (skipped.length === 0) return read;
+  return `${read} ${skippedSummary(skipped)}`;
+}
+
+/** "Skipped N: line 4: reason …", the first three in full. */
+function skippedSummary(skipped: { line: number; reason: string }[]): string {
   const shown = skipped
     .slice(0, 3)
     .map((entry) => `line ${entry.line}: ${entry.reason}`)
     .join(" ");
   const more = skipped.length > 3 ? ` And ${skipped.length - 3} more.` : "";
-  return `${read} Skipped ${skipped.length}: ${shown}${more}`;
+  return `Skipped ${skipped.length}: ${shown}${more}`;
 }

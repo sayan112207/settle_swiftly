@@ -98,7 +98,14 @@ func (c *TallyClient) Post(ctx context.Context, body string, timeout time.Durati
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return 0, "", &tallyFailure{"timeout", fmt.Errorf("Tally didn't answer within %s", timeout)}
 		}
-		return 0, "", &tallyFailure{"tally_unreachable", fmt.Errorf("Tally isn't answering on %s; is it open with a company loaded?", addr)}
+		// Only a failed dial proves Tally never got the request. Anything after
+		// it (a reset, a dropped connection) may have reached Tally, so the app
+		// must check before sending it again.
+		var opErr *net.OpError
+		if errors.As(err, &opErr) && opErr.Op == "dial" {
+			return 0, "", &tallyFailure{"tally_unreachable", fmt.Errorf("Tally isn't answering on %s; is it open with a company loaded?", addr)}
+		}
+		return 0, "", &tallyFailure{"no_reply", fmt.Errorf("Tally's connection dropped before it answered: %v", err)}
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, MaxTallyReplyBytes+1))

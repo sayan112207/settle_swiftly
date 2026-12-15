@@ -26,6 +26,9 @@ alter table public.accounts
 alter table public.invoices
   add column source     public.record_source not null default 'manual',
   add column source_ref text,
+  -- Set when the source system cancelled the invoice, so a voucher that is
+  -- reinstated there can undo our void. A void typed here leaves it null.
+  add column source_voided_at timestamptz,
   add constraint invoices_source_ref_present
     check ((source in ('tally', 'zoho')) = (source_ref is not null));
 
@@ -142,20 +145,34 @@ create table public.tally_writes (
   approved_by        uuid references auth.users (id) on delete set null,
   approved_at        timestamptz,
   tally_voucher_guid text,
+  -- The Tally company the connection was pinned to when this was approved.
+  -- A write is only ever sent while that company is open.
+  tally_company_guid text,
+  -- Set while one sync pass owns the write (`tally_claim_write`), so two
+  -- passes can't post the same receipt.
+  claimed_until      timestamptz,
   attempts           int not null default 0 check (attempts >= 0),
   last_error         text,
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now(),
   constraint tally_writes_invoice_fk foreign key (invoice_id, org_id)
     references public.invoices (id, org_id) on delete restrict,
-  constraint tally_writes_approved_together
-    check ((approved_by is null) = (approved_at is null))
+  -- approved_by goes null when the approver's user is deleted; the approval
+  -- itself (approved_at) stays.
+  constraint tally_writes_approved_at_set
+    check (approved_by is null or approved_at is not null)
 );
 
 -- Spec: at most one write per invoice in flight, so an unknown outcome can't
 -- be overtaken by a second write against the same bill.
 create unique index tally_writes_one_in_flight_per_invoice
   on public.tally_writes (invoice_id) where status in ('queued', 'sent', 'unknown');
+
+-- One live receipt per payment: two requests racing past the check in
+-- `tally_queue_receipt` can't both land.
+create unique index tally_writes_one_live_per_payment
+  on public.tally_writes (payment_id)
+  where payment_id is not null and status not in ('failed', 'cancelled');
 
 -- ---------------------------------------------------------------------------
 -- RLS: members read; every change goes through the functions below or the
@@ -174,6 +191,19 @@ create policy tally_sync_runs_read_member on public.tally_sync_runs
 create policy tally_writes_read_member on public.tally_writes
   for select to authenticated using (app.is_org_member(org_id));
 -- No policies on pairing codes or cursors: nobody reads them but the server.
+
+-- Table privileges stated outright, as in 20260919130000_chase_requests_grants:
+-- newer Supabase projects don't grant the API roles access to new tables.
+-- Members only read (RLS picks the rows); every change goes through the
+-- functions below or the service role.
+revoke all on table public.tally_connections, public.tally_pairing_codes,
+  public.tally_sync_cursors, public.tally_sync_runs, public.tally_writes
+  from anon, authenticated;
+grant select on table public.tally_connections, public.tally_sync_runs, public.tally_writes
+  to authenticated;
+grant all on table public.tally_connections, public.tally_pairing_codes,
+  public.tally_sync_cursors, public.tally_sync_runs, public.tally_writes
+  to service_role;
 
 create trigger tally_connections_touch_updated_at
   before update on public.tally_connections
@@ -216,6 +246,9 @@ begin
     raise exception 'invalid_expiry';
   end if;
 
+  -- One code at a time per org: without the lock, two requests can each
+  -- delete the other's (still uncommitted) code and both stay valid.
+  perform pg_advisory_xact_lock(hashtextextended('tally_pairing_code:' || p_org::text, 0));
   delete from public.tally_pairing_codes c where c.org_id = p_org and c.used_at is null;
 
   insert into public.tally_pairing_codes (org_id, created_by, code_hash, expires_at)
@@ -259,7 +292,8 @@ declare
   v_account public.accounts;
   v_id      uuid;
 begin
-  select * into v_payment from public.payments p where p.id = p_payment;
+  -- Locked, so two requests for the same payment queue one write between them.
+  select * into v_payment from public.payments p where p.id = p_payment for update;
   if v_payment.id is null or not app.is_org_member(v_payment.org_id) then
     raise exception 'forbidden';
   end if;
@@ -320,7 +354,8 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_write public.tally_writes;
+  v_write   public.tally_writes;
+  v_company text;
 begin
   select * into v_write from public.tally_writes w where w.id = p_write for update;
   if v_write.id is null
@@ -330,8 +365,17 @@ begin
   if v_write.status <> 'awaiting_approval' then
     raise exception 'write_not_awaiting_approval';
   end if;
+  -- The receipt goes to the company this org's invoices came from, and only
+  -- while that company is the one open in Tally.
+  select c.tally_company_guid into v_company
+    from public.tally_connections c
+   where c.org_id = v_write.org_id and c.revoked_at is null;
+  if v_company is null then
+    raise exception 'tally_not_connected';
+  end if;
   update public.tally_writes w
-     set status = 'queued', approved_by = auth.uid(), approved_at = now()
+     set status = 'queued', approved_by = auth.uid(), approved_at = now(),
+         tally_company_guid = v_company
    where w.id = p_write;
 end;
 $$;
@@ -356,14 +400,15 @@ create or replace function public.tally_redeem_pairing_code(
   p_machine_name      text,
   p_connector_version text
 )
-returns table (connection_id uuid, org_id uuid)
+returns table (connection_id uuid, org_id uuid, replaced_connection_id uuid)
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_code public.tally_pairing_codes;
-  v_id   uuid;
+  v_code     public.tally_pairing_codes;
+  v_id       uuid;
+  v_replaced uuid;
 begin
   select * into v_code
     from public.tally_pairing_codes c
@@ -377,7 +422,8 @@ begin
   update public.tally_pairing_codes c set used_at = now() where c.id = v_code.id;
   update public.tally_connections c
      set revoked_at = now()
-   where c.org_id = v_code.org_id and c.revoked_at is null;
+   where c.org_id = v_code.org_id and c.revoked_at is null
+  returning c.id into v_replaced;
 
   insert into public.tally_connections (
     org_id, created_by, device_token_hash, machine_name, connector_version, last_seen_at
@@ -389,7 +435,8 @@ begin
   )
   returning id into v_id;
 
-  return query select v_id, v_code.org_id;
+  -- The caller closes the replaced connector's socket at the gateway.
+  return query select v_id, v_code.org_id, v_replaced;
 end;
 $$;
 
@@ -406,16 +453,17 @@ as $$
    where c.device_token_hash = p_token_hash and c.revoked_at is null;
 $$;
 
--- Records what the connector last said about itself and Tally.
-create or replace function public.tally_touch_connection(p_connection uuid, p_status jsonb)
+-- Records facts about a connection without marking the connector as seen:
+-- the server's own notes (a sync error, the company it pinned) say nothing
+-- about whether the connector is up.
+create or replace function public.tally_note_connection(p_connection uuid, p_status jsonb)
 returns void
 language sql
 security definer
 set search_path = ''
 as $$
   update public.tally_connections c
-     set last_seen_at       = now(),
-         connector_version  = coalesce(left(p_status ->> 'connector_version', 40), c.connector_version),
+     set connector_version  = coalesce(left(p_status ->> 'connector_version', 40), c.connector_version),
          machine_name       = coalesce(left(p_status ->> 'machine_name', 120), c.machine_name),
          tally_reachable    = coalesce((p_status ->> 'tally_reachable')::boolean, c.tally_reachable),
          tally_version      = coalesce(left(p_status ->> 'tally_version', 40), c.tally_version),
@@ -426,6 +474,19 @@ as $$
    where c.id = p_connection and c.revoked_at is null;
 $$;
 
+
+-- Records what the connector last said about itself and Tally.
+create or replace function public.tally_touch_connection(p_connection uuid, p_status jsonb)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.tally_connections c
+     set last_seen_at = now()
+   where c.id = p_connection and c.revoked_at is null;
+  select public.tally_note_connection(p_connection, p_status);
+$$;
 -- ---------------------------------------------------------------------------
 -- Applying a sync batch
 --
@@ -458,7 +519,7 @@ declare
     'contacts_created', 0,
     'invoices_created', 0, 'invoices_linked', 0, 'invoices_updated', 0,
     'payments_created', 0, 'payments_linked', 0, 'payments_updated', 0,
-    'invoices_voided', 0
+    'invoices_voided', 0, 'invoices_restored', 0, 'payments_removed', 0
   );
   v_skipped   jsonb := '[]'::jsonb;
   v_item      jsonb;
@@ -473,6 +534,9 @@ declare
   v_due       date;
   v_amount    numeric(15, 2);
   v_ref       text;
+  v_guid      text;
+  v_paid      numeric(15, 2);
+  v_paid_on   date;
 begin
   select c.org_id into v_org
     from public.tally_connections c
@@ -589,12 +653,38 @@ begin
       if found then
         v_counts := jsonb_set(v_counts, '{invoices_updated}', to_jsonb((v_counts ->> 'invoices_updated')::int + 1));
       end if;
+
+      -- Back in Tally's books (un-cancelled, or no longer optional): undo the
+      -- void that Tally caused. A void typed here (source_voided_at null) stays.
+      if v_invoice.status = 'void' and v_invoice.source_voided_at is not null then
+        select coalesce(sum(p.amount), 0) into v_paid
+          from public.payments p where p.invoice_id = v_invoice.id;
+        update public.invoices i
+           set status = case when v_paid >= v_amount then 'paid'
+                             when v_paid > 0 then 'partially_paid'
+                             else 'open' end::public.invoice_status,
+               source_voided_at = null
+         where i.id = v_invoice.id;
+        select * into v_account from public.accounts a where a.id = v_account_id;
+        perform app.log_activity(
+          v_account, 'invoice_edited',
+          format('%s back in Tally', v_invoice.invoice_number),
+          'Reinstated in Tally, so it is chased again.'
+        );
+        v_counts := jsonb_set(v_counts, '{invoices_restored}', to_jsonb((v_counts ->> 'invoices_restored')::int + 1));
+      end if;
       continue;
     end if;
 
+    -- Only an open invoice with nothing paid against it is adopted: taking
+    -- Tally's amount for one that is paid, part-paid or void would leave its
+    -- payments and status describing a different bill. Anything else gets a
+    -- Tally invoice of its own beside it.
     select * into v_invoice from public.invoices i
      where i.org_id = v_org and i.account_id = v_account_id and i.source_ref is null
-       and i.invoice_number_normalized = app.normalize_invoice_number(v_item ->> 'invoice_number');
+       and i.invoice_number_normalized = app.normalize_invoice_number(v_item ->> 'invoice_number')
+       and i.status = 'open'
+       and not exists (select 1 from public.payments p where p.invoice_id = i.id);
 
     if v_invoice.id is not null then
       update public.invoices i
@@ -645,6 +735,15 @@ begin
     if v_item ? 'write_marker' then
       select * into v_write from public.tally_writes w
        where w.org_id = v_org and w.marker = (v_item ->> 'write_marker')::uuid;
+      -- The marker already belongs to another voucher (copied, or posted
+      -- twice): importing this one too would count the money twice.
+      if v_write.id is not null and v_write.tally_voucher_guid is not null
+         and v_write.tally_voucher_guid <> split_part(v_ref, '#', 1) then
+        v_skipped := v_skipped || jsonb_build_object(
+          'kind', 'payment', 'ref', v_item ->> 'invoice_number',
+          'reason', 'This receipt carries the marker of one already posted from here. Check Tally for a duplicate.');
+        continue;
+      end if;
       if v_write.id is not null then
         update public.tally_writes w
            set status = 'confirmed', tally_voucher_guid = split_part(v_ref, '#', 1), last_error = null
@@ -662,11 +761,14 @@ begin
     end if;
 
     v_account_id := app.tally_account_for_party(v_org, v_item ->> 'party_name');
+    v_paid_on    := (v_item ->> 'paid_on')::date;
+    -- Bill numbers restart each financial year, so one name can match several
+    -- invoices: take the latest one raised on or before the receipt.
     select i.id into v_invoice_id from public.invoices i
      where i.org_id = v_org and i.account_id = v_account_id and i.status <> 'void'
        and i.currency = 'INR'
        and i.invoice_number_normalized = app.normalize_invoice_number(v_item ->> 'invoice_number')
-     order by (i.source = 'tally') desc, i.issue_date desc
+     order by (i.source = 'tally') desc, (i.issue_date <= v_paid_on) desc, i.issue_date desc
      limit 1;
 
     if v_invoice_id is null then
@@ -686,12 +788,46 @@ begin
     v_counts := jsonb_set(v_counts, '{payments_created}', to_jsonb((v_counts ->> 'payments_created')::int + 1));
   end loop;
 
+  -- Bills gone from a voucher that is still there --------------------------
+  -- A voucher in `projected` was read whole, so the batch holds every bill it
+  -- carries now; one we stored that isn't in the batch was removed in Tally.
+  for v_guid in select jsonb_array_elements_text(coalesce(p_batch -> 'projected', '[]'::jsonb)) loop
+    for v_invoice in
+      update public.invoices i
+         set status = 'void', source_voided_at = now()
+       where i.org_id = v_org and i.source = 'tally'
+         and split_part(i.source_ref, '#', 1) = v_guid
+         and i.status <> 'void'
+         and i.source_ref not in (
+           select b ->> 'source_ref' from jsonb_array_elements(coalesce(p_batch -> 'invoices', '[]'::jsonb)) b)
+      returning *
+    loop
+      select * into v_account from public.accounts a where a.id = v_invoice.account_id;
+      perform app.log_activity(
+        v_account, 'invoice_edited',
+        format('%s removed in Tally', v_invoice.invoice_number),
+        'Its bill was taken off the voucher in Tally, so it is no longer chased.', 'warn'
+      );
+      v_counts := jsonb_set(v_counts, '{invoices_voided}', to_jsonb((v_counts ->> 'invoices_voided')::int + 1));
+    end loop;
+    v_counts := jsonb_set(v_counts, '{payments_removed}', to_jsonb(
+      (v_counts ->> 'payments_removed')::int + app.tally_remove_payments(
+        v_org, v_guid,
+        array(select b ->> 'source_ref'
+                from jsonb_array_elements(coalesce(p_batch -> 'payments', '[]'::jsonb)) b))));
+  end loop;
+
   -- Deleted or cancelled in Tally ------------------------------------------
   -- A loop, not `returning into`: one voucher can carry several bills.
   for v_item in select * from jsonb_array_elements(coalesce(p_batch -> 'voided', '[]'::jsonb)) loop
+    -- A cancelled receipt or credit note: its money no longer counts.
+    v_counts := jsonb_set(v_counts, '{payments_removed}', to_jsonb(
+      (v_counts ->> 'payments_removed')::int
+      + app.tally_remove_payments(v_org, v_item #>> '{}', array[]::text[])));
+
     for v_invoice in
       update public.invoices i
-         set status = 'void'
+         set status = 'void', source_voided_at = now()
        where i.org_id = v_org and i.source = 'tally'
          -- Voided entries are voucher GUIDs; an invoice's ref is `<GUID>#<bill>`.
          and split_part(i.source_ref, '#', 1) = v_item #>> '{}'
@@ -726,7 +862,9 @@ end;
 $$;
 
 -- The account a Tally party name refers to: the synced ledger of that exact
--- name first, then any account with the same normalised name.
+-- name first, then an account not linked to Tally with the same normalised
+-- name. Never another Tally ledger by normalised name: that is a different
+-- ledger (skipped at sync because its name collides), not this party.
 create or replace function app.tally_account_for_party(p_org uuid, p_party text)
 returns uuid
 language sql
@@ -737,9 +875,53 @@ as $$
   select a.id
     from public.accounts a
    where a.org_id = p_org
-     and (a.name = p_party or a.name_normalized = app.normalize_account_name(p_party))
+     and (a.name = p_party
+          or (a.source <> 'tally' and a.name_normalized = app.normalize_account_name(p_party)))
    order by (a.source = 'tally' and a.name = p_party) desc
    limit 1;
+$$;
+
+-- Removes the payments a Tally voucher brought in, except the bills listed in
+-- p_keep (`<guid>#<bill>` refs still on the voucher). A payment that mirrors
+-- one of our own writes was recorded here first, so it is unlinked and kept
+-- rather than deleted. Returns how many were removed or unlinked.
+create or replace function app.tally_remove_payments(p_org uuid, p_guid text, p_keep text[])
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_payment public.payments;
+  v_account public.accounts;
+  v_number  text;
+  v_count   int := 0;
+begin
+  for v_payment in
+    select * from public.payments p
+     where p.org_id = p_org and p.source = 'tally'
+       and split_part(p.source_ref, '#', 1) = p_guid
+       and not (p.source_ref = any (p_keep))
+     for update
+  loop
+    if exists (select 1 from public.tally_writes w where w.payment_id = v_payment.id) then
+      update public.payments p set source = 'manual', source_ref = null where p.id = v_payment.id;
+    else
+      delete from public.payments p where p.id = v_payment.id;
+    end if;
+    select i.invoice_number into v_number from public.invoices i where i.id = v_payment.invoice_id;
+    select a.* into v_account
+      from public.invoices i join public.accounts a on a.id = i.account_id
+     where i.id = v_payment.invoice_id;
+    perform app.log_activity(
+      v_account, 'invoice_edited',
+      format('Receipt on %s removed in Tally', v_number),
+      format('%s is no longer counted as received.', v_payment.amount), 'warn'
+    );
+    v_count := v_count + 1;
+  end loop;
+  return v_count;
+end;
 $$;
 
 -- Records a write's outcome from the connector's reply.
@@ -758,25 +940,66 @@ as $$
      set status             = p_status,
          tally_voucher_guid = coalesce(p_voucher_guid, w.tally_voucher_guid),
          last_error         = p_error,
-         attempts           = w.attempts + case when p_status = 'sent' then 1 else 0 end
+         attempts           = w.attempts + case when p_status = 'sent' then 1 else 0 end,
+         claimed_until      = null
+   where w.id = p_write
+     -- Only from a state the sync job owns: a write cancelled or confirmed
+     -- meanwhile keeps that state.
+     and w.status in ('queued', 'unknown', 'sent');
+$$;
+
+-- Takes a write for one sync pass before anything is sent, so two passes
+-- can't both post it. Marks it `unknown` first: a pass that dies mid-request
+-- leaves it to be searched for in Tally before any retry. Returns the status
+-- it had (`queued`, or `unknown` when an earlier attempt's outcome is open),
+-- or null when the write isn't sendable now: already claimed, no longer
+-- queued, or approved for a different Tally company than the one open.
+create or replace function public.tally_claim_write(p_write uuid, p_company_guid text)
+returns public.tally_write_status
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_write public.tally_writes;
+begin
+  select * into v_write from public.tally_writes w where w.id = p_write for update;
+  if v_write.id is null
+     or v_write.status not in ('queued', 'unknown')
+     or v_write.tally_company_guid is distinct from p_company_guid
+     or (v_write.claimed_until is not null and v_write.claimed_until > now()) then
+    return null;
+  end if;
+  update public.tally_writes w
+     set status = 'unknown', last_error = 'Sending to Tally.',
+         claimed_until = now() + interval '5 minutes'
    where w.id = p_write;
+  return v_write.status;
+end;
 $$;
 
 revoke execute on function public.tally_redeem_pairing_code(text, text, text, text) from public, anon, authenticated;
 revoke execute on function public.tally_connection_for_token(text) from public, anon, authenticated;
 revoke execute on function public.tally_touch_connection(uuid, jsonb) from public, anon, authenticated;
+revoke execute on function public.tally_note_connection(uuid, jsonb) from public, anon, authenticated;
 revoke execute on function public.tally_apply_batch(uuid, jsonb) from public, anon, authenticated;
 revoke execute on function public.tally_set_write_status(uuid, public.tally_write_status, text, text) from public, anon, authenticated;
 revoke execute on function app.tally_account_for_party(uuid, text) from public, anon, authenticated;
+revoke execute on function app.tally_remove_payments(uuid, text, text[]) from public, anon, authenticated;
+revoke execute on function public.tally_claim_write(uuid, text) from public, anon, authenticated;
+grant execute on function public.tally_claim_write(uuid, text) to service_role;
 grant execute on function public.tally_redeem_pairing_code(text, text, text, text) to service_role;
 grant execute on function public.tally_connection_for_token(text) to service_role;
 grant execute on function public.tally_touch_connection(uuid, jsonb) to service_role;
+grant execute on function public.tally_note_connection(uuid, jsonb) to service_role;
 grant execute on function public.tally_apply_batch(uuid, jsonb) to service_role;
 grant execute on function public.tally_set_write_status(uuid, public.tally_write_status, text, text) to service_role;
 
 -- ---------------------------------------------------------------------------
--- The sync job. Read-only towards Tally and idempotent here, so it ships
--- enabled: with no connected organisation it returns at once.
+-- The sync job. It reads Tally and also posts receipts that an owner or admin
+-- approved (only those, and each once: see `tally_claim_write`). Applying a
+-- batch is idempotent here, and with no connected organisation it returns at
+-- once, so it ships enabled.
 -- ---------------------------------------------------------------------------
 select cron.schedule(
   'tally-sync',

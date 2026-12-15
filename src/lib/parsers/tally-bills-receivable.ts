@@ -130,7 +130,11 @@ export function parseTallyBillsReceivable(input: string, delimiter: "," | "\t"):
     }
 
     const issueDate = readTallyDate(read("date"));
-    const dueDate = readTallyDate(read("due")) || issueDate;
+    // Blank means due on the bill date. Anything else that isn't a date stays
+    // blank, so the draft is flagged for a person to fix rather than saved
+    // with the bill date as its due date.
+    const dueCell = read("due").trim();
+    const dueDate = dueCell === "" ? issueDate : readTallyDate(dueCell);
     result.rows.push({
       account: party,
       invoice_number: ref,
@@ -208,8 +212,10 @@ export function readTallyAmount(value: string): { amount: string; credit: boolea
     credit = true;
     text = text.slice(1, -1);
   }
+  // A minus is a credit, never a flip: Tally shows a credit as "-2000 Cr" as
+  // well as "-2000" or "2000 Cr".
   if (text.startsWith("-")) {
-    credit = !credit;
+    credit = true;
     text = text.slice(1);
   }
   const amount = normalizeMoney(text);

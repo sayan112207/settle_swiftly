@@ -84,6 +84,7 @@ describe("Tally cell readers", () => {
     expect(readTallyAmount("5,000.00 Cr")).toEqual({ amount: "5000.00", credit: true });
     expect(readTallyAmount("(2,000.00)")).toEqual({ amount: "2000.00", credit: true });
     expect(readTallyAmount("-750")).toEqual({ amount: "750", credit: true });
+    expect(readTallyAmount("-2,000.00 Cr")).toEqual({ amount: "2000.00", credit: true });
     expect(readTallyAmount("")).toBeNull();
     expect(readTallyAmount("0.00 Dr")).toBeNull();
     expect(readTallyAmount("n/a")).toBeNull();

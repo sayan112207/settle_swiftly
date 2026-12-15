@@ -6,7 +6,7 @@
  * Pure and runtime-agnostic: runs in the Worker and under `bun test`.
  */
 
-import { XMLParser } from "fast-xml-parser";
+import { XMLParser, XMLValidator } from "fast-xml-parser";
 
 /** A parsed XML element: attributes under `@_name`, text under `#text`. */
 export type XmlNode = { [key: string]: unknown };
@@ -63,10 +63,27 @@ const orderedParser = new XMLParser({
   preserveOrder: true,
 });
 
+/**
+ * Sanitizes and validates. The parser alone accepts truncated XML (an
+ * unclosed `<COLLECTION>` parses as an empty one), which a reconcile would
+ * read as "every voucher deleted", so nothing is parsed until it validates.
+ */
+function cleanAndValidate(xml: string): string {
+  const clean = sanitizeTallyXml(xml);
+  const verdict = XMLValidator.validate(clean);
+  if (verdict !== true) {
+    throw new TallyXmlError("Tally sent XML we couldn't read.", {
+      cause: new Error(verdict.err.msg),
+    });
+  }
+  return clean;
+}
+
 /** Parses Tally's XML into nested objects. Throws `TallyXmlError` on malformed XML. */
 export function parseTallyXml(xml: string): XmlNode {
+  const clean = cleanAndValidate(xml);
   try {
-    return parser.parse(sanitizeTallyXml(xml)) as XmlNode;
+    return parser.parse(clean) as XmlNode;
   } catch (error) {
     throw new TallyXmlError("Tally sent XML we couldn't read.", { cause: error });
   }
@@ -80,9 +97,10 @@ export type OrderedNode = { tag: string; children: OrderedNode[]; text: string }
  * is a run of sibling elements rather than one element.
  */
 export function parseTallyXmlOrdered(xml: string): OrderedNode[] {
+  const clean = cleanAndValidate(xml);
   let raw: unknown;
   try {
-    raw = orderedParser.parse(sanitizeTallyXml(xml));
+    raw = orderedParser.parse(clean);
   } catch (error) {
     throw new TallyXmlError("Tally sent XML we couldn't read.", { cause: error });
   }
@@ -214,4 +232,13 @@ export function tallyDate(value: unknown): string {
 /** ISO `YYYY-MM-DD` as Tally's `YYYYMMDD`. */
 export function toTallyDate(iso: string): string {
   return iso.replace(/-/g, "");
+}
+
+/** True when `tag` appears anywhere under `node`, even as an empty element. */
+export function hasElement(node: unknown, tag: string): boolean {
+  if (Array.isArray(node)) return node.some((item) => hasElement(item, tag));
+  if (typeof node !== "object" || node === null) return false;
+  return Object.entries(node as XmlNode).some(
+    ([key, child]) => key === tag || hasElement(child, tag),
+  );
 }
