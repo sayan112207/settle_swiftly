@@ -26,8 +26,10 @@ open a port.
    row, and returns `{device_token, connection_id, gateway_url}`. The token is shown once; we keep
    only its SHA-256. The connector stores it in Windows Credential Manager.
 
-One live connection per org. Pairing again replaces the old one; the gateway sends the old socket
-`bye {reason:"replaced"}`.
+One live connection per org. Pairing again revokes the old connection, and the app asks the gateway
+to send the old socket `bye {reason:"replaced"}` and close it. That close is best effort: if it
+doesn't arrive, the old connector is refused when it next reconnects, since its token no longer
+resolves.
 
 ## 2. Connecting (connector → gateway, WebSocket)
 
@@ -42,18 +44,25 @@ Object named by `connection_id`.
 
 ### Frames (JSON text, one per message)
 
-| Direction           | `type`           | Fields                                                | Notes                                                                 |
-| ------------------- | ---------------- | ----------------------------------------------------- | --------------------------------------------------------------------- |
-| gateway → connector | `welcome`        | `connection_id`                                       | First frame after accept.                                             |
-| connector → gateway | `hello`          | `protocol`, `connector_version`, `machine_name`, `os` | Sent on `welcome`.                                                    |
-| connector → gateway | `status`         | `tally_reachable`, `tally_port`                       | On connect, then every 60 s. Forwarded to `/internal/tally/status`.   |
-| gateway → connector | `tally_request`  | `id` (uuid), `body` (XML), `timeout_ms`               | One at a time per connection.                                         |
-| connector → gateway | `tally_response` | `id`, `ok:true`, `status`, `body`                     | Tally's HTTP status and body, decoded to UTF-8.                       |
-| connector → gateway | `tally_response` | `id`, `ok:false`, `error{code,message}`               | `tally_unreachable` · `timeout` · `http_error` · `too_large` · `busy` |
-| gateway → connector | `bye`            | `reason`: `revoked` \| `replaced`                     | Then close. `revoked` → delete token, exit. `replaced` → exit.        |
+| Direction           | `type`           | Fields                                                | Notes                                                                              |
+| ------------------- | ---------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| gateway → connector | `welcome`        | `connection_id`                                       | First frame after accept.                                                          |
+| connector → gateway | `hello`          | `protocol`, `connector_version`, `machine_name`, `os` | Sent on `welcome`.                                                                 |
+| connector → gateway | `status`         | `tally_reachable`, `tally_port`                       | On connect, then every 60 s. Forwarded to `/internal/tally/status`.                |
+| gateway → connector | `tally_request`  | `id` (uuid), `body` (XML), `timeout_ms`               | One at a time per connection.                                                      |
+| connector → gateway | `tally_response` | `id`, `ok:true`, `status`, `body`                     | Tally's HTTP status and body, decoded to UTF-8.                                    |
+| connector → gateway | `tally_response` | `id`, `ok:false`, `error{code,message}`               | `tally_unreachable` · `no_reply` · `timeout` · `http_error` · `too_large` · `busy` |
+| gateway → connector | `bye`            | `reason`: `revoked` \| `replaced`                     | Then close. `revoked` → delete token, exit. `replaced` → exit.                     |
 
-Keepalive: the connector sends the text `ping` every 30 s; the Durable Object auto-responds `pong`
-without waking (hibernation API).
+Keepalive: the connector sends the JSON frame `{"type":"ping"}` every 30 s; the Durable Object
+auto-responds with exactly `{"type":"pong"}` without waking (hibernation API). The match is on the
+exact string, so the frame has no other fields or spaces.
+
+Which errors prove nothing reached Tally: `tally_unreachable` (the connector's dial to Tally failed)
+and `busy` (the request never left the connector's queue), plus the gateway's own
+`connector_offline` (no socket, so nothing was sent). Every other failure (`no_reply`, `timeout`,
+the gateway's `connection_lost` when the socket drops with a request out) may have reached Tally,
+so a write that gets one is searched for by its marker before it is sent again.
 
 Limits: Tally replies over 8 MB are refused (`too_large`). The connector queues up to 16 requests
 and answers `busy` beyond that. The gateway relays one request at a time per connection anyway,

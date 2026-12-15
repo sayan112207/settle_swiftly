@@ -63,6 +63,24 @@ describe("pushWrite", () => {
     expect(outcome.status).toBe("queued");
   });
 
+  test("a dropped connection makes the outcome unknown, not queued", async () => {
+    const { transport } = scripted(transportError("connection_lost"));
+    const outcome = await pushWrite(transport, "Meridian Traders Co", write(), "2026-12-04");
+    expect(outcome.status).toBe("unknown");
+  });
+
+  test("an unknown write stays unknown when the marker search can't run", async () => {
+    const { sent, transport } = scripted(transportError("connector_offline"));
+    const outcome = await pushWrite(
+      transport,
+      "Meridian Traders Co",
+      write("unknown"),
+      "2026-12-04",
+    );
+    expect(outcome.status).toBe("unknown");
+    expect(sent).toHaveLength(1);
+  });
+
   test("a timeout makes the outcome unknown", async () => {
     const { transport } = scripted(transportError("timeout"));
     const outcome = await pushWrite(transport, "Meridian Traders Co", write(), "2026-12-04");

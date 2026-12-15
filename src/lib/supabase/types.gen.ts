@@ -1211,6 +1211,7 @@ export type Database = {
           promised_date: string | null
           source: Database["public"]["Enums"]["record_source"]
           source_ref: string | null
+          source_voided_at: string | null
           status: Database["public"]["Enums"]["invoice_status"]
           updated_at: string
         }
@@ -1233,6 +1234,7 @@ export type Database = {
           promised_date?: string | null
           source?: Database["public"]["Enums"]["record_source"]
           source_ref?: string | null
+          source_voided_at?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           updated_at?: string
         }
@@ -1255,6 +1257,7 @@ export type Database = {
           promised_date?: string | null
           source?: Database["public"]["Enums"]["record_source"]
           source_ref?: string | null
+          source_voided_at?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           updated_at?: string
         }
@@ -1731,6 +1734,7 @@ export type Database = {
           approved_at: string | null
           approved_by: string | null
           attempts: number
+          claimed_until: string | null
           created_at: string
           created_by: string | null
           id: string
@@ -1742,6 +1746,7 @@ export type Database = {
           payload: Json
           payment_id: string | null
           status: Database["public"]["Enums"]["tally_write_status"]
+          tally_company_guid: string | null
           tally_voucher_guid: string | null
           updated_at: string
         }
@@ -1749,6 +1754,7 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           attempts?: number
+          claimed_until?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1760,6 +1766,7 @@ export type Database = {
           payload: Json
           payment_id?: string | null
           status?: Database["public"]["Enums"]["tally_write_status"]
+          tally_company_guid?: string | null
           tally_voucher_guid?: string | null
           updated_at?: string
         }
@@ -1767,6 +1774,7 @@ export type Database = {
           approved_at?: string | null
           approved_by?: string | null
           attempts?: number
+          claimed_until?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1778,6 +1786,7 @@ export type Database = {
           payload?: Json
           payment_id?: string | null
           status?: Database["public"]["Enums"]["tally_write_status"]
+          tally_company_guid?: string | null
           tally_voucher_guid?: string | null
           updated_at?: string
         }
@@ -2026,6 +2035,10 @@ export type Database = {
         Args: { p_write: string }
         Returns: undefined
       }
+      tally_claim_write: {
+        Args: { p_company_guid: string; p_write: string }
+        Returns: Database["public"]["Enums"]["tally_write_status"] | null
+      }
       tally_connection_for_token: {
         Args: { p_token_hash: string }
         Returns: {
@@ -2039,6 +2052,10 @@ export type Database = {
       }
       tally_disconnect: {
         Args: { p_org: string }
+        Returns: undefined
+      }
+      tally_note_connection: {
+        Args: { p_connection: string; p_status: Json }
         Returns: undefined
       }
       tally_queue_receipt: {
@@ -2055,6 +2072,7 @@ export type Database = {
         Returns: {
           connection_id: string
           org_id: string
+          replaced_connection_id: string | null
         }[]
       }
       tally_set_write_status: {

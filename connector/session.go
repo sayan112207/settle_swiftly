@@ -51,7 +51,12 @@ func (s *Session) Run(ctx context.Context) error {
 
 	header := http.Header{}
 	header.Set("Authorization", "Bearer "+s.Token)
-	conn, resp, err := websocket.Dial(ctx, s.Config.GatewayURL, &websocket.DialOptions{HTTPHeader: header})
+	// The client's timeout bounds the handshake only: a gateway that accepts
+	// the TCP connection and then stalls can't hang the connector forever.
+	conn, resp, err := websocket.Dial(ctx, s.Config.GatewayURL, &websocket.DialOptions{
+		HTTPHeader: header,
+		HTTPClient: &http.Client{Timeout: 30 * time.Second},
+	})
 	if err != nil {
 		if resp != nil && resp.StatusCode == http.StatusUnauthorized {
 			return errRevoked

@@ -49,6 +49,9 @@ export class ConnectionObject extends DurableObject<Env> {
 
   /** Accepts the connector's socket, replacing any older one for this connection. */
   private accept(connectionId: string): Response {
+    // Requests already sent down the old socket will never be answered on the
+    // new one: release them now rather than leave them to time out.
+    this.failAll("The connector reconnected before Tally answered.");
     for (const old of this.ctx.getWebSockets()) {
       this.send(old, { type: "bye", reason: "replaced" });
       old.close(4000, "replaced");
@@ -145,11 +148,15 @@ export class ConnectionObject extends DurableObject<Env> {
     if (this.ctx.getWebSockets().length === 0) this.failAll("The connector went offline.");
   }
 
-  /** Answers every waiting request with `connector_offline`. */
+  /**
+   * Answers every waiting request with `connection_lost`: each was already
+   * sent down the socket, so Tally may have acted on it. (`connector_offline`
+   * is only for a request that found no socket and was never sent.)
+   */
   private failAll(message: string) {
     for (const [id, waiting] of this.pending) {
       clearTimeout(waiting.timer);
-      waiting.resolve({ ok: false, error: { code: "connector_offline", message } });
+      waiting.resolve({ ok: false, error: { code: "connection_lost", message } });
       this.pending.delete(id);
     }
   }

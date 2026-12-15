@@ -41,7 +41,7 @@ type TallyRequestFrame struct {
 
 // TallyError says why Tally couldn't be asked or didn't answer.
 type TallyError struct {
-	Code    string `json:"code"` // tally_unreachable | timeout | http_error | too_large | busy
+	Code    string `json:"code"` // tally_unreachable | no_reply | timeout | http_error | too_large | busy
 	Message string `json:"message"`
 }
 

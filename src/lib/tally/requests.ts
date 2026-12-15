@@ -21,12 +21,26 @@ export function writeMarkerTag(marker: string): string {
   return `[SS:${marker}]`;
 }
 
-/** Reads our marker back out of a narration, or null. */
+/**
+ * Reads our marker back out of a narration, or null. The last tag wins: ours
+ * is appended after the payment's own text, which may contain another tag.
+ */
 export function readWriteMarker(narration: string): string | null {
-  const match = /\[SS:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\]/i.exec(
-    narration,
-  );
-  return match ? match[1]!.toLowerCase() : null;
+  const matches = [
+    ...narration.matchAll(
+      /\[SS:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\]/gi,
+    ),
+  ];
+  const last = matches.at(-1);
+  return last ? last[1]!.toLowerCase() : null;
+}
+
+/** Removes anything shaped like our marker, so copied text can't carry one. */
+export function stripWriteMarkers(value: string): string {
+  return value
+    .replace(/\[SS:[^\]]*\]/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 /** Static variables common to every request: XML out, and which company. */
@@ -172,7 +186,8 @@ export type ReceiptVoucher = {
  */
 export function receiptVoucherRequest(company: string, receipt: ReceiptVoucher): string {
   const amount = receipt.amount;
-  const narration = `${receipt.narration} ${writeMarkerTag(receipt.marker)}`.trim();
+  const narration =
+    `${stripWriteMarkers(receipt.narration)} ${writeMarkerTag(receipt.marker)}`.trim();
   return [
     "<ENVELOPE>",
     "<HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>",

@@ -34,19 +34,22 @@ For each live connection:
 
 The mapping, in `src/lib/tally/map.ts`:
 
-| Tally                                                                            | Settle Swiftly                                                                                                                      |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Ledger under Sundry Debtors                                                      | Account. `source_ref` = ledger GUID. Credit period → `term_days`. Email or phone → one "Accounts" contact, if the account has none. |
-| Sales voucher, each **New Ref** bill allocation                                  | Invoice. `source_ref` = `<voucher guid>#<bill>`. Due = bill due date, else bill date + credit period.                               |
-| Sales voucher without bill allocations                                           | One invoice. `source_ref` = `<guid>#<voucher number>`. Due on the voucher date.                                                     |
-| Receipt or credit note, each **Agst Ref** allocation                             | Payment against the invoice with that bill name. `source_ref` = `<guid>#<bill>`.                                                    |
-| Cancelled voucher, or one gone at reconcile                                      | Invoice voided, with an activity log entry "X removed in Tally".                                                                    |
-| Optional vouchers, foreign-currency vouchers, On Account and Advance allocations | Skipped, and the reason appears in the run's `skipped`.                                                                             |
+| Tally                                                                        | Settle Swiftly                                                                                                                                                                              |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ledger under Sundry Debtors                                                  | Account. `source_ref` = ledger GUID. Credit period → `term_days`. Email or phone → one "Accounts" contact, if the account has none.                                                         |
+| Sales voucher, each **New Ref** bill allocation                              | Invoice. `source_ref` = `<voucher guid>#<bill>`. Due = bill due date, else bill date + credit period.                                                                                       |
+| Sales voucher without bill allocations                                       | One invoice. `source_ref` = `<guid>#<voucher number>`. Due on the voucher date.                                                                                                             |
+| Receipt or credit note, each **Agst Ref** allocation                         | Payment against the invoice with that bill name. `source_ref` = `<guid>#<bill>`.                                                                                                            |
+| Cancelled or optional voucher, or one gone at reconcile                      | Invoice voided, with an activity log entry "X removed in Tally". A receipt's payments are removed (one posted from here is kept, unlinked). A voucher reinstated later reopens its invoice. |
+| A bill taken off a voucher that is still there                               | That invoice voided, or that payment removed, the same way.                                                                                                                                 |
+| Foreign-currency vouchers, vouchers with no party entry                      | Skipped, and the reason appears in the run's `skipped`.                                                                                                                                     |
+| On Account and Advance allocations, and sales allocations other than New Ref | Left out without an entry in `skipped`: they aren't bills we can chase.                                                                                                                     |
 
 **Matching existing data.** On the first sync, an account with the same normalised name is linked
-rather than duplicated, and takes Tally's name. An open manual invoice with the same account and
-number is linked and takes Tally's amount, with an activity log entry. After that, Tally owns those
-records.
+rather than duplicated, and takes Tally's name. On any sync, an open manual invoice with nothing
+paid against it, the same account and the same number is linked and takes Tally's amount, with an
+activity log entry; a paid, part-paid or void one is left alone and Tally's invoice is created
+beside it. After that, Tally owns those records.
 
 ## Decisions to review
 

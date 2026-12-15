@@ -38,7 +38,13 @@ export default {
       }
       const token = bearer(request);
       if (!token) return new Response("Missing device token.", { status: 401 });
-      const connection = await authenticate(env, token);
+      let connection: Awaited<ReturnType<typeof authenticate>>;
+      try {
+        connection = await authenticate(env, token);
+      } catch (error) {
+        console.error("authenticate failed", error);
+        return new Response("Couldn't check the connector; try again shortly.", { status: 503 });
+      }
       if (!connection)
         return new Response("This connector has been disconnected.", { status: 401 });
       const stub = env.CONNECTIONS.get(env.CONNECTIONS.idFromName(connection.connection_id));
@@ -75,7 +81,14 @@ async function authenticate(
     headers: { authorization: `Bearer ${env.APP_SECRET}`, "content-type": "application/json" },
     body: JSON.stringify({ token }),
   });
-  if (response.status === 401) return null;
+  if (response.status === 401) {
+    // Only the app's word that the device is revoked unpairs the connector.
+    // Any other 401 is the app refusing this gateway's own secret, which the
+    // connector must treat as an outage and retry, not as a disconnect.
+    const body = (await response.json().catch(() => null)) as { error?: { code?: unknown } } | null;
+    if (body?.error?.code === "device_revoked") return null;
+    throw new Error("the app refused the gateway's secret");
+  }
   if (!response.ok) throw new Error(`authenticate answered ${response.status}`);
   const body = (await response.json()) as { connection_id?: unknown; org_id?: unknown };
   return typeof body.connection_id === "string" && typeof body.org_id === "string"

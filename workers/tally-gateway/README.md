@@ -14,6 +14,7 @@ It imports the zod schemas from the app (`@/lib/tally/protocol`), so the two can
 ## Deploy
 
 ```sh
+bun install                    # at the repository root: the gateway imports the app's zod schemas
 cd workers/tally-gateway
 bun install
 npx wrangler secret put APP_SECRET --config wrangler.toml   # same value as the app's TALLY_GATEWAY_SECRET

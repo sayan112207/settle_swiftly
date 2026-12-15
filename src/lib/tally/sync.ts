@@ -123,12 +123,20 @@ export async function pullTally(transport: TallyTransport, plan: SyncPlan): Prom
     );
     voucherCursor = Math.max(voucherCursor, vouchers.maxAlterId);
     pass.skipped.push(...vouchers.skipped);
-    if (vouchers.invoices.length + vouchers.payments.length + vouchers.voided.length > 0) {
+    if (
+      vouchers.invoices.length +
+        vouchers.payments.length +
+        vouchers.voided.length +
+        vouchers.projected.length >
+      0
+    ) {
+      // A voucher's bills all land in one batch, with its GUID in `projected`.
       pass.batches.push({
         ...emptyBatch(),
         invoices: vouchers.invoices,
         payments: vouchers.payments,
         voided: vouchers.voided,
+        projected: vouchers.projected,
       });
     }
   }

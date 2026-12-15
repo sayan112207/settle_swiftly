@@ -39,8 +39,14 @@ export const statusFrameSchema = z.object({
   tally_port: z.number().int().min(1).max(65535),
 });
 
+/**
+ * Why the connector has no answer from Tally. `tally_unreachable` and `busy`
+ * mean the request never reached Tally; `no_reply`, `timeout` and the rest
+ * mean it may have.
+ */
 export const tallyErrorCodeSchema = z.enum([
   "tally_unreachable",
+  "no_reply",
   "timeout",
   "http_error",
   "too_large",
@@ -118,7 +124,13 @@ export const gatewayTallyReplySchema = z.discriminatedUnion("ok", [
   z.object({
     ok: z.literal(false),
     error: z.object({
-      code: z.union([tallyErrorCodeSchema, z.literal("connector_offline")]),
+      // `connector_offline`: no socket, so nothing was sent. `connection_lost`:
+      // the socket went while a request was out, which may have reached Tally.
+      code: z.union([
+        tallyErrorCodeSchema,
+        z.literal("connector_offline"),
+        z.literal("connection_lost"),
+      ]),
       message: z.string(),
     }),
   }),

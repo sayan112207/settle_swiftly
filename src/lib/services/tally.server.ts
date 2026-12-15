@@ -55,6 +55,9 @@ const WRITES_PER_PASS = 20;
 /** The weekly reconcile, which finds vouchers deleted in Tally. */
 const RECONCILE_EVERY_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** Rows per page when listing our refs for the reconcile. */
+const KNOWN_REFS_PAGE = 1000;
+
 // ---------------------------------------------------------------------------
 // Settings (signed-in owners and admins)
 // ---------------------------------------------------------------------------
@@ -259,6 +262,8 @@ export async function redeemPairing(body: unknown): Promise<{
   }
   const row = data?.[0];
   if (!row) throw new Error("tally_redeem_pairing_code returned no row");
+  // The connector this code replaced may still hold a socket at the gateway.
+  if (row.replaced_connection_id) await closeAtGateway(row.replaced_connection_id, "replaced");
   return {
     device_token: token,
     connection_id: row.connection_id,
@@ -277,7 +282,9 @@ export async function authenticateDevice(
   });
   if (error) throw error;
   const row = data?.[0];
-  if (!row) throw new ApiError(401, "unauthorized", "This connector has been disconnected.");
+  // Its own code, so the gateway can tell a revoked device from its own
+  // secret being refused (`unauthorized`), which must not unpair anyone.
+  if (!row) throw new ApiError(401, "device_revoked", "This connector has been disconnected.");
   return row;
 }
 
@@ -408,12 +415,12 @@ export async function syncConnection(connectionId: string): Promise<SyncOutcome>
 
   let runId: string | null = null;
   try {
-    const company = await chooseCompany(connection, transport);
+    const { name: company, guid: companyGuid } = await chooseCompany(connection, transport);
     // Writes go first, so this pass's pull reads them back and confirms them.
     outcome.counts.writes_sent = await pushApprovedWrites(
       connection.org_id,
       transport,
-      company,
+      { name: company, guid: companyGuid },
       today,
     );
     const cursors = await readCursors(connectionId);
@@ -427,12 +434,22 @@ export async function syncConnection(connectionId: string): Promise<SyncOutcome>
 
     if (await reconcileDue(connectionId)) {
       const reconcileRun = await startRun(connection.org_id, connectionId, "reconcile");
-      const known = await knownVoucherRefs(connection.org_id, indianFinancialYearStart(today));
-      await applyBatch(
-        connectionId,
-        await reconcileTally(transport, { company, today, known }),
-        outcome,
-      );
+      try {
+        const known = await knownVoucherRefs(connection.org_id, indianFinancialYearStart(today));
+        await applyBatch(
+          connectionId,
+          await reconcileTally(transport, { company, today, known }),
+          outcome,
+        );
+      } catch (failure) {
+        // Recorded as failed, so the next pass tries the reconcile again.
+        await finishRun(
+          reconcileRun,
+          {},
+          failure instanceof Error ? failure.message : "The reconcile failed.",
+        );
+        throw failure;
+      }
       await finishRun(reconcileRun, {}, null);
     }
 
@@ -450,7 +467,9 @@ export async function syncConnection(connectionId: string): Promise<SyncOutcome>
       failure instanceof TallyTransportError || failure instanceof Error
         ? failure.message
         : "The sync failed.";
-    await db.rpc("tally_touch_connection", {
+    // Recorded on the connection without marking the connector as seen: a
+    // failed pass says nothing about whether it is up.
+    await db.rpc("tally_note_connection", {
       p_connection: connectionId,
       p_status: { last_error: outcome.error },
     });
@@ -460,23 +479,25 @@ export async function syncConnection(connectionId: string): Promise<SyncOutcome>
 }
 
 /**
- * Posts this org's approved receipts into Tally, oldest first. Each write's
- * status is recorded as soon as Tally answers, so a pass that dies halfway
- * leaves nothing ambiguous except the one write in flight, which is marked
- * `unknown` and searched for before it is tried again.
+ * Posts this org's approved receipts into Tally, oldest first, but only those
+ * approved for the company that is open now. Each write's status is recorded
+ * as soon as Tally answers, so a pass that dies halfway leaves nothing
+ * ambiguous except the one write in flight, which is marked `unknown` and
+ * searched for before it is tried again.
  */
 async function pushApprovedWrites(
   orgId: string,
   transport: TallyTransport,
-  company: string,
+  company: { name: string; guid: string },
   today: string,
 ): Promise<number> {
   const db = getAdminSupabase();
   const { data: writes, error } = await db
     .from("tally_writes")
-    .select("id, marker, status, payload")
+    .select("id, marker, payload")
     .eq("org_id", orgId)
     .eq("kind", "receipt")
+    .eq("tally_company_guid", company.guid)
     .in("status", ["queued", "unknown"])
     .order("approved_at", { ascending: true })
     .limit(WRITES_PER_PASS);
@@ -484,9 +505,21 @@ async function pushApprovedWrites(
 
   let sent = 0;
   for (const write of writes ?? []) {
-    // Marked before the request: if we die mid-request, the next pass searches first.
-    await setWriteStatus(write.id, "unknown", null, "Sending to Tally.");
-    const outcome = await pushWrite(transport, company, write as PendingWrite, today);
+    // Claimed before the request, and marked `unknown` in the same step: a
+    // second pass running at once skips it, and if we die mid-request the
+    // next pass searches Tally first.
+    const { data: previous, error: claimError } = await db.rpc("tally_claim_write", {
+      p_write: write.id,
+      p_company_guid: company.guid,
+    });
+    if (claimError) throw claimError;
+    if (!previous) continue;
+    const outcome = await pushWrite(
+      transport,
+      company.name,
+      { ...write, status: previous } as PendingWrite,
+      today,
+    );
     if (outcome.status === "sent") {
       sent += 1;
       await setWriteStatus(write.id, "sent", outcome.voucherGuid, null);
@@ -523,7 +556,7 @@ async function setWriteStatus(
 async function chooseCompany(
   connection: { id: string; tally_company_guid: string | null; tally_company_name: string | null },
   transport: TallyTransport,
-): Promise<string> {
+): Promise<{ name: string; guid: string }> {
   const companies = parseCompanies(await transport(companiesRequest()));
   if (connection.tally_company_guid) {
     const match = companies.find((company) => company.guid === connection.tally_company_guid);
@@ -533,7 +566,7 @@ async function chooseCompany(
         `Tally has a different company open. Open ${connection.tally_company_name ?? "the connected company"} to sync.`,
       );
     }
-    return match.name;
+    return { name: match.name, guid: match.guid };
   }
   if (companies.length !== 1) {
     throw new TallyTransportError(
@@ -544,12 +577,12 @@ async function chooseCompany(
     );
   }
   const [only] = companies as [(typeof companies)[number]];
-  const { error } = await getAdminSupabase().rpc("tally_touch_connection", {
+  const { error } = await getAdminSupabase().rpc("tally_note_connection", {
     p_connection: connection.id,
     p_status: { tally_company_guid: only.guid, tally_company_name: only.name },
   });
   if (error) throw error;
-  return only.name;
+  return { name: only.name, guid: only.guid };
 }
 
 /** The connection's alteration cursors; zero when it has never synced. */
@@ -605,10 +638,13 @@ async function startRun(
 
 /** Closes a sync-run row with what it did. */
 async function finishRun(runId: string, counts: Record<string, unknown>, error: string | null) {
-  await getAdminSupabase()
+  const { error: updateError } = await getAdminSupabase()
     .from("tally_sync_runs")
     .update({ finished_at: new Date().toISOString(), counts: counts as Json, error })
     .eq("id", runId);
+  // Logged, not thrown: the pass itself is over, and an unfinished run only
+  // means the next reconcile check doesn't count it.
+  if (updateError) console.error("[tally] couldn't close sync run", runId, updateError);
 }
 
 /** True when the last successful reconcile is over a week old. */
@@ -618,6 +654,7 @@ async function reconcileDue(connectionId: string): Promise<boolean> {
     .select("started_at")
     .eq("connection_id", connectionId)
     .eq("kind", "reconcile")
+    .not("finished_at", "is", null)
     .is("error", null)
     .order("started_at", { ascending: false })
     .limit(1)
@@ -625,16 +662,42 @@ async function reconcileDue(connectionId: string): Promise<boolean> {
   return !data || Date.now() - Date.parse(data.started_at) > RECONCILE_EVERY_MS;
 }
 
-/** Our Tally invoice refs dated in the current financial year. */
+/**
+ * Our Tally invoice and receipt refs dated in the current financial year,
+ * read a page at a time: PostgREST caps one reply, and a ref missed here is a
+ * deletion the reconcile never notices.
+ */
 async function knownVoucherRefs(orgId: string, yearStart: string): Promise<string[]> {
-  const { data, error } = await getAdminSupabase()
-    .from("invoices")
-    .select("source_ref")
-    .eq("org_id", orgId)
-    .eq("source", "tally")
-    .neq("status", "void")
-    .gte("issue_date", yearStart)
-    .lte("issue_date", financialYearEnd(yearStart));
-  if (error) throw error;
-  return (data ?? []).map((row) => row.source_ref).filter((ref): ref is string => ref !== null);
+  const yearEnd = financialYearEnd(yearStart);
+  const refs: string[] = [];
+  for (let from = 0; ; from += KNOWN_REFS_PAGE) {
+    const { data, error } = await getAdminSupabase()
+      .from("invoices")
+      .select("source_ref")
+      .eq("org_id", orgId)
+      .eq("source", "tally")
+      .neq("status", "void")
+      .gte("issue_date", yearStart)
+      .lte("issue_date", yearEnd)
+      .order("id")
+      .range(from, from + KNOWN_REFS_PAGE - 1);
+    if (error) throw error;
+    for (const row of data ?? []) if (row.source_ref) refs.push(row.source_ref);
+    if ((data ?? []).length < KNOWN_REFS_PAGE) break;
+  }
+  for (let from = 0; ; from += KNOWN_REFS_PAGE) {
+    const { data, error } = await getAdminSupabase()
+      .from("payments")
+      .select("source_ref")
+      .eq("org_id", orgId)
+      .eq("source", "tally")
+      .gte("paid_on", yearStart)
+      .lte("paid_on", yearEnd)
+      .order("id")
+      .range(from, from + KNOWN_REFS_PAGE - 1);
+    if (error) throw error;
+    for (const row of data ?? []) if (row.source_ref) refs.push(row.source_ref);
+    if ((data ?? []).length < KNOWN_REFS_PAGE) break;
+  }
+  return refs;
 }

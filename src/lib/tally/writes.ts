@@ -43,7 +43,13 @@ export type WriteOutcome =
   /** Nothing reached Tally (connector offline, Tally closed). Try next pass. */
   | { status: "queued"; error: string };
 
-/** Transport failures that mean the request never reached Tally. */
+/**
+ * Transport failures that prove the request never reached Tally: no socket
+ * at the gateway, a refused dial at the connector, a full connector queue, or
+ * the wrong company open (checked before anything is sent). A request that
+ * was sent and then lost its answer (`connection_lost`, `no_reply`,
+ * `timeout`) is not here: it may have landed, so it becomes `unknown`.
+ */
 const NOT_DELIVERED = new Set(["connector_offline", "tally_unreachable", "busy", "wrong_company"]);
 
 /** The error code a transport failure carries, if any. */
@@ -73,6 +79,9 @@ export async function pushWrite(
   const parsed = receiptPayloadSchema.safeParse(write.payload);
   if (!parsed.success) return { status: "failed", error: "The receipt is incomplete." };
   const payload = parsed.data;
+  // Until the marker search has answered, an earlier attempt may have landed,
+  // so no failure can put the write back to `queued`.
+  let searched = write.status !== "unknown";
 
   try {
     if (write.status === "unknown") {
@@ -82,6 +91,7 @@ export async function pushWrite(
         write.marker,
       );
       if (found) return { status: "sent", voucherGuid: found };
+      searched = true;
     }
 
     const reply = await transport(
@@ -108,7 +118,7 @@ export async function pushWrite(
     return { status: "unknown", error: "Tally didn't say whether it created the receipt." };
   } catch (failure) {
     const code = failureCode(failure);
-    if (code && NOT_DELIVERED.has(code))
+    if (searched && code && NOT_DELIVERED.has(code))
       return { status: "queued", error: failureMessage(failure) };
     return { status: "unknown", error: failureMessage(failure) };
   }
