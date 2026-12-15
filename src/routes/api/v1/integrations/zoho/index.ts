@@ -6,7 +6,8 @@ import { disconnectZoho, getZohoStatus } from "@/lib/services/zoho.server";
 /**
  * `GET /api/v1/integrations/zoho` — the org's Zoho Books connection, payments
  * waiting for approval, and recent sync runs. `DELETE` — disconnect: the
- * refresh token is revoked at Zoho and wiped here. Owners and admins only.
+ * tokens are wiped here; revoking the refresh token at Zoho is best effort, so
+ * a 204 confirms only the local disconnect. Owners and admins only.
  */
 export const Route = createFileRoute("/api/v1/integrations/zoho/")({
   server: {

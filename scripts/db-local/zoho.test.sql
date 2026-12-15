@@ -4,6 +4,8 @@
 
 \set QUIET on
 set client_min_messages = warning;
+-- ASSERT is skipped when this is off, which would pass every check unseen.
+set plpgsql.check_asserts = on;
 
 -- Fixture: an owner, a plain member, an org, and a manual account + invoice
 -- that existed before Zoho Books was connected.
@@ -51,7 +53,7 @@ reset role;
 -- 2. Finishing: the state works once; the org is chosen once.
 set role service_role;
 do $$
-declare v_conn uuid; v_org uuid;
+declare v_conn uuid; v_org uuid; v_locked boolean;
 begin
   select connection_id, org_id into v_conn, v_org
     from public.zoho_finish_connect(repeat('a', 64), 'in', 'v1.rt', 'v1.at', now() + interval '1 hour',
@@ -71,10 +73,13 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'organization_locked' then raise; end if;
   end;
-  assert public.zoho_try_lock(v_conn, 60), 'first lock refused';
-  assert not public.zoho_try_lock(v_conn, 60), 'second lock granted while the first is held';
+  v_locked := public.zoho_try_lock(v_conn, 60);
+  assert v_locked, 'first lock refused';
+  v_locked := public.zoho_try_lock(v_conn, 60);
+  assert not v_locked, 'second lock granted while the first is held';
   perform public.zoho_unlock(v_conn, 3, null);
-  assert public.zoho_try_lock(v_conn, 60), 'lock not released';
+  v_locked := public.zoho_try_lock(v_conn, 60);
+  assert v_locked, 'lock not released';
   perform public.zoho_unlock(v_conn, 2, null);
   assert (select api_calls_today from public.zoho_connections where id = v_conn) = 5, 'api calls not counted';
 end $$;
@@ -269,6 +274,14 @@ begin
   perform public.zoho_set_write_status(current_setting('t.write')::uuid, 'confirmed', '7700001');
   assert (select source_ref from public.payments where id = current_setting('t.pay')::uuid) = 'payment:7700001',
     'payment not linked';
+  assert (select attempts from public.zoho_writes where id = current_setting('t.write')::uuid) = 1,
+    'one send counted as more than one attempt';
+  assert not exists (
+    select 1 from public.audit_log
+     where table_name = 'public.zoho_connections'
+       and (before ? 'refresh_token_enc' or after ? 'refresh_token_enc'
+            or before ? 'access_token_enc' or after ? 'access_token_enc')
+  ), 'token ciphertext copied into the audit log';
   -- Zoho now shows 40,000 settled on INV-000118: all of it is our payment.
   v_counts := public.zoho_apply_batch(current_setting('t.conn')::uuid, jsonb_build_object(
     'invoices', jsonb_build_array(
@@ -308,6 +321,21 @@ do $$ begin
   assert (select refresh_token_enc from public.zoho_connections where id = current_setting('t.conn')::uuid) = 'v1.revoked',
     'refresh token kept after disconnect';
   assert (select revoked_at from public.zoho_connections where id = current_setting('t.conn')::uuid) is not null, 'not revoked';
+end $$;
+-- A write cancelled before the worker got to it can't be claimed for sending.
+do $$
+declare v_cancelled uuid;
+begin
+  insert into public.zoho_writes (org_id, invoice_id, payment_id, payload, reference, status)
+  select org_id, invoice_id, payment_id, payload, 'SS-0000000000C1', 'cancelled'
+    from public.zoho_writes where id = current_setting('t.write')::uuid
+  returning id into v_cancelled;
+  assert not public.zoho_set_write_status(v_cancelled, 'unknown', null, 'Sending to Zoho Books.'),
+    'claimed a cancelled write';
+  assert (select status from public.zoho_writes where id = v_cancelled) = 'cancelled', 'cancelled write changed';
+  assert not exists (
+    select 1 from public.zoho_oauth_states where org_id = current_setting('t.org')::uuid and used_at is null
+  ), 'consent left open after disconnect';
 end $$;
 set role service_role;
 do $$ begin

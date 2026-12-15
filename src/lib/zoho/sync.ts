@@ -184,6 +184,7 @@ export async function* reconcileZoho(
   input: { known: string[]; maxPages?: number },
 ): AsyncGenerator<ZohoBatch, { complete: boolean; seen: number }> {
   const seen = new Set<string>();
+  let unidentified = 0;
   const maxPages = input.maxPages ?? MAX_RECONCILE_PAGES;
   for (let page = 1; page <= maxPages; page += 1) {
     const { items, hasMore } = await client.page(
@@ -194,8 +195,11 @@ export async function* reconcileZoho(
     );
     const mapped = mapInvoices(items);
     for (const id of mapped.ids) seen.add(id);
+    unidentified += mapped.unidentified;
     yield { invoices: mapped.invoices };
     if (!hasMore) {
+      // A row without an id could be any known invoice: void nothing this time.
+      if (unidentified > 0) return { complete: false, seen: seen.size };
       const voided = input.known.filter((id) => !seen.has(id));
       if (voided.length > 0) yield { voided };
       return { complete: true, seen: seen.size };

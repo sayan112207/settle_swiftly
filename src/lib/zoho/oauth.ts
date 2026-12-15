@@ -29,7 +29,11 @@ export class ZohoAuthError extends Error {
   /** Builds the error from Zoho's error code and our message. */
   constructor(
     readonly code:
-      "reauth_required" | "token_rate_limited" | "exchange_failed" | "no_refresh_token",
+      | "reauth_required"
+      | "token_rate_limited"
+      | "exchange_failed"
+      | "no_refresh_token"
+      | "token_unavailable",
     message: string,
   ) {
     super(message);
@@ -95,7 +99,17 @@ async function postToken(
   if (!parsed.success) {
     throw new ZohoAuthError("exchange_failed", "Zoho accounts sent an unexpected token reply.");
   }
+  // A failed request is a failure even when its body looks like tokens. Zoho's
+  // own refusals arrive as HTTP 200 with `error`, so keep that for callers.
+  if (!res.ok && !parsed.data.error) {
+    throw new ZohoAuthError("exchange_failed", `Zoho accounts answered ${res.status}.`);
+  }
   return parsed.data;
+}
+
+/** Zoho's replies that mean the stored grant itself is no good. */
+function isInvalidGrant(error: string): boolean {
+  return /^(invalid_code|invalid_grant)$/i.test(error.trim());
 }
 
 /** Zoho's "too many token requests" reply, which still arrives as HTTP 200. */
@@ -163,14 +177,27 @@ export async function refreshAccessToken(
       );
     }
     // invalid_code: the refresh token was revoked, or the user removed our app.
-    throw new ZohoAuthError("reauth_required", "Zoho Books needs to be connected again.");
+    if (isInvalidGrant(reply.error)) {
+      throw new ZohoAuthError("reauth_required", "Zoho Books needs to be connected again.");
+    }
+    // invalid_client and the like are our app's settings, which reconnecting
+    // does not fix; keep the stored grant and report it as it is.
+    throw new ZohoAuthError(
+      "token_unavailable",
+      `Zoho refused the token refresh (${reply.error}).`,
+    );
   }
-  if (!reply.access_token) throw new ZohoAuthError("reauth_required", "Zoho sent no access token.");
+  if (!reply.access_token) {
+    throw new ZohoAuthError("token_unavailable", "Zoho sent no access token.");
+  }
   return {
     accessToken: reply.access_token,
     expiresAt: new Date(now.getTime() + (reply.expires_in ?? 3600) * 1000),
   };
 }
+
+/** How long a best-effort revoke may take before the disconnect goes on without it. */
+const REVOKE_TIMEOUT_MS = 5000;
 
 /** Revokes a refresh token at Zoho. Best effort: a failure is not an error. */
 export async function revokeToken(
@@ -181,7 +208,11 @@ export async function revokeToken(
   try {
     const url = new URL(`${ZOHO_DATA_CENTERS[dc].accounts}/oauth/v2/token/revoke`);
     url.searchParams.set("token", token);
-    const res = await fetchFn(url.toString(), { method: "POST" });
+    // Bounded, so a hung request can't hold up the local disconnect.
+    const res = await fetchFn(url.toString(), {
+      method: "POST",
+      signal: AbortSignal.timeout(REVOKE_TIMEOUT_MS),
+    });
     return res.ok;
   } catch {
     return false;

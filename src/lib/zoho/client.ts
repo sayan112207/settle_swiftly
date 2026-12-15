@@ -110,8 +110,13 @@ export class ZohoClient {
   ): Promise<{ items: unknown[]; hasMore: boolean }> {
     const reply = await this.get(path, { ...params, page, per_page: 200 });
     const items = reply[key];
-    const context = reply["page_context"] as { has_more_page?: boolean } | null | undefined;
-    return { items: Array.isArray(items) ? items : [], hasMore: context?.has_more_page === true };
+    const context = reply["page_context"] as { has_more_page?: unknown } | null | undefined;
+    // A reply without the list or its paging is not an empty last page: reading
+    // it as one would make every known record look deleted.
+    if (!Array.isArray(items) || typeof context?.has_more_page !== "boolean") {
+      throw new ZohoApiError("server", `Zoho sent an incomplete ${key} list.`);
+    }
+    return { items, hasMore: context.has_more_page };
   }
 
   /** One call, with throttling, budget checks, retries and a token refresh. */

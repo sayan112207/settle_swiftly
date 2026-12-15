@@ -226,5 +226,12 @@ export const BANK_ACCOUNTS = {
       currency_code: "INR",
       is_active: false,
     },
+    {
+      account_id: "460000000048004",
+      account_name: "HDFC Credit Card",
+      account_type: "credit_card",
+      currency_code: "INR",
+      is_active: true,
+    },
   ],
 };

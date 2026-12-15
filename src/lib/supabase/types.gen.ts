@@ -2355,7 +2355,7 @@ export type Database = {
           p_write: string
           p_zoho_payment_id?: string
         }
-        Returns: undefined
+        Returns: boolean
       }
       zoho_store_access_token: {
         Args: { p_access_enc: string; p_connection: string; p_expires_at: string }

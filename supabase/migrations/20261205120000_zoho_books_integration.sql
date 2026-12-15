@@ -155,9 +155,66 @@ create trigger zoho_connections_touch_updated_at
 create trigger zoho_writes_touch_updated_at
   before update on public.zoho_writes
   for each row execute function app.tg_touch_updated_at();
+-- The audit trigger now takes column names to leave out of its snapshots, so
+-- token ciphertext never gets copied into audit_log. With no arguments it
+-- records whole rows, as before.
+create or replace function app.tg_audit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor   uuid;
+  v_setting text;
+  v_org     uuid;
+  v_row     jsonb;
+  v_rec     text;
+  v_drop    text[] := coalesce(tg_argv, '{}'::text[]);
+begin
+  v_setting := nullif(current_setting('app.actor_id', true), '');
+  if v_setting is not null
+     and v_setting ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+  then
+    v_actor := v_setting::uuid;
+  end if;
+  v_actor := coalesce(auth.uid(), v_actor);
+
+  v_row := case tg_op when 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
+
+  v_org := nullif(
+    coalesce(
+      v_row ->> 'org_id',
+      case when tg_table_name = 'orgs' then v_row ->> 'id' end
+    ),
+    ''
+  )::uuid;
+
+  -- Tables with a composite primary key have no single `id` to record.
+  v_rec := coalesce(
+    v_row ->> 'id',
+    case
+      when tg_table_name = 'org_members'
+        then (v_row ->> 'org_id') || ':' || (v_row ->> 'user_id')
+      when tg_table_name = 'reminder_recipients'
+        then (v_row ->> 'reminder_id') || ':' || (v_row ->> 'contact_id')
+    end
+  );
+
+  insert into public.audit_log (org_id, actor_id, table_name, record_id, op, before, after)
+  values (
+    v_org, v_actor, tg_table_schema || '.' || tg_table_name, v_rec, tg_op,
+    case when tg_op in ('UPDATE', 'DELETE') then to_jsonb(old) - v_drop end,
+    case when tg_op in ('INSERT', 'UPDATE') then to_jsonb(new) - v_drop end
+  );
+
+  return case tg_op when 'DELETE' then old else new end;
+end;
+$$;
+
 create trigger zoho_connections_audit
   after insert or update or delete on public.zoho_connections
-  for each row execute function app.tg_audit();
+  for each row execute function app.tg_audit('refresh_token_enc', 'access_token_enc');
 create trigger zoho_writes_audit
   after insert or update or delete on public.zoho_writes
   for each row execute function app.tg_audit();
@@ -205,6 +262,10 @@ begin
   update public.zoho_writes w
      set status = 'cancelled', last_error = 'Zoho Books was disconnected.'
    where w.org_id = p_org and w.status in ('awaiting_approval', 'queued');
+  -- A consent started before the disconnect can't bring the connection back.
+  update public.zoho_oauth_states s
+     set used_at = now()
+   where s.org_id = p_org and s.used_at is null;
 end;
 $$;
 grant execute on function public.zoho_disconnect(uuid) to authenticated;
@@ -255,7 +316,7 @@ begin
   if v_payment.source = 'zoho' then
     raise exception 'payment_already_in_zoho';
   end if;
-  if p_payment_mode not in ('cash', 'check', 'banktransfer', 'bankremittance', 'creditcard', 'autotransaction', 'others') then
+  if p_payment_mode is null or p_payment_mode not in ('cash', 'check', 'banktransfer', 'bankremittance', 'creditcard', 'autotransaction', 'others') then
     raise exception 'payment_mode_invalid';
   end if;
   select * into v_conn from public.zoho_connections c
@@ -320,9 +381,14 @@ begin
   if v_write.status <> 'awaiting_approval' then
     raise exception 'write_not_awaiting_approval';
   end if;
+  -- Disconnect may have cancelled it since the read above: approve only a
+  -- write that is still waiting, or report the conflict.
   update public.zoho_writes w
      set status = 'queued', approved_by = auth.uid(), approved_at = now()
-   where w.id = p_write;
+   where w.id = p_write and w.status = 'awaiting_approval';
+  if not found then
+    raise exception 'write_not_awaiting_approval';
+  end if;
 end;
 $$;
 grant execute on function public.zoho_approve_write(uuid) to authenticated;
@@ -357,6 +423,14 @@ begin
   returning * into v_state;
   if v_state.id is null then
     raise exception 'state_invalid';
+  end if;
+  -- The person who started the connect may have lost admin since.
+  if not exists (
+    select 1 from public.org_members m
+     where m.org_id = v_state.org_id and m.user_id = v_state.created_by
+       and m.role in ('owner', 'admin')
+  ) then
+    raise exception 'forbidden';
   end if;
 
   update public.zoho_connections c
@@ -444,15 +518,18 @@ as $$
    where c.id = p_connection;
 $$;
 
--- Records a write's outcome. A confirmed write links our payment to the Zoho
--- payment, which also takes it out of the invoice's "settled" row.
+-- Records a write's progress. `unknown` is the claim made just before sending,
+-- and only a queued or in-flight write can be claimed; an outcome applies only
+-- to a claimed write. False means nothing changed (cancelled meanwhile, or
+-- gone), so the caller must not send. A confirmed write links our payment to
+-- the Zoho payment, which also takes it out of the invoice's "settled" row.
 create or replace function public.zoho_set_write_status(
   p_write uuid,
   p_status public.zoho_write_status,
   p_zoho_payment_id text default null,
   p_error text default null
 )
-returns void
+returns boolean
 language plpgsql
 security definer
 set search_path = ''
@@ -464,9 +541,17 @@ begin
      set status = p_status,
          zoho_payment_id = coalesce(p_zoho_payment_id, w.zoho_payment_id),
          last_error = p_error,
-         attempts = w.attempts + case when p_status in ('confirmed', 'failed', 'unknown') then 1 else 0 end
+         -- One attempt per pass, counted at the marker set just before the
+         -- request; the outcome that follows is not a second attempt.
+         attempts = w.attempts + case when p_status = 'unknown' and w.status <> 'unknown' then 1 else 0 end
    where w.id = p_write
+     and w.status = any (case when p_status = 'unknown'
+                              then array['queued', 'unknown']::public.zoho_write_status[]
+                              else array['unknown']::public.zoho_write_status[] end)
   returning * into v_write;
+  if v_write.id is null then
+    return false;
+  end if;
 
   if p_status = 'confirmed' and p_zoho_payment_id is not null then
     update public.payments p
@@ -474,6 +559,7 @@ begin
      where p.id = v_write.payment_id and p.source_ref is null;
   end if;
   perform app.zoho_resettle(v_write.invoice_id);
+  return true;
 end;
 $$;
 
@@ -673,7 +759,10 @@ begin
         end if;
         update public.invoices i
            set source = 'zoho', source_ref = v_ref, amount = v_amount, issue_date = v_issue,
-               due_date = v_due, status = case when v_status = 'void' then 'void' else i.status end
+               due_date = v_due,
+               -- The same rule as the update above, so a second identical batch changes nothing.
+               status = case when v_status = 'void' then 'void'
+                             when i.status = 'void' then 'open' else i.status end
          where i.id = v_invoice.id;
         select * into v_account from public.accounts a where a.id = v_account_id;
         perform app.log_activity(

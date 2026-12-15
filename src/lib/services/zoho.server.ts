@@ -188,7 +188,7 @@ export async function startConnect(caller: Caller): Promise<{ authorize_url: str
 }
 
 /** A Settings URL carrying the outcome of a connect, for the callback's redirect. */
-function settingsUrl(outcome: string): string {
+export function zohoSettingsUrl(outcome: string): string {
   return `${SETTINGS_PATH}?integration=zoho&result=${encodeURIComponent(outcome)}`;
 }
 
@@ -201,8 +201,8 @@ function settingsUrl(outcome: string): string {
 export async function finishConnect(caller: Caller, url: URL): Promise<string> {
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
-  if (url.searchParams.get("error") === "access_denied") return settingsUrl("denied");
-  if (!state || !code) return settingsUrl("invalid");
+  if (url.searchParams.get("error") === "access_denied") return zohoSettingsUrl("denied");
+  if (!state || !code) return zohoSettingsUrl("invalid");
 
   const stateHash = await sha256Hex(state);
   const db = getAdminSupabase();
@@ -217,14 +217,24 @@ export async function finishConnect(caller: Caller, url: URL): Promise<string> {
   // Same person who pressed Connect, in the same workspace: stops a link
   // someone else started from attaching their Zoho to this account.
   if (!pending || pending.created_by !== caller.userId || pending.org_id !== caller.orgId) {
-    return settingsUrl("expired");
+    return zohoSettingsUrl("expired");
   }
+  // They may have lost admin since pressing Connect; the database checks again
+  // when it uses the state.
+  const { data: member, error: memberError } = await db
+    .from("org_members")
+    .select("role")
+    .eq("org_id", pending.org_id)
+    .eq("user_id", caller.userId)
+    .maybeSingle();
+  if (memberError) throw memberError;
+  if (member?.role !== "owner" && member?.role !== "admin") return zohoSettingsUrl("forbidden");
 
   const dc = dataCenterFromRedirect(
     url.searchParams.get("location"),
     url.searchParams.get("accounts-server"),
   );
-  if (!dc) return settingsUrl("unsupported_region");
+  if (!dc) return zohoSettingsUrl("unsupported_region");
 
   let tokens;
   try {
@@ -235,7 +245,7 @@ export async function finishConnect(caller: Caller, url: URL): Promise<string> {
       redirectUri: getZohoRedirectUri(),
     });
   } catch (failure) {
-    if (failure instanceof ZohoAuthError) return settingsUrl(failure.code);
+    if (failure instanceof ZohoAuthError) return zohoSettingsUrl(failure.code);
     throw failure;
   }
 
@@ -249,25 +259,34 @@ export async function finishConnect(caller: Caller, url: URL): Promise<string> {
     p_scopes: tokens.scope,
   });
   if (finishError) {
-    if (finishError.message.includes("state_invalid")) return settingsUrl("expired");
+    if (finishError.message.includes("state_invalid")) return zohoSettingsUrl("expired");
+    if (finishError.message.includes("forbidden")) return zohoSettingsUrl("forbidden");
     throw finishError;
   }
   const connectionId = finished?.[0]?.connection_id;
-  if (!connectionId) return settingsUrl("invalid");
+  if (!connectionId) return zohoSettingsUrl("invalid");
 
   const client = new ZohoClient({
     fetch,
     apiBase: booksApiBase(dc),
     getAccessToken: async () => tokens.accessToken,
   });
-  const organizations = mapOrganizations(await client.get("/organizations"));
-  if (organizations.length === 0) return settingsUrl("no_books_organization");
+  // The connection is saved by now: if the lookup fails, the choice is made
+  // in Settings instead of failing the whole connect.
+  let organizations;
+  try {
+    organizations = mapOrganizations(await client.get("/organizations"));
+  } catch (failure) {
+    console.error("[zoho] organisation lookup after connect", failure);
+    return zohoSettingsUrl("choose_organization");
+  }
+  if (organizations.length === 0) return zohoSettingsUrl("no_books_organization");
   const only = organizations.length === 1 ? organizations[0] : undefined;
   if (only) {
     await setOrganizationFor(connectionId, only);
-    return settingsUrl("connected");
+    return zohoSettingsUrl("connected");
   }
-  return settingsUrl("choose_organization");
+  return zohoSettingsUrl("choose_organization");
 }
 
 /** The org's live connection, for the service's own use (tokens included). */
@@ -388,10 +407,23 @@ export async function listDepositAccounts(caller: Caller): Promise<ZohoBankAccou
   const connection = await liveConnection(caller.orgId);
   if (!connection.zoho_org_id)
     throw new ApiError(409, "choose_organization", "Choose a Zoho Books organisation first.");
-  return mapBankAccounts(
-    await clientFor(connection).get("/bankaccounts", { filter_by: "Status.Active" }),
-  );
+  const client = clientFor(connection);
+  const accounts: ZohoBankAccount[] = [];
+  for (let page = 1; page <= BANK_ACCOUNT_PAGES; page += 1) {
+    const { items, hasMore } = await client.page(
+      "/bankaccounts",
+      "bankaccounts",
+      { filter_by: "Status.Active" },
+      page,
+    );
+    accounts.push(...mapBankAccounts({ bankaccounts: items }));
+    if (!hasMore) break;
+  }
+  return accounts;
 }
+
+/** Pages of bank accounts read for the deposit choice: 2,000 accounts, far more than any org has. */
+const BANK_ACCOUNT_PAGES = 10;
 
 /** Sets the Zoho account payments are deposited to (or clears it). */
 export async function setDepositAccount(caller: Caller, body: unknown): Promise<void> {
@@ -548,6 +580,21 @@ export type ZohoSyncOutcome = {
   error: string | null;
 };
 
+/** A pass that has done nothing yet. */
+function emptyOutcome(connectionId: string): ZohoSyncOutcome {
+  return {
+    connection_id: connectionId,
+    kind: "incremental",
+    batches: 0,
+    api_calls: 0,
+    writes_confirmed: 0,
+    counts: {},
+    skipped: [],
+    paused: null,
+    error: null,
+  };
+}
+
 /** One pass for every connection with an organisation chosen. */
 export async function syncAllConnections(): Promise<ZohoSyncOutcome[]> {
   const { data, error } = await getAdminSupabase()
@@ -559,24 +606,21 @@ export async function syncAllConnections(): Promise<ZohoSyncOutcome[]> {
   const outcomes: ZohoSyncOutcome[] = [];
   // One at a time: passes share nothing, but a slow org shouldn't stack up
   // concurrent calls from our side.
-  for (const row of data ?? []) outcomes.push(await syncConnection(row.id));
+  for (const row of data ?? []) {
+    // One connection's failure (a lock or read error) doesn't stop the rest.
+    try {
+      outcomes.push(await syncConnection(row.id));
+    } catch (failure) {
+      outcomes.push({ ...emptyOutcome(row.id), kind: "skipped", error: errorMessage(failure) });
+    }
+  }
   return outcomes;
 }
 
 /** One sync pass for one connection: writes first, then pull, then (weekly) reconcile. */
 export async function syncConnection(connectionId: string): Promise<ZohoSyncOutcome> {
   const db = getAdminSupabase();
-  const outcome: ZohoSyncOutcome = {
-    connection_id: connectionId,
-    kind: "incremental",
-    batches: 0,
-    api_calls: 0,
-    writes_confirmed: 0,
-    counts: {},
-    skipped: [],
-    paused: null,
-    error: null,
-  };
+  const outcome = emptyOutcome(connectionId);
 
   const { data: locked, error: lockError } = await db.rpc("zoho_try_lock", {
     p_connection: connectionId,
@@ -585,81 +629,110 @@ export async function syncConnection(connectionId: string): Promise<ZohoSyncOutc
   if (lockError) throw lockError;
   if (!locked) return { ...outcome, kind: "skipped", paused: "Another sync is running." };
 
-  const { data: row, error } = await db
-    .from("zoho_connections")
-    .select(
-      "id, org_id, data_center, refresh_token_enc, access_token_enc, access_expires_at, zoho_org_id, deposit_account_id, orgs(timezone)",
-    )
-    .eq("id", connectionId)
-    .maybeSingle();
-  if (error || !row || !row.zoho_org_id) {
-    await db.rpc("zoho_unlock", {
-      p_connection: connectionId,
-      p_api_calls: 0,
-      p_error: row?.zoho_org_id ? "" : "Choose a Zoho Books organisation.",
-    });
-    if (error) throw error;
-    return { ...outcome, kind: "skipped", error: "Choose a Zoho Books organisation." };
-  }
-
-  const timezone = (row.orgs as unknown as { timezone: string } | null)?.timezone ?? "Asia/Kolkata";
-  const today = todayInTimezone(timezone);
-  const client = clientFor(row);
+  // From here the lease is held: every path, a throw included, releases it.
   let runId: string | null = null;
-
+  let reconcileComplete = false;
+  let calls = 0;
   try {
-    outcome.writes_confirmed = await pushApprovedWrites(row.org_id, client, row.deposit_account_id);
-
-    const cursors = await readCursors(connectionId);
-    const backfilling =
-      cursors.contacts.modified_since === null ||
-      cursors.contacts.backfill !== null ||
-      cursors.invoices.modified_since === null ||
-      cursors.invoices.backfill !== null;
-    outcome.kind = backfilling ? "backfill" : "incremental";
-    runId = await startRun(row.org_id, connectionId, outcome.kind);
-
-    for await (const batch of pullZoho(client, { cursors, today, startedAt: new Date() })) {
-      await applyBatch(connectionId, batch, outcome);
+    const { data: row, error } = await db
+      .from("zoho_connections")
+      .select(
+        "id, org_id, data_center, refresh_token_enc, access_token_enc, access_expires_at, zoho_org_id, deposit_account_id, orgs(timezone)",
+      )
+      .eq("id", connectionId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!row || !row.zoho_org_id) {
+      outcome.kind = "skipped";
+      outcome.error = "Choose a Zoho Books organisation.";
+      return outcome;
     }
 
-    if (!backfilling && (await reconcileDue(connectionId))) {
-      await finishRun(runId, outcome, client.calls);
-      runId = await startRun(row.org_id, connectionId, "reconcile");
-      const reconcile = reconcileZoho(client, { known: await knownInvoiceRefs(row.org_id) });
-      for (let step = await reconcile.next(); ; step = await reconcile.next()) {
-        if (step.done) {
-          if (!step.value.complete) {
-            outcome.skipped.push({
-              kind: "reconcile",
-              ref: null,
-              reason: "Too many invoices to check for deletions in one pass; skipped.",
-            });
-          }
-          break;
-        }
-        await applyBatch(connectionId, step.value, outcome);
+    const timezone =
+      (row.orgs as unknown as { timezone: string } | null)?.timezone ?? "Asia/Kolkata";
+    const today = todayInTimezone(timezone);
+    const client = clientFor(row);
+
+    try {
+      outcome.writes_confirmed = await pushApprovedWrites(
+        row.org_id,
+        client,
+        row.deposit_account_id,
+      );
+
+      const cursors = await readCursors(connectionId);
+      const backfilling =
+        cursors.contacts.modified_since === null ||
+        cursors.contacts.backfill !== null ||
+        cursors.invoices.modified_since === null ||
+        cursors.invoices.backfill !== null;
+      outcome.kind = backfilling ? "backfill" : "incremental";
+      runId = await startRun(row.org_id, connectionId, outcome.kind);
+
+      for await (const batch of pullZoho(client, { cursors, today, startedAt: new Date() })) {
+        await applyBatch(connectionId, batch, outcome);
       }
-    }
-  } catch (failure) {
-    if (
-      failure instanceof ZohoApiError &&
-      (failure.kind === "budget" || failure.kind === "daily_limit")
-    ) {
-      outcome.paused = failure.message;
-    } else if (failure instanceof ZohoAuthError && failure.code === "reauth_required") {
-      outcome.error = "Zoho Books needs to be connected again.";
-    } else {
-      outcome.error = errorMessage(failure);
+
+      if (!backfilling && (await reconcileDue(connectionId))) {
+        await finishRun(runId, outcome, client.calls, false);
+        runId = null;
+        runId = await startRun(row.org_id, connectionId, "reconcile");
+        const reconcile = reconcileZoho(client, { known: await knownInvoiceRefs(row.org_id) });
+        for (let step = await reconcile.next(); ; step = await reconcile.next()) {
+          if (step.done) {
+            if (step.value.complete) {
+              reconcileComplete = true;
+            } else {
+              outcome.skipped.push({
+                kind: "reconcile",
+                ref: null,
+                reason: "Couldn't check every invoice for deletions in this pass; skipped.",
+              });
+            }
+            break;
+          }
+          await applyBatch(connectionId, step.value, outcome);
+        }
+      }
+    } catch (failure) {
+      if (
+        failure instanceof ZohoApiError &&
+        (failure.kind === "budget" || failure.kind === "daily_limit")
+      ) {
+        outcome.paused = failure.message;
+      } else if (failure instanceof ZohoAuthError && failure.code === "reauth_required") {
+        outcome.error = "Zoho Books needs to be connected again.";
+      } else {
+        outcome.error = errorMessage(failure);
+      }
+    } finally {
+      calls = client.calls;
+      outcome.api_calls = calls;
     }
   } finally {
-    outcome.api_calls = client.calls;
-    if (runId) await finishRun(runId, outcome, client.calls);
-    await db.rpc("zoho_unlock", {
-      p_connection: connectionId,
-      p_api_calls: client.calls,
-      p_error: outcome.error ?? "",
-    });
+    // Close the run, then release the lease even if closing failed; a cleanup
+    // failure is reported rather than hidden behind a clean outcome.
+    try {
+      if (runId) {
+        await finishRun(
+          runId,
+          outcome,
+          calls,
+          reconcileComplete && !outcome.error && !outcome.paused,
+        );
+      }
+    } catch (failure) {
+      outcome.error ??= `Couldn't record the sync: ${errorMessage(failure)}`;
+    } finally {
+      const { error: unlockError } = await db.rpc("zoho_unlock", {
+        p_connection: connectionId,
+        p_api_calls: calls,
+        p_error: outcome.error ?? "",
+      });
+      if (unlockError) {
+        outcome.error ??= `Couldn't release the sync lock: ${errorMessage(unlockError)}`;
+      }
+    }
   }
   return outcome;
 }
@@ -720,7 +793,9 @@ async function pushApprovedWrites(
   for (const write of writes ?? []) {
     // Marked before the request: a pass that dies mid-request leaves it to be
     // looked up by reference, not posted blind.
-    await setWriteStatus(write.id, "unknown", null, "Sending to Zoho Books.");
+    // Claimed only if it is still queued (or already in flight): a write that
+    // disconnect cancelled since the read above is not sent.
+    if (!(await setWriteStatus(write.id, "unknown", null, "Sending to Zoho Books."))) continue;
     const result = await pushPayment(client, write as PendingZohoWrite, depositAccountId);
     if (result.status === "confirmed") {
       confirmed += 1;
@@ -733,20 +808,21 @@ async function pushApprovedWrites(
   return confirmed;
 }
 
-/** Records a write's progress. */
+/** Records a write's progress. False when the write could not be claimed or updated. */
 async function setWriteStatus(
   writeId: string,
   status: "confirmed" | "failed" | "unknown" | "queued",
   zohoPaymentId: string | null,
   message: string | null,
-): Promise<void> {
-  const { error } = await getAdminSupabase().rpc("zoho_set_write_status", {
+): Promise<boolean> {
+  const { data, error } = await getAdminSupabase().rpc("zoho_set_write_status", {
     p_write: writeId,
     p_status: status,
     ...(zohoPaymentId ? { p_zoho_payment_id: zohoPaymentId } : {}),
     ...(message ? { p_error: message } : {}),
   });
   if (error) throw error;
+  return data === true;
 }
 
 const backfillSchema = z.object({
@@ -784,9 +860,17 @@ async function startRun(orgId: string, connectionId: string, kind: string): Prom
   return data.id;
 }
 
-/** Closes a run record with its counts. */
-async function finishRun(runId: string, outcome: ZohoSyncOutcome, calls: number): Promise<void> {
-  await getAdminSupabase()
+/**
+ * Closes a run record with its counts. `complete` marks a reconcile that read
+ * every invoice; only those put off the next one for a week.
+ */
+async function finishRun(
+  runId: string,
+  outcome: ZohoSyncOutcome,
+  calls: number,
+  complete: boolean,
+): Promise<void> {
+  const { error } = await getAdminSupabase()
     .from("zoho_sync_runs")
     .update({
       finished_at: new Date().toISOString(),
@@ -795,23 +879,28 @@ async function finishRun(runId: string, outcome: ZohoSyncOutcome, calls: number)
         ...outcome.counts,
         skipped: outcome.skipped.length,
         paused: outcome.paused,
+        complete,
       } as unknown as Json,
       error: outcome.error,
     })
     .eq("id", runId);
+  if (error) throw error;
 }
 
-/** True when the last successful reconcile is a week old, or there is none. */
+/** True when the last complete reconcile is a week old, or there is none. */
 async function reconcileDue(connectionId: string): Promise<boolean> {
-  const { data } = await getAdminSupabase()
+  const { data, error } = await getAdminSupabase()
     .from("zoho_sync_runs")
     .select("started_at")
     .eq("connection_id", connectionId)
     .eq("kind", "reconcile")
+    .not("finished_at", "is", null)
     .is("error", null)
+    .eq("counts->>complete", "true")
     .order("started_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (error) throw error;
   return !data || Date.now() - Date.parse(data.started_at) > RECONCILE_EVERY_MS;
 }
 

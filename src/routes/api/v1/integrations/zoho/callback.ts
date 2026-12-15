@@ -1,7 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { handleApi, resolveCaller } from "@/lib/services/api.server";
-import { finishConnect } from "@/lib/services/zoho.server";
+import { ApiError, resolveCaller } from "@/lib/services/api.server";
+import { finishConnect, zohoSettingsUrl } from "@/lib/services/zoho.server";
+
+/** A 303 to `location`. */
+function redirectTo(location: string): Response {
+  return new Response(null, { status: 303, headers: { location } });
+}
 
 /**
  * `GET /api/v1/integrations/zoho/callback` — Zoho's redirect after consent.
@@ -12,17 +17,17 @@ import { finishConnect } from "@/lib/services/zoho.server";
 export const Route = createFileRoute("/api/v1/integrations/zoho/callback")({
   server: {
     handlers: {
-      GET: ({ request }) =>
-        handleApi(
-          {
-            code: "connect_failed",
-            message: "Couldn't finish connecting Zoho Books. Please try again.",
-          },
-          async () => {
-            const location = await finishConnect(await resolveCaller(), new URL(request.url));
-            return new Response(null, { status: 303, headers: { location } });
-          },
-        ),
+      // A browser lands here, so every outcome is a page, never a JSON error.
+      GET: async ({ request }) => {
+        try {
+          return redirectTo(await finishConnect(await resolveCaller(), new URL(request.url)));
+        } catch (failure) {
+          // The session ran out during consent: sign in, then connect again.
+          if (failure instanceof ApiError && failure.status === 401) return redirectTo("/login");
+          console.error("[api] zoho connect_failed", failure);
+          return redirectTo(zohoSettingsUrl("connect_failed"));
+        }
+      },
     },
   },
 });

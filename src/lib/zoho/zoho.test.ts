@@ -163,6 +163,27 @@ describe("oauth", () => {
     }).catch((e: ZohoAuthError) => e.code);
     expect(noRefresh).toBe("no_refresh_token");
   });
+
+  test("only an invalid grant asks for a reconnect", async () => {
+    const reply = (body: unknown) => async () => new Response(JSON.stringify(body));
+    const input = { refreshToken: "r", clientId: "id", clientSecret: "s" };
+    const config = await refreshAccessToken(reply({ error: "invalid_client" }), "in", input).catch(
+      (e: ZohoAuthError) => e.code,
+    );
+    expect(config).toBe("token_unavailable");
+  });
+
+  test("a failed HTTP status is a failure even with tokens in the body", async () => {
+    const fetchFn = async () =>
+      new Response(JSON.stringify({ access_token: "a", refresh_token: "r" }), { status: 503 });
+    const code = await exchangeCode(fetchFn, "in", {
+      code: "c",
+      clientId: "i",
+      clientSecret: "s",
+      redirectUri: "u",
+    }).catch((e: ZohoAuthError) => e.code);
+    expect(code).toBe("exchange_failed");
+  });
 });
 
 describe("token encryption", () => {

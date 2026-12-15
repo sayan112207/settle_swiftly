@@ -20,13 +20,13 @@ accounts, invoices and payments.
 ## Connecting
 
 ```
-Settings → Connect Zoho Books → POST /integrations/zoho/connect → {authorize_url}
+Settings → Connect Zoho Books → POST /api/v1/integrations/zoho/connect → {authorize_url}
   → accounts.zoho.com consent (scopes below, access_type=offline, prompt=consent)
-  → GET /integrations/zoho/callback?code&state&location&accounts-server
+  → GET /api/v1/integrations/zoho/callback?code&state&location&accounts-server
       state: single use, 10 min, same user and workspace that started it
       location + accounts-server must match our data-centre table (else refused)
       code exchanged at that data centre; tokens encrypted (AES-256-GCM, bound to org id)
-      /organizations: one → chosen; several → Settings asks (GET/POST /integrations/zoho/organizations)
+      /organizations: one → chosen; several → Settings asks (GET/POST /api/v1/integrations/zoho/organizations)
   → 303 to /app/settings?integration=zoho&result=connected|choose_organization|denied|expired|…
 ```
 
@@ -95,8 +95,8 @@ shows "settled in Zoho" moving rather than each receipt with its date and refere
 ## Write-back
 
 ```
-member:  POST /integrations/zoho/writes {payment_id, payment_mode} → zoho_queue_payment → awaiting_approval
-owner:   POST /integrations/zoho/writes/{id}/approve → queued
+member:  POST /api/v1/integrations/zoho/writes {payment_id, payment_mode} → zoho_queue_payment → awaiting_approval
+owner:   POST /api/v1/integrations/zoho/writes/{id}/approve → queued
 pass:    mark unknown → POST /customerpayments {customer_id, invoice_id, amount, date, payment_mode,
          reference_number: SS-XXXXXXXXXXXX, account_id?} → confirmed (linked) | failed (Zoho's message)
          ambiguous (timeout/5xx) → look up reference_number at once → confirmed | still unknown
@@ -111,7 +111,7 @@ Rules enforced in `zoho_queue_payment`:
 - a payment goes to Zoho once.
 
 The payload comes from our records. The browser chooses only `payment_mode`. The deposit account
-is an org setting (`PUT /integrations/zoho/deposit-accounts`).
+is an org setting (`PUT /api/v1/integrations/zoho/deposit-accounts`).
 
 ## Mapping rules
 
@@ -163,13 +163,14 @@ Verified here:
 8. Data centres beyond `.in` and `.com`, and the UK data centre (not in the table).
 
 Start with a free Zoho Books organisation in the `.in` data centre. Create a server-based client
-with Multi-DC on at api-console.zoho.in. Connect it to a preview deployment, and save real replies
+with Multi-DC on at api-console.zoho.in, and tick "Use the same OAuth credentials for all data
+centers": the app holds one `ZOHO_CLIENT_SECRET`, and Zoho otherwise gives each region its own. Connect it to a preview deployment, and save real replies
 over `src/lib/zoho/fixtures.ts`.
 
 ## Configuration
 
 | Name                                   | What                                                                  |
 | -------------------------------------- | --------------------------------------------------------------------- |
-| `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET` | Server-based client, Multi-DC enabled                                 |
+| `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET` | Server-based client, Multi-DC on, same credentials for all regions    |
 | `ZOHO_REDIRECT_URI`                    | `https://<app>/api/v1/integrations/zoho/callback`, registered exactly |
 | `ZOHO_TOKEN_KEY`                       | `openssl rand -base64 32`. Rotating it disconnects everyone           |

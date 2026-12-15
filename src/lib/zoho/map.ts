@@ -117,7 +117,17 @@ export type InvoicesPage = {
   ignored: number;
   newest: string | null;
   ids: string[];
+  /** Rows with no usable invoice id: a read with any can't tell what was deleted. */
+  unidentified: number;
 };
+
+/** The invoice id of a row that otherwise failed to parse, if it has one. */
+function rawInvoiceId(raw: unknown): string | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const id = (raw as { invoice_id?: unknown }).invoice_id;
+  if (typeof id === "number" && Number.isFinite(id)) return String(id);
+  return typeof id === "string" && id.trim() !== "" ? id.trim() : null;
+}
 
 /**
  * Invoices from an invoices page, with what Zoho says is settled (total −
@@ -129,11 +139,16 @@ export function mapInvoices(items: unknown[]): InvoicesPage {
   const invoices: ZohoInvoice[] = [];
   const ids: string[] = [];
   let ignored = 0;
+  let unidentified = 0;
   let newest: string | null = null;
   for (const raw of items) {
     const parsed = invoiceSchema.safeParse(raw);
     if (!parsed.success) {
       ignored += 1;
+      // Still there in Zoho, even if we can't read the rest of it.
+      const id = rawInvoiceId(raw);
+      if (id) ids.push(id);
+      else unidentified += 1;
       continue;
     }
     const inv = parsed.data;
@@ -163,7 +178,7 @@ export function mapInvoices(items: unknown[]): InvoicesPage {
       status: inv.status,
     });
   }
-  return { invoices, ignored, newest, ids };
+  return { invoices, ignored, newest, ids, unidentified };
 }
 
 const organizationSchema = z.object({
@@ -194,11 +209,18 @@ const bankAccountSchema = z.object({
 
 export type ZohoBankAccount = z.infer<typeof bankAccountSchema>;
 
+/** The account types payments can be deposited to. `/bankaccounts` also lists credit cards. */
+const DEPOSIT_ACCOUNT_TYPES = new Set(["bank", "cash"]);
+
 /** Active bank and cash accounts, for the "deposit to" choice. */
 export function mapBankAccounts(reply: Record<string, unknown>): ZohoBankAccount[] {
   const list = Array.isArray(reply["bankaccounts"]) ? reply["bankaccounts"] : [];
   return list.flatMap((raw) => {
     const parsed = bankAccountSchema.safeParse(raw);
-    return parsed.success && parsed.data.is_active ? [parsed.data] : [];
+    return parsed.success &&
+      parsed.data.is_active &&
+      DEPOSIT_ACCOUNT_TYPES.has(parsed.data.account_type.toLowerCase())
+      ? [parsed.data]
+      : [];
   });
 }
