@@ -58,6 +58,12 @@ import { Route as ApiV1AccountsAccountIdPauseRouteImport } from './routes/api/v1
 import { Route as ApiV1AccountsAccountIdPaymentsRouteImport } from './routes/api/v1/accounts/$accountId/payments'
 import { Route as ApiV1AccountsAccountIdRestoreRouteImport } from './routes/api/v1/accounts/$accountId/restore'
 import { Route as ApiV1AccountsAccountIdResumeRouteImport } from './routes/api/v1/accounts/$accountId/resume'
+import { Route as ApiV1IntegrationsQuickbooksIndexRouteImport } from './routes/api/v1/integrations/quickbooks/index'
+import { Route as ApiV1IntegrationsQuickbooksCallbackRouteImport } from './routes/api/v1/integrations/quickbooks/callback'
+import { Route as ApiV1IntegrationsQuickbooksConnectRouteImport } from './routes/api/v1/integrations/quickbooks/connect'
+import { Route as ApiV1IntegrationsQuickbooksDepositAccountsRouteImport } from './routes/api/v1/integrations/quickbooks/deposit-accounts'
+import { Route as ApiV1IntegrationsQuickbooksPaymentMethodsRouteImport } from './routes/api/v1/integrations/quickbooks/payment-methods'
+import { Route as ApiV1IntegrationsQuickbooksSyncRouteImport } from './routes/api/v1/integrations/quickbooks/sync'
 import { Route as ApiV1IntegrationsTallyIndexRouteImport } from './routes/api/v1/integrations/tally/index'
 import { Route as ApiV1IntegrationsTallyPairingCodesRouteImport } from './routes/api/v1/integrations/tally/pairing-codes'
 import { Route as ApiV1IntegrationsTallySyncRouteImport } from './routes/api/v1/integrations/tally/sync'
@@ -70,16 +76,19 @@ import { Route as ApiV1IntegrationsZohoSyncRouteImport } from './routes/api/v1/i
 import { Route as ApiV1InternalChasePlanRouteImport } from './routes/api/v1/internal/chase/plan'
 import { Route as ApiV1InternalChaseSendRouteImport } from './routes/api/v1/internal/chase/send'
 import { Route as ApiV1InternalEmailPollRouteImport } from './routes/api/v1/internal/email/poll'
+import { Route as ApiV1InternalQuickbooksSyncRouteImport } from './routes/api/v1/internal/quickbooks/sync'
 import { Route as ApiV1InternalTallyAuthenticateRouteImport } from './routes/api/v1/internal/tally/authenticate'
 import { Route as ApiV1InternalTallyStatusRouteImport } from './routes/api/v1/internal/tally/status'
 import { Route as ApiV1InternalTallySyncRouteImport } from './routes/api/v1/internal/tally/sync'
 import { Route as ApiV1InternalZohoSyncRouteImport } from './routes/api/v1/internal/zoho/sync'
 import { Route as ApiV1AccountsAccountIdContactsIndexRouteImport } from './routes/api/v1/accounts/$accountId/contacts/index'
 import { Route as ApiV1AccountsAccountIdContactsContactIdRouteImport } from './routes/api/v1/accounts/$accountId/contacts/$contactId'
+import { Route as ApiV1IntegrationsQuickbooksWritesIndexRouteImport } from './routes/api/v1/integrations/quickbooks/writes/index'
 import { Route as ApiV1IntegrationsTallyWritesIndexRouteImport } from './routes/api/v1/integrations/tally/writes/index'
 import { Route as ApiV1IntegrationsZohoWritesIndexRouteImport } from './routes/api/v1/integrations/zoho/writes/index'
 import { Route as ApiV1OutboxAlertsAlertIdDismissRouteImport } from './routes/api/v1/outbox/alerts/$alertId/dismiss'
 import { Route as ApiV1OutboxRemindersReminderIdCancelRouteImport } from './routes/api/v1/outbox/reminders/$reminderId/cancel'
+import { Route as ApiV1IntegrationsQuickbooksWritesWriteIdApproveRouteImport } from './routes/api/v1/integrations/quickbooks/writes/$writeId/approve'
 import { Route as ApiV1IntegrationsTallyWritesWriteIdApproveRouteImport } from './routes/api/v1/integrations/tally/writes/$writeId/approve'
 import { Route as ApiV1IntegrationsZohoWritesWriteIdApproveRouteImport } from './routes/api/v1/integrations/zoho/writes/$writeId/approve'
 
@@ -339,6 +348,42 @@ const ApiV1AccountsAccountIdResumeRoute =
     path: '/api/v1/accounts/$accountId/resume',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1IntegrationsQuickbooksIndexRoute =
+  ApiV1IntegrationsQuickbooksIndexRouteImport.update({
+    id: '/api/v1/integrations/quickbooks/',
+    path: '/api/v1/integrations/quickbooks/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1IntegrationsQuickbooksCallbackRoute =
+  ApiV1IntegrationsQuickbooksCallbackRouteImport.update({
+    id: '/api/v1/integrations/quickbooks/callback',
+    path: '/api/v1/integrations/quickbooks/callback',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1IntegrationsQuickbooksConnectRoute =
+  ApiV1IntegrationsQuickbooksConnectRouteImport.update({
+    id: '/api/v1/integrations/quickbooks/connect',
+    path: '/api/v1/integrations/quickbooks/connect',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1IntegrationsQuickbooksDepositAccountsRoute =
+  ApiV1IntegrationsQuickbooksDepositAccountsRouteImport.update({
+    id: '/api/v1/integrations/quickbooks/deposit-accounts',
+    path: '/api/v1/integrations/quickbooks/deposit-accounts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1IntegrationsQuickbooksPaymentMethodsRoute =
+  ApiV1IntegrationsQuickbooksPaymentMethodsRouteImport.update({
+    id: '/api/v1/integrations/quickbooks/payment-methods',
+    path: '/api/v1/integrations/quickbooks/payment-methods',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1IntegrationsQuickbooksSyncRoute =
+  ApiV1IntegrationsQuickbooksSyncRouteImport.update({
+    id: '/api/v1/integrations/quickbooks/sync',
+    path: '/api/v1/integrations/quickbooks/sync',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1IntegrationsTallyIndexRoute =
   ApiV1IntegrationsTallyIndexRouteImport.update({
     id: '/api/v1/integrations/tally/',
@@ -408,6 +453,12 @@ const ApiV1InternalEmailPollRoute = ApiV1InternalEmailPollRouteImport.update({
   path: '/api/v1/internal/email/poll',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1InternalQuickbooksSyncRoute =
+  ApiV1InternalQuickbooksSyncRouteImport.update({
+    id: '/api/v1/internal/quickbooks/sync',
+    path: '/api/v1/internal/quickbooks/sync',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1InternalTallyAuthenticateRoute =
   ApiV1InternalTallyAuthenticateRouteImport.update({
     id: '/api/v1/internal/tally/authenticate',
@@ -442,6 +493,12 @@ const ApiV1AccountsAccountIdContactsContactIdRoute =
     path: '/api/v1/accounts/$accountId/contacts/$contactId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1IntegrationsQuickbooksWritesIndexRoute =
+  ApiV1IntegrationsQuickbooksWritesIndexRouteImport.update({
+    id: '/api/v1/integrations/quickbooks/writes/',
+    path: '/api/v1/integrations/quickbooks/writes/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1IntegrationsTallyWritesIndexRoute =
   ApiV1IntegrationsTallyWritesIndexRouteImport.update({
     id: '/api/v1/integrations/tally/writes/',
@@ -464,6 +521,12 @@ const ApiV1OutboxRemindersReminderIdCancelRoute =
   ApiV1OutboxRemindersReminderIdCancelRouteImport.update({
     id: '/api/v1/outbox/reminders/$reminderId/cancel',
     path: '/api/v1/outbox/reminders/$reminderId/cancel',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute =
+  ApiV1IntegrationsQuickbooksWritesWriteIdApproveRouteImport.update({
+    id: '/api/v1/integrations/quickbooks/writes/$writeId/approve',
+    path: '/api/v1/integrations/quickbooks/writes/$writeId/approve',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiV1IntegrationsTallyWritesWriteIdApproveRoute =
@@ -528,6 +591,11 @@ export interface FileRoutesByFullPath {
   '/api/v1/accounts/$accountId/payments': typeof ApiV1AccountsAccountIdPaymentsRoute
   '/api/v1/accounts/$accountId/restore': typeof ApiV1AccountsAccountIdRestoreRoute
   '/api/v1/accounts/$accountId/resume': typeof ApiV1AccountsAccountIdResumeRoute
+  '/api/v1/integrations/quickbooks/callback': typeof ApiV1IntegrationsQuickbooksCallbackRoute
+  '/api/v1/integrations/quickbooks/connect': typeof ApiV1IntegrationsQuickbooksConnectRoute
+  '/api/v1/integrations/quickbooks/deposit-accounts': typeof ApiV1IntegrationsQuickbooksDepositAccountsRoute
+  '/api/v1/integrations/quickbooks/payment-methods': typeof ApiV1IntegrationsQuickbooksPaymentMethodsRoute
+  '/api/v1/integrations/quickbooks/sync': typeof ApiV1IntegrationsQuickbooksSyncRoute
   '/api/v1/integrations/tally/pairing-codes': typeof ApiV1IntegrationsTallyPairingCodesRoute
   '/api/v1/integrations/tally/sync': typeof ApiV1IntegrationsTallySyncRoute
   '/api/v1/integrations/zoho/callback': typeof ApiV1IntegrationsZohoCallbackRoute
@@ -538,19 +606,23 @@ export interface FileRoutesByFullPath {
   '/api/v1/internal/chase/plan': typeof ApiV1InternalChasePlanRoute
   '/api/v1/internal/chase/send': typeof ApiV1InternalChaseSendRoute
   '/api/v1/internal/email/poll': typeof ApiV1InternalEmailPollRoute
+  '/api/v1/internal/quickbooks/sync': typeof ApiV1InternalQuickbooksSyncRoute
   '/api/v1/internal/tally/authenticate': typeof ApiV1InternalTallyAuthenticateRoute
   '/api/v1/internal/tally/status': typeof ApiV1InternalTallyStatusRoute
   '/api/v1/internal/tally/sync': typeof ApiV1InternalTallySyncRoute
   '/api/v1/internal/zoho/sync': typeof ApiV1InternalZohoSyncRoute
   '/api/v1/accounts/$accountId/': typeof ApiV1AccountsAccountIdIndexRoute
+  '/api/v1/integrations/quickbooks/': typeof ApiV1IntegrationsQuickbooksIndexRoute
   '/api/v1/integrations/tally/': typeof ApiV1IntegrationsTallyIndexRoute
   '/api/v1/integrations/zoho/': typeof ApiV1IntegrationsZohoIndexRoute
   '/api/v1/accounts/$accountId/contacts/$contactId': typeof ApiV1AccountsAccountIdContactsContactIdRoute
   '/api/v1/outbox/alerts/$alertId/dismiss': typeof ApiV1OutboxAlertsAlertIdDismissRoute
   '/api/v1/outbox/reminders/$reminderId/cancel': typeof ApiV1OutboxRemindersReminderIdCancelRoute
   '/api/v1/accounts/$accountId/contacts/': typeof ApiV1AccountsAccountIdContactsIndexRoute
+  '/api/v1/integrations/quickbooks/writes/': typeof ApiV1IntegrationsQuickbooksWritesIndexRoute
   '/api/v1/integrations/tally/writes/': typeof ApiV1IntegrationsTallyWritesIndexRoute
   '/api/v1/integrations/zoho/writes/': typeof ApiV1IntegrationsZohoWritesIndexRoute
+  '/api/v1/integrations/quickbooks/writes/$writeId/approve': typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute
   '/api/v1/integrations/tally/writes/$writeId/approve': typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
   '/api/v1/integrations/zoho/writes/$writeId/approve': typeof ApiV1IntegrationsZohoWritesWriteIdApproveRoute
 }
@@ -599,6 +671,11 @@ export interface FileRoutesByTo {
   '/api/v1/accounts/$accountId/payments': typeof ApiV1AccountsAccountIdPaymentsRoute
   '/api/v1/accounts/$accountId/restore': typeof ApiV1AccountsAccountIdRestoreRoute
   '/api/v1/accounts/$accountId/resume': typeof ApiV1AccountsAccountIdResumeRoute
+  '/api/v1/integrations/quickbooks/callback': typeof ApiV1IntegrationsQuickbooksCallbackRoute
+  '/api/v1/integrations/quickbooks/connect': typeof ApiV1IntegrationsQuickbooksConnectRoute
+  '/api/v1/integrations/quickbooks/deposit-accounts': typeof ApiV1IntegrationsQuickbooksDepositAccountsRoute
+  '/api/v1/integrations/quickbooks/payment-methods': typeof ApiV1IntegrationsQuickbooksPaymentMethodsRoute
+  '/api/v1/integrations/quickbooks/sync': typeof ApiV1IntegrationsQuickbooksSyncRoute
   '/api/v1/integrations/tally/pairing-codes': typeof ApiV1IntegrationsTallyPairingCodesRoute
   '/api/v1/integrations/tally/sync': typeof ApiV1IntegrationsTallySyncRoute
   '/api/v1/integrations/zoho/callback': typeof ApiV1IntegrationsZohoCallbackRoute
@@ -609,19 +686,23 @@ export interface FileRoutesByTo {
   '/api/v1/internal/chase/plan': typeof ApiV1InternalChasePlanRoute
   '/api/v1/internal/chase/send': typeof ApiV1InternalChaseSendRoute
   '/api/v1/internal/email/poll': typeof ApiV1InternalEmailPollRoute
+  '/api/v1/internal/quickbooks/sync': typeof ApiV1InternalQuickbooksSyncRoute
   '/api/v1/internal/tally/authenticate': typeof ApiV1InternalTallyAuthenticateRoute
   '/api/v1/internal/tally/status': typeof ApiV1InternalTallyStatusRoute
   '/api/v1/internal/tally/sync': typeof ApiV1InternalTallySyncRoute
   '/api/v1/internal/zoho/sync': typeof ApiV1InternalZohoSyncRoute
   '/api/v1/accounts/$accountId': typeof ApiV1AccountsAccountIdIndexRoute
+  '/api/v1/integrations/quickbooks': typeof ApiV1IntegrationsQuickbooksIndexRoute
   '/api/v1/integrations/tally': typeof ApiV1IntegrationsTallyIndexRoute
   '/api/v1/integrations/zoho': typeof ApiV1IntegrationsZohoIndexRoute
   '/api/v1/accounts/$accountId/contacts/$contactId': typeof ApiV1AccountsAccountIdContactsContactIdRoute
   '/api/v1/outbox/alerts/$alertId/dismiss': typeof ApiV1OutboxAlertsAlertIdDismissRoute
   '/api/v1/outbox/reminders/$reminderId/cancel': typeof ApiV1OutboxRemindersReminderIdCancelRoute
   '/api/v1/accounts/$accountId/contacts': typeof ApiV1AccountsAccountIdContactsIndexRoute
+  '/api/v1/integrations/quickbooks/writes': typeof ApiV1IntegrationsQuickbooksWritesIndexRoute
   '/api/v1/integrations/tally/writes': typeof ApiV1IntegrationsTallyWritesIndexRoute
   '/api/v1/integrations/zoho/writes': typeof ApiV1IntegrationsZohoWritesIndexRoute
+  '/api/v1/integrations/quickbooks/writes/$writeId/approve': typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute
   '/api/v1/integrations/tally/writes/$writeId/approve': typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
   '/api/v1/integrations/zoho/writes/$writeId/approve': typeof ApiV1IntegrationsZohoWritesWriteIdApproveRoute
 }
@@ -675,6 +756,11 @@ export interface FileRoutesById {
   '/api/v1/accounts/$accountId/payments': typeof ApiV1AccountsAccountIdPaymentsRoute
   '/api/v1/accounts/$accountId/restore': typeof ApiV1AccountsAccountIdRestoreRoute
   '/api/v1/accounts/$accountId/resume': typeof ApiV1AccountsAccountIdResumeRoute
+  '/api/v1/integrations/quickbooks/callback': typeof ApiV1IntegrationsQuickbooksCallbackRoute
+  '/api/v1/integrations/quickbooks/connect': typeof ApiV1IntegrationsQuickbooksConnectRoute
+  '/api/v1/integrations/quickbooks/deposit-accounts': typeof ApiV1IntegrationsQuickbooksDepositAccountsRoute
+  '/api/v1/integrations/quickbooks/payment-methods': typeof ApiV1IntegrationsQuickbooksPaymentMethodsRoute
+  '/api/v1/integrations/quickbooks/sync': typeof ApiV1IntegrationsQuickbooksSyncRoute
   '/api/v1/integrations/tally/pairing-codes': typeof ApiV1IntegrationsTallyPairingCodesRoute
   '/api/v1/integrations/tally/sync': typeof ApiV1IntegrationsTallySyncRoute
   '/api/v1/integrations/zoho/callback': typeof ApiV1IntegrationsZohoCallbackRoute
@@ -685,19 +771,23 @@ export interface FileRoutesById {
   '/api/v1/internal/chase/plan': typeof ApiV1InternalChasePlanRoute
   '/api/v1/internal/chase/send': typeof ApiV1InternalChaseSendRoute
   '/api/v1/internal/email/poll': typeof ApiV1InternalEmailPollRoute
+  '/api/v1/internal/quickbooks/sync': typeof ApiV1InternalQuickbooksSyncRoute
   '/api/v1/internal/tally/authenticate': typeof ApiV1InternalTallyAuthenticateRoute
   '/api/v1/internal/tally/status': typeof ApiV1InternalTallyStatusRoute
   '/api/v1/internal/tally/sync': typeof ApiV1InternalTallySyncRoute
   '/api/v1/internal/zoho/sync': typeof ApiV1InternalZohoSyncRoute
   '/api/v1/accounts/$accountId/': typeof ApiV1AccountsAccountIdIndexRoute
+  '/api/v1/integrations/quickbooks/': typeof ApiV1IntegrationsQuickbooksIndexRoute
   '/api/v1/integrations/tally/': typeof ApiV1IntegrationsTallyIndexRoute
   '/api/v1/integrations/zoho/': typeof ApiV1IntegrationsZohoIndexRoute
   '/api/v1/accounts/$accountId/contacts/$contactId': typeof ApiV1AccountsAccountIdContactsContactIdRoute
   '/api/v1/outbox/alerts/$alertId/dismiss': typeof ApiV1OutboxAlertsAlertIdDismissRoute
   '/api/v1/outbox/reminders/$reminderId/cancel': typeof ApiV1OutboxRemindersReminderIdCancelRoute
   '/api/v1/accounts/$accountId/contacts/': typeof ApiV1AccountsAccountIdContactsIndexRoute
+  '/api/v1/integrations/quickbooks/writes/': typeof ApiV1IntegrationsQuickbooksWritesIndexRoute
   '/api/v1/integrations/tally/writes/': typeof ApiV1IntegrationsTallyWritesIndexRoute
   '/api/v1/integrations/zoho/writes/': typeof ApiV1IntegrationsZohoWritesIndexRoute
+  '/api/v1/integrations/quickbooks/writes/$writeId/approve': typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute
   '/api/v1/integrations/tally/writes/$writeId/approve': typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
   '/api/v1/integrations/zoho/writes/$writeId/approve': typeof ApiV1IntegrationsZohoWritesWriteIdApproveRoute
 }
@@ -752,6 +842,11 @@ export interface FileRouteTypes {
     | '/api/v1/accounts/$accountId/payments'
     | '/api/v1/accounts/$accountId/restore'
     | '/api/v1/accounts/$accountId/resume'
+    | '/api/v1/integrations/quickbooks/callback'
+    | '/api/v1/integrations/quickbooks/connect'
+    | '/api/v1/integrations/quickbooks/deposit-accounts'
+    | '/api/v1/integrations/quickbooks/payment-methods'
+    | '/api/v1/integrations/quickbooks/sync'
     | '/api/v1/integrations/tally/pairing-codes'
     | '/api/v1/integrations/tally/sync'
     | '/api/v1/integrations/zoho/callback'
@@ -762,19 +857,23 @@ export interface FileRouteTypes {
     | '/api/v1/internal/chase/plan'
     | '/api/v1/internal/chase/send'
     | '/api/v1/internal/email/poll'
+    | '/api/v1/internal/quickbooks/sync'
     | '/api/v1/internal/tally/authenticate'
     | '/api/v1/internal/tally/status'
     | '/api/v1/internal/tally/sync'
     | '/api/v1/internal/zoho/sync'
     | '/api/v1/accounts/$accountId/'
+    | '/api/v1/integrations/quickbooks/'
     | '/api/v1/integrations/tally/'
     | '/api/v1/integrations/zoho/'
     | '/api/v1/accounts/$accountId/contacts/$contactId'
     | '/api/v1/outbox/alerts/$alertId/dismiss'
     | '/api/v1/outbox/reminders/$reminderId/cancel'
     | '/api/v1/accounts/$accountId/contacts/'
+    | '/api/v1/integrations/quickbooks/writes/'
     | '/api/v1/integrations/tally/writes/'
     | '/api/v1/integrations/zoho/writes/'
+    | '/api/v1/integrations/quickbooks/writes/$writeId/approve'
     | '/api/v1/integrations/tally/writes/$writeId/approve'
     | '/api/v1/integrations/zoho/writes/$writeId/approve'
   fileRoutesByTo: FileRoutesByTo
@@ -823,6 +922,11 @@ export interface FileRouteTypes {
     | '/api/v1/accounts/$accountId/payments'
     | '/api/v1/accounts/$accountId/restore'
     | '/api/v1/accounts/$accountId/resume'
+    | '/api/v1/integrations/quickbooks/callback'
+    | '/api/v1/integrations/quickbooks/connect'
+    | '/api/v1/integrations/quickbooks/deposit-accounts'
+    | '/api/v1/integrations/quickbooks/payment-methods'
+    | '/api/v1/integrations/quickbooks/sync'
     | '/api/v1/integrations/tally/pairing-codes'
     | '/api/v1/integrations/tally/sync'
     | '/api/v1/integrations/zoho/callback'
@@ -833,19 +937,23 @@ export interface FileRouteTypes {
     | '/api/v1/internal/chase/plan'
     | '/api/v1/internal/chase/send'
     | '/api/v1/internal/email/poll'
+    | '/api/v1/internal/quickbooks/sync'
     | '/api/v1/internal/tally/authenticate'
     | '/api/v1/internal/tally/status'
     | '/api/v1/internal/tally/sync'
     | '/api/v1/internal/zoho/sync'
     | '/api/v1/accounts/$accountId'
+    | '/api/v1/integrations/quickbooks'
     | '/api/v1/integrations/tally'
     | '/api/v1/integrations/zoho'
     | '/api/v1/accounts/$accountId/contacts/$contactId'
     | '/api/v1/outbox/alerts/$alertId/dismiss'
     | '/api/v1/outbox/reminders/$reminderId/cancel'
     | '/api/v1/accounts/$accountId/contacts'
+    | '/api/v1/integrations/quickbooks/writes'
     | '/api/v1/integrations/tally/writes'
     | '/api/v1/integrations/zoho/writes'
+    | '/api/v1/integrations/quickbooks/writes/$writeId/approve'
     | '/api/v1/integrations/tally/writes/$writeId/approve'
     | '/api/v1/integrations/zoho/writes/$writeId/approve'
   id:
@@ -898,6 +1006,11 @@ export interface FileRouteTypes {
     | '/api/v1/accounts/$accountId/payments'
     | '/api/v1/accounts/$accountId/restore'
     | '/api/v1/accounts/$accountId/resume'
+    | '/api/v1/integrations/quickbooks/callback'
+    | '/api/v1/integrations/quickbooks/connect'
+    | '/api/v1/integrations/quickbooks/deposit-accounts'
+    | '/api/v1/integrations/quickbooks/payment-methods'
+    | '/api/v1/integrations/quickbooks/sync'
     | '/api/v1/integrations/tally/pairing-codes'
     | '/api/v1/integrations/tally/sync'
     | '/api/v1/integrations/zoho/callback'
@@ -908,19 +1021,23 @@ export interface FileRouteTypes {
     | '/api/v1/internal/chase/plan'
     | '/api/v1/internal/chase/send'
     | '/api/v1/internal/email/poll'
+    | '/api/v1/internal/quickbooks/sync'
     | '/api/v1/internal/tally/authenticate'
     | '/api/v1/internal/tally/status'
     | '/api/v1/internal/tally/sync'
     | '/api/v1/internal/zoho/sync'
     | '/api/v1/accounts/$accountId/'
+    | '/api/v1/integrations/quickbooks/'
     | '/api/v1/integrations/tally/'
     | '/api/v1/integrations/zoho/'
     | '/api/v1/accounts/$accountId/contacts/$contactId'
     | '/api/v1/outbox/alerts/$alertId/dismiss'
     | '/api/v1/outbox/reminders/$reminderId/cancel'
     | '/api/v1/accounts/$accountId/contacts/'
+    | '/api/v1/integrations/quickbooks/writes/'
     | '/api/v1/integrations/tally/writes/'
     | '/api/v1/integrations/zoho/writes/'
+    | '/api/v1/integrations/quickbooks/writes/$writeId/approve'
     | '/api/v1/integrations/tally/writes/$writeId/approve'
     | '/api/v1/integrations/zoho/writes/$writeId/approve'
   fileRoutesById: FileRoutesById
@@ -951,6 +1068,11 @@ export interface RootRouteChildren {
   ApiV1AccountsAccountIdPaymentsRoute: typeof ApiV1AccountsAccountIdPaymentsRoute
   ApiV1AccountsAccountIdRestoreRoute: typeof ApiV1AccountsAccountIdRestoreRoute
   ApiV1AccountsAccountIdResumeRoute: typeof ApiV1AccountsAccountIdResumeRoute
+  ApiV1IntegrationsQuickbooksCallbackRoute: typeof ApiV1IntegrationsQuickbooksCallbackRoute
+  ApiV1IntegrationsQuickbooksConnectRoute: typeof ApiV1IntegrationsQuickbooksConnectRoute
+  ApiV1IntegrationsQuickbooksDepositAccountsRoute: typeof ApiV1IntegrationsQuickbooksDepositAccountsRoute
+  ApiV1IntegrationsQuickbooksPaymentMethodsRoute: typeof ApiV1IntegrationsQuickbooksPaymentMethodsRoute
+  ApiV1IntegrationsQuickbooksSyncRoute: typeof ApiV1IntegrationsQuickbooksSyncRoute
   ApiV1IntegrationsTallyPairingCodesRoute: typeof ApiV1IntegrationsTallyPairingCodesRoute
   ApiV1IntegrationsTallySyncRoute: typeof ApiV1IntegrationsTallySyncRoute
   ApiV1IntegrationsZohoCallbackRoute: typeof ApiV1IntegrationsZohoCallbackRoute
@@ -961,19 +1083,23 @@ export interface RootRouteChildren {
   ApiV1InternalChasePlanRoute: typeof ApiV1InternalChasePlanRoute
   ApiV1InternalChaseSendRoute: typeof ApiV1InternalChaseSendRoute
   ApiV1InternalEmailPollRoute: typeof ApiV1InternalEmailPollRoute
+  ApiV1InternalQuickbooksSyncRoute: typeof ApiV1InternalQuickbooksSyncRoute
   ApiV1InternalTallyAuthenticateRoute: typeof ApiV1InternalTallyAuthenticateRoute
   ApiV1InternalTallyStatusRoute: typeof ApiV1InternalTallyStatusRoute
   ApiV1InternalTallySyncRoute: typeof ApiV1InternalTallySyncRoute
   ApiV1InternalZohoSyncRoute: typeof ApiV1InternalZohoSyncRoute
   ApiV1AccountsAccountIdIndexRoute: typeof ApiV1AccountsAccountIdIndexRoute
+  ApiV1IntegrationsQuickbooksIndexRoute: typeof ApiV1IntegrationsQuickbooksIndexRoute
   ApiV1IntegrationsTallyIndexRoute: typeof ApiV1IntegrationsTallyIndexRoute
   ApiV1IntegrationsZohoIndexRoute: typeof ApiV1IntegrationsZohoIndexRoute
   ApiV1AccountsAccountIdContactsContactIdRoute: typeof ApiV1AccountsAccountIdContactsContactIdRoute
   ApiV1OutboxAlertsAlertIdDismissRoute: typeof ApiV1OutboxAlertsAlertIdDismissRoute
   ApiV1OutboxRemindersReminderIdCancelRoute: typeof ApiV1OutboxRemindersReminderIdCancelRoute
   ApiV1AccountsAccountIdContactsIndexRoute: typeof ApiV1AccountsAccountIdContactsIndexRoute
+  ApiV1IntegrationsQuickbooksWritesIndexRoute: typeof ApiV1IntegrationsQuickbooksWritesIndexRoute
   ApiV1IntegrationsTallyWritesIndexRoute: typeof ApiV1IntegrationsTallyWritesIndexRoute
   ApiV1IntegrationsZohoWritesIndexRoute: typeof ApiV1IntegrationsZohoWritesIndexRoute
+  ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute: typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute
   ApiV1IntegrationsTallyWritesWriteIdApproveRoute: typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
   ApiV1IntegrationsZohoWritesWriteIdApproveRoute: typeof ApiV1IntegrationsZohoWritesWriteIdApproveRoute
 }
@@ -1323,6 +1449,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AccountsAccountIdResumeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/integrations/quickbooks/': {
+      id: '/api/v1/integrations/quickbooks/'
+      path: '/api/v1/integrations/quickbooks'
+      fullPath: '/api/v1/integrations/quickbooks/'
+      preLoaderRoute: typeof ApiV1IntegrationsQuickbooksIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/integrations/quickbooks/callback': {
+      id: '/api/v1/integrations/quickbooks/callback'
+      path: '/api/v1/integrations/quickbooks/callback'
+      fullPath: '/api/v1/integrations/quickbooks/callback'
+      preLoaderRoute: typeof ApiV1IntegrationsQuickbooksCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/integrations/quickbooks/connect': {
+      id: '/api/v1/integrations/quickbooks/connect'
+      path: '/api/v1/integrations/quickbooks/connect'
+      fullPath: '/api/v1/integrations/quickbooks/connect'
+      preLoaderRoute: typeof ApiV1IntegrationsQuickbooksConnectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/integrations/quickbooks/deposit-accounts': {
+      id: '/api/v1/integrations/quickbooks/deposit-accounts'
+      path: '/api/v1/integrations/quickbooks/deposit-accounts'
+      fullPath: '/api/v1/integrations/quickbooks/deposit-accounts'
+      preLoaderRoute: typeof ApiV1IntegrationsQuickbooksDepositAccountsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/integrations/quickbooks/payment-methods': {
+      id: '/api/v1/integrations/quickbooks/payment-methods'
+      path: '/api/v1/integrations/quickbooks/payment-methods'
+      fullPath: '/api/v1/integrations/quickbooks/payment-methods'
+      preLoaderRoute: typeof ApiV1IntegrationsQuickbooksPaymentMethodsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/integrations/quickbooks/sync': {
+      id: '/api/v1/integrations/quickbooks/sync'
+      path: '/api/v1/integrations/quickbooks/sync'
+      fullPath: '/api/v1/integrations/quickbooks/sync'
+      preLoaderRoute: typeof ApiV1IntegrationsQuickbooksSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/integrations/tally/': {
       id: '/api/v1/integrations/tally/'
       path: '/api/v1/integrations/tally'
@@ -1407,6 +1575,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1InternalEmailPollRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/internal/quickbooks/sync': {
+      id: '/api/v1/internal/quickbooks/sync'
+      path: '/api/v1/internal/quickbooks/sync'
+      fullPath: '/api/v1/internal/quickbooks/sync'
+      preLoaderRoute: typeof ApiV1InternalQuickbooksSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/internal/tally/authenticate': {
       id: '/api/v1/internal/tally/authenticate'
       path: '/api/v1/internal/tally/authenticate'
@@ -1449,6 +1624,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AccountsAccountIdContactsContactIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/integrations/quickbooks/writes/': {
+      id: '/api/v1/integrations/quickbooks/writes/'
+      path: '/api/v1/integrations/quickbooks/writes'
+      fullPath: '/api/v1/integrations/quickbooks/writes/'
+      preLoaderRoute: typeof ApiV1IntegrationsQuickbooksWritesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/integrations/tally/writes/': {
       id: '/api/v1/integrations/tally/writes/'
       path: '/api/v1/integrations/tally/writes'
@@ -1475,6 +1657,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/outbox/reminders/$reminderId/cancel'
       fullPath: '/api/v1/outbox/reminders/$reminderId/cancel'
       preLoaderRoute: typeof ApiV1OutboxRemindersReminderIdCancelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/integrations/quickbooks/writes/$writeId/approve': {
+      id: '/api/v1/integrations/quickbooks/writes/$writeId/approve'
+      path: '/api/v1/integrations/quickbooks/writes/$writeId/approve'
+      fullPath: '/api/v1/integrations/quickbooks/writes/$writeId/approve'
+      preLoaderRoute: typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/integrations/tally/writes/$writeId/approve': {
@@ -1605,6 +1794,15 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1AccountsAccountIdPaymentsRoute: ApiV1AccountsAccountIdPaymentsRoute,
   ApiV1AccountsAccountIdRestoreRoute: ApiV1AccountsAccountIdRestoreRoute,
   ApiV1AccountsAccountIdResumeRoute: ApiV1AccountsAccountIdResumeRoute,
+  ApiV1IntegrationsQuickbooksCallbackRoute:
+    ApiV1IntegrationsQuickbooksCallbackRoute,
+  ApiV1IntegrationsQuickbooksConnectRoute:
+    ApiV1IntegrationsQuickbooksConnectRoute,
+  ApiV1IntegrationsQuickbooksDepositAccountsRoute:
+    ApiV1IntegrationsQuickbooksDepositAccountsRoute,
+  ApiV1IntegrationsQuickbooksPaymentMethodsRoute:
+    ApiV1IntegrationsQuickbooksPaymentMethodsRoute,
+  ApiV1IntegrationsQuickbooksSyncRoute: ApiV1IntegrationsQuickbooksSyncRoute,
   ApiV1IntegrationsTallyPairingCodesRoute:
     ApiV1IntegrationsTallyPairingCodesRoute,
   ApiV1IntegrationsTallySyncRoute: ApiV1IntegrationsTallySyncRoute,
@@ -1618,11 +1816,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1InternalChasePlanRoute: ApiV1InternalChasePlanRoute,
   ApiV1InternalChaseSendRoute: ApiV1InternalChaseSendRoute,
   ApiV1InternalEmailPollRoute: ApiV1InternalEmailPollRoute,
+  ApiV1InternalQuickbooksSyncRoute: ApiV1InternalQuickbooksSyncRoute,
   ApiV1InternalTallyAuthenticateRoute: ApiV1InternalTallyAuthenticateRoute,
   ApiV1InternalTallyStatusRoute: ApiV1InternalTallyStatusRoute,
   ApiV1InternalTallySyncRoute: ApiV1InternalTallySyncRoute,
   ApiV1InternalZohoSyncRoute: ApiV1InternalZohoSyncRoute,
   ApiV1AccountsAccountIdIndexRoute: ApiV1AccountsAccountIdIndexRoute,
+  ApiV1IntegrationsQuickbooksIndexRoute: ApiV1IntegrationsQuickbooksIndexRoute,
   ApiV1IntegrationsTallyIndexRoute: ApiV1IntegrationsTallyIndexRoute,
   ApiV1IntegrationsZohoIndexRoute: ApiV1IntegrationsZohoIndexRoute,
   ApiV1AccountsAccountIdContactsContactIdRoute:
@@ -1632,9 +1832,13 @@ const rootRouteChildren: RootRouteChildren = {
     ApiV1OutboxRemindersReminderIdCancelRoute,
   ApiV1AccountsAccountIdContactsIndexRoute:
     ApiV1AccountsAccountIdContactsIndexRoute,
+  ApiV1IntegrationsQuickbooksWritesIndexRoute:
+    ApiV1IntegrationsQuickbooksWritesIndexRoute,
   ApiV1IntegrationsTallyWritesIndexRoute:
     ApiV1IntegrationsTallyWritesIndexRoute,
   ApiV1IntegrationsZohoWritesIndexRoute: ApiV1IntegrationsZohoWritesIndexRoute,
+  ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute:
+    ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute,
   ApiV1IntegrationsTallyWritesWriteIdApproveRoute:
     ApiV1IntegrationsTallyWritesWriteIdApproveRoute,
   ApiV1IntegrationsZohoWritesWriteIdApproveRoute:

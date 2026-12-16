@@ -119,3 +119,41 @@ export function getZohoRedirectUri(): string {
 export function getZohoTokenKey(): string {
   return requireServerEnv("ZOHO_TOKEN_KEY");
 }
+
+/** The Intuit developer app's client id (Development keys for sandbox, Production keys otherwise). */
+export function getQuickBooksClientId(): string {
+  return requireServerEnv("QUICKBOOKS_CLIENT_ID");
+}
+
+/** The Intuit developer app's client secret, from the same set of keys as the id. */
+export function getQuickBooksClientSecret(): string {
+  return requireServerEnv("QUICKBOOKS_CLIENT_SECRET");
+}
+
+/**
+ * Exactly as listed under the Intuit app's Redirect URIs, e.g.
+ * `https://app.example.com/api/v1/integrations/quickbooks/callback`.
+ */
+export function getQuickBooksRedirectUri(): string {
+  return requireServerEnv("QUICKBOOKS_REDIRECT_URI");
+}
+
+/**
+ * Encrypts QuickBooks tokens at rest: 32 random bytes, base64. `openssl rand -base64 32`.
+ * Rotating it disconnects every org (their tokens can no longer be read).
+ */
+export function getQuickBooksTokenKey(): string {
+  return requireServerEnv("QUICKBOOKS_TOKEN_KEY");
+}
+
+/**
+ * Which Intuit environment the keys above belong to: `sandbox` (the default)
+ * or `production`. Development keys only reach sandbox companies.
+ */
+export function getQuickBooksEnvironment(): "sandbox" | "production" {
+  const value = readServerEnv("QUICKBOOKS_ENVIRONMENT") ?? "sandbox";
+  if (value !== "sandbox" && value !== "production") {
+    throw new Error("QUICKBOOKS_ENVIRONMENT must be `sandbox` or `production`.");
+  }
+  return value;
+}
