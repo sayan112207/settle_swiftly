@@ -132,13 +132,14 @@ export async function buildMatterList(viewer: Viewer): Promise<{ items: MatterSu
 
 /** `GET .../matters/{id}`. The advocate read marks the matter read. */
 export async function buildMatterDetail(viewer: Viewer, matterId: string): Promise<MatterDetail> {
+  const id = requireUuid(matterId);
+  const { supabase, orgId } = await resolveViewer(viewer);
   // The key loads before the RPC: an advocate read moves the read marker, so
   // a missing key must fail before that, not after.
   const key = await matterKey();
-  const { supabase, orgId } = await resolveViewer(viewer);
   const { data, error } = await supabase.rpc("legal_matter", {
     p_viewer: viewer,
-    p_matter: requireUuid(matterId),
+    p_matter: id,
     p_org: orgId as string,
   });
   if (error) throw error;
@@ -269,9 +270,10 @@ export async function uploadAttachment(
     .select("chat_deleted_at")
     .eq("id", id)
     .single();
-  if (matterError || matter.chat_deleted_at !== null) {
+  // A failed lookup keeps the file: it may already be attached to a sent message.
+  if (matterError) throw matterError;
+  if (matter.chat_deleted_at !== null) {
     await admin.storage.from(BUCKET).remove([doc.storage_key]);
-    if (matterError) throw matterError;
     throw new ApiError(409, "chat_deleted", "This chat was deleted. Nothing more can be added.");
   }
 

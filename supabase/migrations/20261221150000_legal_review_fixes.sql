@@ -18,6 +18,8 @@
 --   * An advocate read marks the thread read up to what it returned, and a
 --     claimed chat never shows as unread.
 --   * An attachment can be sent only once its file is in storage.
+--   * Explicit table grants for the tables the API reads or writes directly,
+--     since new tables aren't exposed to the API roles by default.
 --   * An advocate login can't join or create a workspace (contract §8). A
 --     per-user advisory lock, shared by the org_members and advocate_users
 --     triggers, serialises the two checks for every writer, including a
@@ -615,3 +617,8 @@ begin
   values (v.id, v.org_id, 'event', 'chat_deleted');
 end;
 $$;
+
+-- Direct table access the API needs. RLS still decides which rows.
+grant select on public.advocates, public.advocate_users, public.matter_documents to authenticated;
+grant select on public.matters to service_role;
+grant insert on public.advocate_invites to service_role;
