@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { eligibleResponseSchema, matterDetailSchema } from "@/lib/schemas/legal";
 import {
   composeNextStep,
+  eventLabel,
   contentMatchesExtension,
   LOCK_DISPUTED,
   LOCK_OPEN_MATTER,
@@ -150,6 +151,8 @@ function rawDetail(overrides: Partial<RawDetail> = {}): RawDetail {
         attachments: [],
       },
     ],
+    chat_expires_at: "2026-09-26T04:30:00+00:00",
+    chat_deleted_at: null,
     brief_facts: null,
     ...overrides,
   });
@@ -207,5 +210,37 @@ describe("contentMatchesExtension", () => {
   test("rejects a renamed file and unknown types", () => {
     expect(contentMatchesExtension("pdf", bytes(0x50, 0x4b, 0x03, 0x04))).toBe(false);
     expect(contentMatchesExtension("exe", bytes(0x4d, 0x5a))).toBe(false);
+  });
+});
+
+describe("chat retention in the detail", () => {
+  test("a kept chat carries its expiry", () => {
+    const detail = shapeDetail(rawDetail());
+    expect(detail.chat_expires_at).toBe("2026-09-26T04:30:00+00:00");
+    expect(detail.chat_deleted_on).toBeNull();
+  });
+
+  test("a deleted chat has no expiry and says when it went, in IST", () => {
+    const detail = shapeDetail(rawDetail({ chat_deleted_at: "2026-09-26T20:00:00+00:00" }));
+    expect(detail.chat_expires_at).toBeNull();
+    expect(detail.chat_deleted_on).toBe("2026-09-27");
+  });
+
+  test("labels the retention events", () => {
+    const base = rawDetail().thread[0]!;
+    expect(
+      eventLabel(
+        {
+          ...base,
+          event_kind: "chat_extended",
+          event_date: "2026-10-26",
+          author_name: "Rajat Patel",
+        },
+        null,
+      ),
+    ).toBe("Chat kept until 26 Oct by Rajat Patel");
+    expect(eventLabel({ ...base, event_kind: "chat_deleted" }, null)).toBe(
+      "Messages and files deleted after the retention period",
+    );
   });
 });

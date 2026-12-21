@@ -1823,6 +1823,13 @@ export type Database = {
         }
         Returns: undefined
       }
+      legal_chat_purge_due: {
+        Args: { p_limit?: number }
+        Returns: {
+          matter_id: string
+          storage_keys: string[]
+        }[]
+      }
       legal_add_document: {
         Args: {
           p_matter: string
@@ -1844,6 +1851,7 @@ export type Database = {
         Returns: string[]
       }
       legal_eligible: { Args: { p_org: string }; Returns: Json }
+      legal_extend_chat: { Args: { p_matter: string }; Returns: string }
       legal_matter: {
         Args: { p_matter: string; p_org: string; p_viewer: string }
         Returns: Json
@@ -1862,6 +1870,7 @@ export type Database = {
         }
         Returns: Json
       }
+      legal_purge_chat: { Args: { p_matter: string }; Returns: undefined }
       legal_update_matter: {
         Args: {
           p_deadline: string

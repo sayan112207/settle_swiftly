@@ -90,11 +90,11 @@ Attachment      { document_id, name, size_bytes, added_by: business|advocate, ad
 3. **Creating matters.** Create one matter per customer account in the selection. Nothing reaches the customer at this point: the advocate reviews and issues the notice. Re-check eligibility and locks inside the transaction.
 4. **Fees.** The advocate bills the business directly. The platform takes no share of the advocate's fee. The ₹999.00 matter fee is a separate line item.
 5. **No ratings.** Advocates are listed with facts only: enrolment number, practice, courts, stated fee, languages, response time. Don't add ratings, rankings or success rates. Bar Council rules restrict advocate advertising.
-6. **The record is append-only.**
+6. **The record is append-only, except for chat retention (§9).**
    - Withdrawing a message sets `withdrawn_at`, empties `body` in responses, and keeps the entry. Only the author can withdraw.
-   - Documents are never deleted.
+   - Nobody can delete a document. The only removal is the chat retention purge (§9).
    - A `PATCH` adds an event entry ("Stage changed to … by …", or "Matter accepted by …" on the first move off `awaiting_acceptance`) and sets `advocate_accepted`.
-7. **Attachments.** Accept PDF, JPG, PNG, DOCX and XLSX, up to 25 MB each and up to 10 per message. Re-check the type and size on the server. Store them privately and serve them only through short-lived signed URLs. An upload that isn't attached to a message within 24 hours can be garbage-collected.
+7. **Attachments.** Accept PDF, JPG, PNG, DOCX and XLSX, up to 25 MB each and up to 10 per message. Re-check the type and size on the server. Store them privately and encrypted (§9). Serve them only through an API endpoint that decrypts them; a signed URL would hand out ciphertext. An upload that isn't attached to a message within 24 hours can be garbage-collected.
 8. **Unread.** `unread` is true when a message from the business has arrived since the advocate last opened the matter. `GET /advocate/matters/{id}` clears it.
 
 ---
@@ -163,3 +163,34 @@ Never add an advocate to an org. Their access comes only from `advocate_users` a
 Stop offering an advocate for new matters with `update public.advocates set active = false where ...`. Their open matters and their portal access carry on.
 
 The statutory routes read `orgs.udyam_registered`, `orgs.enterprise_size` and `orgs.is_trader`. All three default to "not eligible" until an admin sets them.
+
+---
+
+## 9. Encryption and chat retention
+
+### Encryption
+
+- Message bodies and attachment bytes are encrypted by the API before they reach Postgres or Storage. The cipher is AES-256-GCM, in `src/lib/services/legal-crypto.server.ts`.
+- The database, Storage, backups and the audit log hold only ciphertext.
+- Each ciphertext is bound to its matter id, so a blob copied into another matter won't decrypt.
+- This is **server-side** encryption, not end-to-end. The API holds the key and decrypts, because it shows the thread to both sides.
+- The key is `MATTER_ENCRYPTION_KEY`: 32 bytes, base64-encoded, generated with `openssl rand -base64 32`. It's a Cloudflare runtime secret, and dev and production each have their own.
+- **If the key is lost or changed, every stored chat becomes unreadable.** Keep a copy outside Cloudflare. Rotating it needs a re-encryption pass, which isn't built yet. The `v1:` prefix on stored text leaves room for one.
+
+### Retention
+
+- A matter's chat (its messages and attached files) is deleted 60 days after the matter opens. The deletion time is `matters.chat_expires_at`, set when the matter is created.
+- The advocate can keep the chat 30 days longer with `POST /api/v1/advocate/matters/{id}/extend-chat`. Each call adds 30 days to the current deletion date, with no limit on how many times. Each extension is logged as an event: "Chat kept until 26 Oct by …". The business can't extend.
+- Once a chat is 7 days from deletion:
+  - the advocate gets a popup with an Extend button, once per session, plus a banner that also has the button;
+  - the business sees a banner without a button.
+- The `legal-chat-purge` cron job runs daily at 02:15 IST and calls `/api/v1/internal/legal/purge`. For each expired chat, it deletes:
+  - the files, through the Storage API;
+  - the message and document rows;
+  - their copies in `audit_log`.
+
+  It then sets `chat_deleted_at` and adds the event "Messages and files deleted after the retention period".
+
+- After the purge, the matter itself stays: its stage, invoices, costs and events. Nothing more can be posted or attached, and the API answers `409 chat_deleted`.
+- A closed matter keeps its chat until the same deletion date. The advocate can still extend it.
+- `MatterDetail` carries `chat_expires_at`, which is null once the chat is deleted, and `chat_deleted_on`.

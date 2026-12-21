@@ -219,6 +219,19 @@ export const matterDetailSchema = matterSummarySchema.extend({
   thread: z.array(threadEntrySchema),
   brief: matterBriefSchema.nullable(),
   client_contact: clientContactSchema.nullable(),
+  /**
+   * When the chat (messages and attached files) is deleted: 60 days after the
+   * matter opened, plus any 30-day extensions by the advocate. Null once it
+   * has been deleted. The matter and its events stay either way.
+   */
+  chat_expires_at: z.string().datetime({ offset: true }).nullable(),
+  /** The day the chat was deleted, or null while it is kept. */
+  chat_deleted_on: isoDate.nullable(),
+});
+
+/** `POST /api/v1/advocate/matters/{id}/extend-chat` */
+export const extendChatResponseSchema = z.object({
+  chat_expires_at: z.string().datetime({ offset: true }),
 });
 
 /** `POST /api/v1/legal/matters/{id}/messages` (and the advocate equivalent) */
@@ -254,3 +267,4 @@ export type MatterBrief = z.infer<typeof matterBriefSchema>;
 export type MatterDetail = z.infer<typeof matterDetailSchema>;
 export type PostMessageBody = z.infer<typeof postMessageBodySchema>;
 export type UpdateMatterBody = z.infer<typeof updateMatterBodySchema>;
+export type ExtendChatResponse = z.infer<typeof extendChatResponseSchema>;

@@ -73,6 +73,8 @@ const eventKindSchema = z.enum([
   "stage_changed",
   "deadline_set",
   "deadline_cleared",
+  "chat_extended",
+  "chat_deleted",
 ]);
 
 export const rawEntrySchema = z.object({
@@ -121,6 +123,8 @@ export const rawDetailSchema = rawSummarySchema.extend({
   costs: z.array(z.object({ label: z.string(), amount: moneyString, paid_on: isoDate.nullable() })),
   documents: z.array(rawDocumentSchema),
   thread: z.array(rawEntrySchema),
+  chat_expires_at: timestamp,
+  chat_deleted_at: timestamp.nullable(),
   brief_facts: z
     .object({
       follow_ups: z.number().int(),
@@ -212,11 +216,18 @@ export function eventLabel(entry: RawEntry, advocateName: string | null): string
         : `Deadline set by ${actor}`;
     case "deadline_cleared":
       return `Deadline cleared by ${actor}`;
+    case "chat_extended":
+      return entry.event_date
+        ? `Chat kept until ${dayMonth(entry.event_date)} by ${actor}`
+        : `Chat kept 30 days longer by ${actor}`;
+    case "chat_deleted":
+      return "Messages and files deleted after the retention period";
     default:
       return "Matter updated";
   }
 }
 
+/** A stored document as the contract's Attachment, dated in IST. */
 export function shapeAttachment(raw: z.infer<typeof rawDocumentSchema>): Attachment {
   return {
     document_id: raw.document_id,
@@ -243,6 +254,7 @@ export function shapeMessage(raw: RawEntry): ThreadMessage {
   };
 }
 
+/** One thread entry: messages as sent, events with a composed label. */
 export function shapeEntry(raw: RawEntry, advocateName: string | null): ThreadEntry {
   if (raw.type === "message") return shapeMessage(raw);
   return {
@@ -254,6 +266,7 @@ export function shapeEntry(raw: RawEntry, advocateName: string | null): ThreadEn
   };
 }
 
+/** A matter as the lists show it. `unread` only means something to the advocate. */
 export function shapeSummary(raw: RawSummary, viewer: "business" | "advocate"): MatterSummary {
   return {
     matter_id: raw.matter_id,
@@ -297,6 +310,10 @@ export function composeBrief(raw: RawDetail): MatterBrief | null {
   };
 }
 
+/**
+ * A matter in full, for its viewer. The brief is the advocate's only; the
+ * chat's expiry is null once the retention purge has deleted it.
+ */
 export function shapeDetail(raw: RawDetail): MatterDetail {
   const advocateName = raw.advocate?.name ?? null;
   return {
@@ -318,6 +335,8 @@ export function shapeDetail(raw: RawDetail): MatterDetail {
     // the contact card stays hidden; the thread is the channel. Add when the
     // business can name a legal contact.
     client_contact: null,
+    chat_expires_at: raw.chat_deleted_at ? null : raw.chat_expires_at,
+    chat_deleted_on: raw.chat_deleted_at ? istDateOf(raw.chat_deleted_at) : null,
   };
 }
 

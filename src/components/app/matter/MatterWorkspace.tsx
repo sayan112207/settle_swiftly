@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { toast } from "sonner";
 
+import { ChatRetentionNotice } from "@/components/app/matter/ChatRetentionNotice";
 import { MatterComposer } from "@/components/app/matter/MatterComposer";
 import { MatterThread } from "@/components/app/matter/MatterThread";
 import { useAttachmentStaging } from "@/components/app/matter/useAttachmentStaging";
@@ -14,7 +15,7 @@ import {
   withdrawMatterMessage,
   type MatterViewer,
 } from "@/lib/services/legal";
-import { isClosedStage } from "@/lib/services/legal-rules";
+import { chatRetention, isClosedStage } from "@/lib/services/legal-rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -44,6 +45,10 @@ export function MatterWorkspace({
   const staging = useAttachmentStaging(viewer, detail.matter_id);
   const [dragging, setDragging] = useState(false);
   const closed = isClosedStage(detail.stage) || detail.closed_on !== null;
+  const retention = chatRetention(detail);
+  const chatDeleted = retention.state === "deleted";
+  // Nothing more can be sent once the record is closed or the chat is gone.
+  const readOnly = closed || chatDeleted;
   const queryKey = legalQueryKeys.matter(viewer, detail.matter_id);
   const threadEnd = useRef<HTMLDivElement>(null);
   const composerBar = useRef<HTMLDivElement>(null);
@@ -91,7 +96,7 @@ export function MatterWorkspace({
   function onDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setDragging(false);
-    if (closed) return;
+    if (readOnly) return;
     staging.addFiles(Array.from(event.dataTransfer.files));
   }
 
@@ -99,7 +104,7 @@ export function MatterWorkspace({
     <div
       className="relative flex min-h-0 flex-col rounded-card border border-hairline bg-card"
       onDragOver={(event) => {
-        if (closed || !event.dataTransfer.types.includes("Files")) return;
+        if (readOnly || !event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
         setDragging(true);
       }}
@@ -115,21 +120,30 @@ export function MatterWorkspace({
         </p>
       ) : null}
 
+      <ChatRetentionNotice detail={detail} viewer={viewer} advocateName={authorName} />
+
       <div className="min-h-0 flex-1 px-5 py-5">
         <MatterThread
           detail={detail}
           viewer={viewer}
-          onWithdraw={closed ? undefined : (id) => withdraw.mutate(id)}
+          onWithdraw={readOnly ? undefined : (id) => withdraw.mutate(id)}
           withdrawingId={withdraw.isPending ? (withdraw.variables ?? null) : null}
         />
         <div ref={threadEnd} />
       </div>
 
-      {closed ? (
+      {chatDeleted ? (
+        <p className="rounded-b-card border-t border-hairline bg-subtle px-4 py-3 text-prose text-fg-soft">
+          Messages and files were deleted
+          {retention.deletedOn ? ` on ${formatShortDate(retention.deletedOn)}` : ""}, after the
+          chat&apos;s retention period. The matter and its history stay here.
+        </p>
+      ) : closed ? (
         <p className="rounded-b-card border-t border-hairline bg-subtle px-4 py-3 text-prose text-fg-soft">
           This matter was closed
           {detail.closed_on ? ` on ${formatShortDate(detail.closed_on)}` : ""}. The record is
-          read-only; every message and document stays available.
+          read-only. Messages and documents stay available until the chat&apos;s retention period
+          ends.
         </p>
       ) : (
         <div ref={composerBar} className="sticky bottom-0 rounded-b-card">

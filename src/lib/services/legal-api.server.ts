@@ -18,6 +18,8 @@ import {
   advocatesResponseSchema,
   attachmentSchema,
   eligibleResponseSchema,
+  extendChatResponseSchema,
+  type ExtendChatResponse,
   type AdvocatesResponse,
   type Attachment,
   type EligibleResponse,
@@ -26,6 +28,12 @@ import {
   type ThreadMessage,
 } from "@/lib/schemas/legal";
 import { ApiError, resolveCaller, validationError } from "@/lib/services/api.server";
+import {
+  decryptText,
+  encryptBytes,
+  encryptText,
+  matterKey,
+} from "@/lib/services/legal-crypto.server";
 import { attachmentError } from "@/lib/services/legal-rules";
 import {
   rawDetailSchema,
@@ -39,6 +47,7 @@ import {
   shapeMessage,
   shapeSummary,
 } from "@/lib/services/legal-shape";
+import { getAdminSupabase } from "@/lib/supabase/admin-client.server";
 import { getUserSupabase } from "@/lib/supabase/user-client.server";
 
 export type Viewer = "business" | "advocate";
@@ -129,7 +138,14 @@ export async function buildMatterDetail(viewer: Viewer, matterId: string): Promi
     p_org: orgId as string,
   });
   if (error) throw error;
-  return matterDetailSchema.parse(shapeDetail(rawDetailSchema.parse(data)));
+  const raw = rawDetailSchema.parse(data);
+  const key = await matterKey();
+  const thread = await Promise.all(
+    raw.thread.map(async (entry) =>
+      entry.body ? { ...entry, body: await decryptText(key, raw.matter_id, entry.body) } : entry,
+    ),
+  );
+  return matterDetailSchema.parse(shapeDetail({ ...raw, thread }));
 }
 
 /** `POST /api/v1/legal/matters`: one matter per customer account. */
@@ -191,6 +207,9 @@ export async function uploadAttachment(
     );
   }
 
+  // Encrypted before anything is registered, so a missing key can't leave a row behind.
+  const sealed = await encryptBytes(await matterKey(), id, bytes);
+
   const { supabase, orgId } = await resolveViewer(viewer);
   const { data, error } = await supabase.rpc("legal_add_document", {
     p_viewer: viewer,
@@ -204,7 +223,7 @@ export async function uploadAttachment(
 
   const { error: uploadError } = await supabase.storage
     .from(BUCKET)
-    .upload(doc.storage_key, bytes, {
+    .upload(doc.storage_key, sealed, {
       contentType: MIME_BY_EXTENSION[extension] ?? "application/octet-stream",
       upsert: false,
     });
@@ -225,16 +244,20 @@ export async function postMessage(
 ): Promise<ThreadMessage> {
   const parsed = postMessageBodySchema.safeParse(body);
   if (!parsed.success) throw validationError(parsed.error);
+  const id = requireUuid(matterId);
+  const key = await matterKey();
   const { supabase, orgId } = await resolveViewer(viewer);
   const { data, error } = await supabase.rpc("legal_post_message", {
     p_viewer: viewer,
-    p_matter: requireUuid(matterId),
+    p_matter: id,
     p_org: orgId as string,
-    p_body: parsed.data.body,
+    p_body: await encryptText(key, id, parsed.data.body),
     p_attachment_ids: parsed.data.attachment_ids,
   });
   if (error) throw error;
-  return threadMessageSchema.parse(shapeMessage(rawEntrySchema.parse(data)));
+  const entry = rawEntrySchema.parse(data);
+  const plain = entry.body ? await decryptText(key, id, entry.body) : entry.body;
+  return threadMessageSchema.parse(shapeMessage({ ...entry, body: plain }));
 }
 
 /** `POST .../matters/{id}/messages/{entry}/withdraw`. Only the author can. */
@@ -264,6 +287,53 @@ export async function updateMatter(matterId: string, body: unknown): Promise<voi
     p_deadline: parsed.data.next_deadline_on as string,
   });
   if (error) throw error;
+}
+
+/** `POST /api/v1/advocate/matters/{id}/extend-chat`: 30 more days, advocate only. */
+export async function extendChat(matterId: string): Promise<ExtendChatResponse> {
+  const { supabase } = await resolveViewer("advocate");
+  const { data, error } = await supabase.rpc("legal_extend_chat", {
+    p_matter: requireUuid(matterId),
+  });
+  if (error) throw error;
+  return extendChatResponseSchema.parse({ chat_expires_at: new Date(data).toISOString() });
+}
+
+/** How many expired chats one run deletes; the next day's run takes the rest. */
+const PURGE_BATCH = 100;
+
+/**
+ * `POST /api/v1/internal/legal/purge` (cron): deletes the chats whose
+ * retention has run out. Files go first, through the Storage API, so the bytes
+ * are really removed; then `legal_purge_chat` deletes the rows and their
+ * audit copies and records the event. A matter whose files fail to delete is
+ * left for the next run rather than half-purged.
+ */
+export async function purgeExpiredChats(): Promise<{ purged: number; failed: number }> {
+  const admin = getAdminSupabase();
+  const { data, error } = await admin.rpc("legal_chat_purge_due", { p_limit: PURGE_BATCH });
+  if (error) throw error;
+
+  let purged = 0;
+  let failed = 0;
+  for (const row of data ?? []) {
+    if (row.storage_keys.length > 0) {
+      const { error: removeError } = await admin.storage.from(BUCKET).remove(row.storage_keys);
+      if (removeError) {
+        console.error("[legal] purge: file removal failed", row.matter_id, removeError);
+        failed += 1;
+        continue;
+      }
+    }
+    const { error: purgeError } = await admin.rpc("legal_purge_chat", { p_matter: row.matter_id });
+    if (purgeError) {
+      console.error("[legal] purge failed", row.matter_id, purgeError);
+      failed += 1;
+      continue;
+    }
+    purged += 1;
+  }
+  return { purged, failed };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

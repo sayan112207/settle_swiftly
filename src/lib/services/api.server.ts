@@ -241,6 +241,11 @@ const RPC_ERRORS: Record<string, { status: number; message: string }> = {
   entry_not_found: { status: 404, message: "We couldn't find that message." },
   not_author: { status: 403, message: "Only the person who sent a message can withdraw it." },
   stage_invalid: { status: 422, message: "Choose a stage after acceptance." },
+  chat_deleted: {
+    status: 409,
+    message:
+      "This chat was deleted after its retention period. The matter and its history are still here.",
+  },
 };
 
 /** Maps a PostgREST/RPC error to an `ApiError`, or null when it is not one we expect. */
