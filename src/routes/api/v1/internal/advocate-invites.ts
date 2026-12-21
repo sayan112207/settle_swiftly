@@ -15,6 +15,8 @@ export const Route = createFileRoute("/api/v1/internal/advocate-invites")({
     handlers: {
       POST: ({ request }) =>
         handleApi({ code: "invite_failed", message: "Couldn't create the invite." }, async () => {
+          // shortcut: shares CRON_SECRET with the reminder jobs; separate secret
+          // tracked in https://github.com/sayan112207/settle_swiftly/issues/69
           await requireCronSecret(request);
           // Only a truly empty body means no email lock. Anything else must be
           // valid JSON, so a typo can't create a link anyone may use.

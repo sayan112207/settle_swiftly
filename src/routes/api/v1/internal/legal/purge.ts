@@ -19,6 +19,8 @@ export const Route = createFileRoute("/api/v1/internal/legal/purge")({
         handleApi(
           { code: "purge_failed", message: "The chat retention purge failed." },
           async () => {
+            // shortcut: shares CRON_SECRET with the reminder jobs; separate secret
+            // tracked in https://github.com/sayan112207/settle_swiftly/issues/69
             await requireCronSecret(request);
             return json(await purgeExpiredChats());
           },
