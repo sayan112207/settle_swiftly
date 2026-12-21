@@ -8,11 +8,7 @@ import { formatLongDate } from "@/lib/format";
 import type { MatterDetail } from "@/lib/schemas/legal";
 import { featureErrorMessage } from "@/lib/services/feature-api";
 import { extendMatterChat, legalQueryKeys, type MatterViewer } from "@/lib/services/legal";
-import {
-  CHAT_EXTENSION_DAYS,
-  CHAT_RETENTION_DAYS,
-  chatRetention,
-} from "@/lib/services/legal-rules";
+import { CHAT_EXTENSION_DAYS, chatRetention } from "@/lib/services/legal-rules";
 
 /** Session key so "Not now" holds until this expiry date changes. */
 function dismissKey(matterId: string, expiresAt: string): string {
@@ -101,15 +97,14 @@ export function ChatRetentionNotice({
 
       {viewer === "advocate" ? (
         <Dialog open={popupOpen} onOpenChange={(open) => (open ? setPopupOpen(true) : dismiss())}>
-          <DialogContent className="rounded-card border-hairline bg-card p-5 sm:max-w-[440px]">
+          <DialogContent className="app-theme rounded-card border-hairline bg-card p-5 sm:max-w-[440px]">
             <DialogTitle className="text-section font-bold tracking-tight text-fg">
               This chat will be deleted {inDays(retention.daysLeft)}
             </DialogTitle>
             <DialogDescription className="mt-2 text-prose font-normal text-fg-soft">
               Messages and files with {detail.client_name} about {detail.account_name} are deleted
-              on {deletedOn}, {CHAT_RETENTION_DAYS} days after the matter opened. Extend to keep
-              them for another {CHAT_EXTENSION_DAYS} days. The matter and its history stay either
-              way.
+              on {deletedOn}. Extend to keep them for another {CHAT_EXTENSION_DAYS} days. The matter
+              and its history stay either way.
             </DialogDescription>
             <div className="mt-5 flex justify-end gap-2">
               <AppButton variant="secondary" onClick={dismiss}>
