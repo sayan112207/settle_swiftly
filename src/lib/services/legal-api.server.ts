@@ -29,6 +29,7 @@ import {
 } from "@/lib/schemas/legal";
 import { ApiError, resolveCaller, validationError } from "@/lib/services/api.server";
 import {
+  decryptBytes,
   decryptText,
   encryptBytes,
   encryptText,
@@ -234,6 +235,54 @@ export async function uploadAttachment(
   }
 
   return attachmentSchema.parse(shapeAttachment(doc));
+}
+
+/**
+ * `GET .../matters/{id}/attachments/{document}`: the decrypted file. Files are
+ * served only here, never by signed URL, because storage holds ciphertext.
+ * Both reads go through the caller's client, so RLS decides: the document row
+ * needs access to the matter, and the storage read policy also needs the file
+ * to be sent or the caller's own upload. A purged chat has no rows, so 404.
+ */
+export async function downloadAttachment(
+  viewer: Viewer,
+  matterId: string,
+  documentId: string,
+): Promise<Response> {
+  const id = requireUuid(matterId);
+  const docId = requireUuid(documentId, "document_not_found", "We couldn't find that file.");
+  const { supabase, orgId } = await resolveViewer(viewer);
+
+  let query = supabase
+    .from("matter_documents")
+    .select("name, storage_key")
+    .eq("id", docId)
+    .eq("matter_id", id);
+  if (orgId) query = query.eq("org_id", orgId);
+  const { data: doc, error } = await query.maybeSingle();
+  if (error) throw error;
+  if (!doc) throw new ApiError(404, "document_not_found", "We couldn't find that file.");
+
+  const { data: blob, error: downloadError } = await supabase.storage
+    .from(BUCKET)
+    .download(doc.storage_key);
+  if (downloadError || !blob) {
+    // The storage policy hides someone else's unsent upload; same 404 as a miss.
+    throw new ApiError(404, "document_not_found", "We couldn't find that file.");
+  }
+
+  const sealed = new Uint8Array(await blob.arrayBuffer());
+  const bytes = await decryptBytes(await matterKey(), id, sealed);
+  const extension = doc.name.slice(doc.name.lastIndexOf(".") + 1).toLowerCase();
+  return new Response(bytes, {
+    headers: {
+      "Content-Type": MIME_BY_EXTENSION[extension] ?? "application/octet-stream",
+      "Content-Length": String(bytes.byteLength),
+      "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(doc.name)}`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 /** `POST .../matters/{id}/messages` */

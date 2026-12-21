@@ -68,13 +68,15 @@ import { Route as ApiV1LegalMattersIndexRouteImport } from './routes/api/v1/lega
 import { Route as ApiV1AccountsAccountIdContactsIndexRouteImport } from './routes/api/v1/accounts/$accountId/contacts/index'
 import { Route as ApiV1AccountsAccountIdContactsContactIdRouteImport } from './routes/api/v1/accounts/$accountId/contacts/$contactId'
 import { Route as ApiV1AdvocateMattersMatterIdIndexRouteImport } from './routes/api/v1/advocate/matters/$matterId/index'
-import { Route as ApiV1AdvocateMattersMatterIdAttachmentsRouteImport } from './routes/api/v1/advocate/matters/$matterId/attachments'
 import { Route as ApiV1AdvocateMattersMatterIdExtendChatRouteImport } from './routes/api/v1/advocate/matters/$matterId/extend-chat'
 import { Route as ApiV1LegalMattersMatterIdIndexRouteImport } from './routes/api/v1/legal/matters/$matterId/index'
-import { Route as ApiV1LegalMattersMatterIdAttachmentsRouteImport } from './routes/api/v1/legal/matters/$matterId/attachments'
 import { Route as ApiV1OutboxAlertsAlertIdDismissRouteImport } from './routes/api/v1/outbox/alerts/$alertId/dismiss'
 import { Route as ApiV1OutboxRemindersReminderIdCancelRouteImport } from './routes/api/v1/outbox/reminders/$reminderId/cancel'
+import { Route as ApiV1AdvocateMattersMatterIdAttachmentsIndexRouteImport } from './routes/api/v1/advocate/matters/$matterId/attachments/index'
+import { Route as ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRouteImport } from './routes/api/v1/advocate/matters/$matterId/attachments/$documentId'
 import { Route as ApiV1AdvocateMattersMatterIdMessagesIndexRouteImport } from './routes/api/v1/advocate/matters/$matterId/messages/index'
+import { Route as ApiV1LegalMattersMatterIdAttachmentsIndexRouteImport } from './routes/api/v1/legal/matters/$matterId/attachments/index'
+import { Route as ApiV1LegalMattersMatterIdAttachmentsDocumentIdRouteImport } from './routes/api/v1/legal/matters/$matterId/attachments/$documentId'
 import { Route as ApiV1LegalMattersMatterIdMessagesIndexRouteImport } from './routes/api/v1/legal/matters/$matterId/messages/index'
 import { Route as ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRouteImport } from './routes/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw'
 import { Route as ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRouteImport } from './routes/api/v1/legal/matters/$matterId/messages/$entryId/withdraw'
@@ -389,12 +391,6 @@ const ApiV1AdvocateMattersMatterIdIndexRoute =
     path: '/api/v1/advocate/matters/$matterId/',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiV1AdvocateMattersMatterIdAttachmentsRoute =
-  ApiV1AdvocateMattersMatterIdAttachmentsRouteImport.update({
-    id: '/api/v1/advocate/matters/$matterId/attachments',
-    path: '/api/v1/advocate/matters/$matterId/attachments',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiV1AdvocateMattersMatterIdExtendChatRoute =
   ApiV1AdvocateMattersMatterIdExtendChatRouteImport.update({
     id: '/api/v1/advocate/matters/$matterId/extend-chat',
@@ -405,12 +401,6 @@ const ApiV1LegalMattersMatterIdIndexRoute =
   ApiV1LegalMattersMatterIdIndexRouteImport.update({
     id: '/api/v1/legal/matters/$matterId/',
     path: '/api/v1/legal/matters/$matterId/',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiV1LegalMattersMatterIdAttachmentsRoute =
-  ApiV1LegalMattersMatterIdAttachmentsRouteImport.update({
-    id: '/api/v1/legal/matters/$matterId/attachments',
-    path: '/api/v1/legal/matters/$matterId/attachments',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiV1OutboxAlertsAlertIdDismissRoute =
@@ -425,10 +415,34 @@ const ApiV1OutboxRemindersReminderIdCancelRoute =
     path: '/api/v1/outbox/reminders/$reminderId/cancel',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute =
+  ApiV1AdvocateMattersMatterIdAttachmentsIndexRouteImport.update({
+    id: '/api/v1/advocate/matters/$matterId/attachments/',
+    path: '/api/v1/advocate/matters/$matterId/attachments/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute =
+  ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRouteImport.update({
+    id: '/api/v1/advocate/matters/$matterId/attachments/$documentId',
+    path: '/api/v1/advocate/matters/$matterId/attachments/$documentId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1AdvocateMattersMatterIdMessagesIndexRoute =
   ApiV1AdvocateMattersMatterIdMessagesIndexRouteImport.update({
     id: '/api/v1/advocate/matters/$matterId/messages/',
     path: '/api/v1/advocate/matters/$matterId/messages/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1LegalMattersMatterIdAttachmentsIndexRoute =
+  ApiV1LegalMattersMatterIdAttachmentsIndexRouteImport.update({
+    id: '/api/v1/legal/matters/$matterId/attachments/',
+    path: '/api/v1/legal/matters/$matterId/attachments/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute =
+  ApiV1LegalMattersMatterIdAttachmentsDocumentIdRouteImport.update({
+    id: '/api/v1/legal/matters/$matterId/attachments/$documentId',
+    path: '/api/v1/legal/matters/$matterId/attachments/$documentId',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiV1LegalMattersMatterIdMessagesIndexRoute =
@@ -508,15 +522,17 @@ export interface FileRoutesByFullPath {
   '/api/v1/advocate/matters/': typeof ApiV1AdvocateMattersIndexRoute
   '/api/v1/legal/matters/': typeof ApiV1LegalMattersIndexRoute
   '/api/v1/accounts/$accountId/contacts/$contactId': typeof ApiV1AccountsAccountIdContactsContactIdRoute
-  '/api/v1/advocate/matters/$matterId/attachments': typeof ApiV1AdvocateMattersMatterIdAttachmentsRoute
   '/api/v1/advocate/matters/$matterId/extend-chat': typeof ApiV1AdvocateMattersMatterIdExtendChatRoute
-  '/api/v1/legal/matters/$matterId/attachments': typeof ApiV1LegalMattersMatterIdAttachmentsRoute
   '/api/v1/outbox/alerts/$alertId/dismiss': typeof ApiV1OutboxAlertsAlertIdDismissRoute
   '/api/v1/outbox/reminders/$reminderId/cancel': typeof ApiV1OutboxRemindersReminderIdCancelRoute
   '/api/v1/accounts/$accountId/contacts/': typeof ApiV1AccountsAccountIdContactsIndexRoute
   '/api/v1/advocate/matters/$matterId/': typeof ApiV1AdvocateMattersMatterIdIndexRoute
   '/api/v1/legal/matters/$matterId/': typeof ApiV1LegalMattersMatterIdIndexRoute
+  '/api/v1/advocate/matters/$matterId/attachments/$documentId': typeof ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute
+  '/api/v1/legal/matters/$matterId/attachments/$documentId': typeof ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute
+  '/api/v1/advocate/matters/$matterId/attachments/': typeof ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute
   '/api/v1/advocate/matters/$matterId/messages/': typeof ApiV1AdvocateMattersMatterIdMessagesIndexRoute
+  '/api/v1/legal/matters/$matterId/attachments/': typeof ApiV1LegalMattersMatterIdAttachmentsIndexRoute
   '/api/v1/legal/matters/$matterId/messages/': typeof ApiV1LegalMattersMatterIdMessagesIndexRoute
   '/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw': typeof ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRoute
   '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw': typeof ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRoute
@@ -575,15 +591,17 @@ export interface FileRoutesByTo {
   '/api/v1/advocate/matters': typeof ApiV1AdvocateMattersIndexRoute
   '/api/v1/legal/matters': typeof ApiV1LegalMattersIndexRoute
   '/api/v1/accounts/$accountId/contacts/$contactId': typeof ApiV1AccountsAccountIdContactsContactIdRoute
-  '/api/v1/advocate/matters/$matterId/attachments': typeof ApiV1AdvocateMattersMatterIdAttachmentsRoute
   '/api/v1/advocate/matters/$matterId/extend-chat': typeof ApiV1AdvocateMattersMatterIdExtendChatRoute
-  '/api/v1/legal/matters/$matterId/attachments': typeof ApiV1LegalMattersMatterIdAttachmentsRoute
   '/api/v1/outbox/alerts/$alertId/dismiss': typeof ApiV1OutboxAlertsAlertIdDismissRoute
   '/api/v1/outbox/reminders/$reminderId/cancel': typeof ApiV1OutboxRemindersReminderIdCancelRoute
   '/api/v1/accounts/$accountId/contacts': typeof ApiV1AccountsAccountIdContactsIndexRoute
   '/api/v1/advocate/matters/$matterId': typeof ApiV1AdvocateMattersMatterIdIndexRoute
   '/api/v1/legal/matters/$matterId': typeof ApiV1LegalMattersMatterIdIndexRoute
+  '/api/v1/advocate/matters/$matterId/attachments/$documentId': typeof ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute
+  '/api/v1/legal/matters/$matterId/attachments/$documentId': typeof ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute
+  '/api/v1/advocate/matters/$matterId/attachments': typeof ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute
   '/api/v1/advocate/matters/$matterId/messages': typeof ApiV1AdvocateMattersMatterIdMessagesIndexRoute
+  '/api/v1/legal/matters/$matterId/attachments': typeof ApiV1LegalMattersMatterIdAttachmentsIndexRoute
   '/api/v1/legal/matters/$matterId/messages': typeof ApiV1LegalMattersMatterIdMessagesIndexRoute
   '/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw': typeof ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRoute
   '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw': typeof ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRoute
@@ -647,15 +665,17 @@ export interface FileRoutesById {
   '/api/v1/advocate/matters/': typeof ApiV1AdvocateMattersIndexRoute
   '/api/v1/legal/matters/': typeof ApiV1LegalMattersIndexRoute
   '/api/v1/accounts/$accountId/contacts/$contactId': typeof ApiV1AccountsAccountIdContactsContactIdRoute
-  '/api/v1/advocate/matters/$matterId/attachments': typeof ApiV1AdvocateMattersMatterIdAttachmentsRoute
   '/api/v1/advocate/matters/$matterId/extend-chat': typeof ApiV1AdvocateMattersMatterIdExtendChatRoute
-  '/api/v1/legal/matters/$matterId/attachments': typeof ApiV1LegalMattersMatterIdAttachmentsRoute
   '/api/v1/outbox/alerts/$alertId/dismiss': typeof ApiV1OutboxAlertsAlertIdDismissRoute
   '/api/v1/outbox/reminders/$reminderId/cancel': typeof ApiV1OutboxRemindersReminderIdCancelRoute
   '/api/v1/accounts/$accountId/contacts/': typeof ApiV1AccountsAccountIdContactsIndexRoute
   '/api/v1/advocate/matters/$matterId/': typeof ApiV1AdvocateMattersMatterIdIndexRoute
   '/api/v1/legal/matters/$matterId/': typeof ApiV1LegalMattersMatterIdIndexRoute
+  '/api/v1/advocate/matters/$matterId/attachments/$documentId': typeof ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute
+  '/api/v1/legal/matters/$matterId/attachments/$documentId': typeof ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute
+  '/api/v1/advocate/matters/$matterId/attachments/': typeof ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute
   '/api/v1/advocate/matters/$matterId/messages/': typeof ApiV1AdvocateMattersMatterIdMessagesIndexRoute
+  '/api/v1/legal/matters/$matterId/attachments/': typeof ApiV1LegalMattersMatterIdAttachmentsIndexRoute
   '/api/v1/legal/matters/$matterId/messages/': typeof ApiV1LegalMattersMatterIdMessagesIndexRoute
   '/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw': typeof ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRoute
   '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw': typeof ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRoute
@@ -720,15 +740,17 @@ export interface FileRouteTypes {
     | '/api/v1/advocate/matters/'
     | '/api/v1/legal/matters/'
     | '/api/v1/accounts/$accountId/contacts/$contactId'
-    | '/api/v1/advocate/matters/$matterId/attachments'
     | '/api/v1/advocate/matters/$matterId/extend-chat'
-    | '/api/v1/legal/matters/$matterId/attachments'
     | '/api/v1/outbox/alerts/$alertId/dismiss'
     | '/api/v1/outbox/reminders/$reminderId/cancel'
     | '/api/v1/accounts/$accountId/contacts/'
     | '/api/v1/advocate/matters/$matterId/'
     | '/api/v1/legal/matters/$matterId/'
+    | '/api/v1/advocate/matters/$matterId/attachments/$documentId'
+    | '/api/v1/legal/matters/$matterId/attachments/$documentId'
+    | '/api/v1/advocate/matters/$matterId/attachments/'
     | '/api/v1/advocate/matters/$matterId/messages/'
+    | '/api/v1/legal/matters/$matterId/attachments/'
     | '/api/v1/legal/matters/$matterId/messages/'
     | '/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw'
     | '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw'
@@ -787,15 +809,17 @@ export interface FileRouteTypes {
     | '/api/v1/advocate/matters'
     | '/api/v1/legal/matters'
     | '/api/v1/accounts/$accountId/contacts/$contactId'
-    | '/api/v1/advocate/matters/$matterId/attachments'
     | '/api/v1/advocate/matters/$matterId/extend-chat'
-    | '/api/v1/legal/matters/$matterId/attachments'
     | '/api/v1/outbox/alerts/$alertId/dismiss'
     | '/api/v1/outbox/reminders/$reminderId/cancel'
     | '/api/v1/accounts/$accountId/contacts'
     | '/api/v1/advocate/matters/$matterId'
     | '/api/v1/legal/matters/$matterId'
+    | '/api/v1/advocate/matters/$matterId/attachments/$documentId'
+    | '/api/v1/legal/matters/$matterId/attachments/$documentId'
+    | '/api/v1/advocate/matters/$matterId/attachments'
     | '/api/v1/advocate/matters/$matterId/messages'
+    | '/api/v1/legal/matters/$matterId/attachments'
     | '/api/v1/legal/matters/$matterId/messages'
     | '/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw'
     | '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw'
@@ -858,15 +882,17 @@ export interface FileRouteTypes {
     | '/api/v1/advocate/matters/'
     | '/api/v1/legal/matters/'
     | '/api/v1/accounts/$accountId/contacts/$contactId'
-    | '/api/v1/advocate/matters/$matterId/attachments'
     | '/api/v1/advocate/matters/$matterId/extend-chat'
-    | '/api/v1/legal/matters/$matterId/attachments'
     | '/api/v1/outbox/alerts/$alertId/dismiss'
     | '/api/v1/outbox/reminders/$reminderId/cancel'
     | '/api/v1/accounts/$accountId/contacts/'
     | '/api/v1/advocate/matters/$matterId/'
     | '/api/v1/legal/matters/$matterId/'
+    | '/api/v1/advocate/matters/$matterId/attachments/$documentId'
+    | '/api/v1/legal/matters/$matterId/attachments/$documentId'
+    | '/api/v1/advocate/matters/$matterId/attachments/'
     | '/api/v1/advocate/matters/$matterId/messages/'
+    | '/api/v1/legal/matters/$matterId/attachments/'
     | '/api/v1/legal/matters/$matterId/messages/'
     | '/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw'
     | '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw'
@@ -907,15 +933,17 @@ export interface RootRouteChildren {
   ApiV1AdvocateMattersIndexRoute: typeof ApiV1AdvocateMattersIndexRoute
   ApiV1LegalMattersIndexRoute: typeof ApiV1LegalMattersIndexRoute
   ApiV1AccountsAccountIdContactsContactIdRoute: typeof ApiV1AccountsAccountIdContactsContactIdRoute
-  ApiV1AdvocateMattersMatterIdAttachmentsRoute: typeof ApiV1AdvocateMattersMatterIdAttachmentsRoute
   ApiV1AdvocateMattersMatterIdExtendChatRoute: typeof ApiV1AdvocateMattersMatterIdExtendChatRoute
-  ApiV1LegalMattersMatterIdAttachmentsRoute: typeof ApiV1LegalMattersMatterIdAttachmentsRoute
   ApiV1OutboxAlertsAlertIdDismissRoute: typeof ApiV1OutboxAlertsAlertIdDismissRoute
   ApiV1OutboxRemindersReminderIdCancelRoute: typeof ApiV1OutboxRemindersReminderIdCancelRoute
   ApiV1AccountsAccountIdContactsIndexRoute: typeof ApiV1AccountsAccountIdContactsIndexRoute
   ApiV1AdvocateMattersMatterIdIndexRoute: typeof ApiV1AdvocateMattersMatterIdIndexRoute
   ApiV1LegalMattersMatterIdIndexRoute: typeof ApiV1LegalMattersMatterIdIndexRoute
+  ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute: typeof ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute
+  ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute: typeof ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute
+  ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute: typeof ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute
   ApiV1AdvocateMattersMatterIdMessagesIndexRoute: typeof ApiV1AdvocateMattersMatterIdMessagesIndexRoute
+  ApiV1LegalMattersMatterIdAttachmentsIndexRoute: typeof ApiV1LegalMattersMatterIdAttachmentsIndexRoute
   ApiV1LegalMattersMatterIdMessagesIndexRoute: typeof ApiV1LegalMattersMatterIdMessagesIndexRoute
   ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRoute: typeof ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRoute
   ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRoute: typeof ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRoute
@@ -1336,13 +1364,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AdvocateMattersMatterIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/v1/advocate/matters/$matterId/attachments': {
-      id: '/api/v1/advocate/matters/$matterId/attachments'
-      path: '/api/v1/advocate/matters/$matterId/attachments'
-      fullPath: '/api/v1/advocate/matters/$matterId/attachments'
-      preLoaderRoute: typeof ApiV1AdvocateMattersMatterIdAttachmentsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/v1/advocate/matters/$matterId/extend-chat': {
       id: '/api/v1/advocate/matters/$matterId/extend-chat'
       path: '/api/v1/advocate/matters/$matterId/extend-chat'
@@ -1355,13 +1376,6 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/legal/matters/$matterId'
       fullPath: '/api/v1/legal/matters/$matterId/'
       preLoaderRoute: typeof ApiV1LegalMattersMatterIdIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/v1/legal/matters/$matterId/attachments': {
-      id: '/api/v1/legal/matters/$matterId/attachments'
-      path: '/api/v1/legal/matters/$matterId/attachments'
-      fullPath: '/api/v1/legal/matters/$matterId/attachments'
-      preLoaderRoute: typeof ApiV1LegalMattersMatterIdAttachmentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/outbox/alerts/$alertId/dismiss': {
@@ -1378,11 +1392,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1OutboxRemindersReminderIdCancelRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/advocate/matters/$matterId/attachments/': {
+      id: '/api/v1/advocate/matters/$matterId/attachments/'
+      path: '/api/v1/advocate/matters/$matterId/attachments'
+      fullPath: '/api/v1/advocate/matters/$matterId/attachments/'
+      preLoaderRoute: typeof ApiV1AdvocateMattersMatterIdAttachmentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/advocate/matters/$matterId/attachments/$documentId': {
+      id: '/api/v1/advocate/matters/$matterId/attachments/$documentId'
+      path: '/api/v1/advocate/matters/$matterId/attachments/$documentId'
+      fullPath: '/api/v1/advocate/matters/$matterId/attachments/$documentId'
+      preLoaderRoute: typeof ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/advocate/matters/$matterId/messages/': {
       id: '/api/v1/advocate/matters/$matterId/messages/'
       path: '/api/v1/advocate/matters/$matterId/messages'
       fullPath: '/api/v1/advocate/matters/$matterId/messages/'
       preLoaderRoute: typeof ApiV1AdvocateMattersMatterIdMessagesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/legal/matters/$matterId/attachments/': {
+      id: '/api/v1/legal/matters/$matterId/attachments/'
+      path: '/api/v1/legal/matters/$matterId/attachments'
+      fullPath: '/api/v1/legal/matters/$matterId/attachments/'
+      preLoaderRoute: typeof ApiV1LegalMattersMatterIdAttachmentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/legal/matters/$matterId/attachments/$documentId': {
+      id: '/api/v1/legal/matters/$matterId/attachments/$documentId'
+      path: '/api/v1/legal/matters/$matterId/attachments/$documentId'
+      fullPath: '/api/v1/legal/matters/$matterId/attachments/$documentId'
+      preLoaderRoute: typeof ApiV1LegalMattersMatterIdAttachmentsDocumentIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/legal/matters/$matterId/messages/': {
@@ -1530,12 +1572,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1LegalMattersIndexRoute: ApiV1LegalMattersIndexRoute,
   ApiV1AccountsAccountIdContactsContactIdRoute:
     ApiV1AccountsAccountIdContactsContactIdRoute,
-  ApiV1AdvocateMattersMatterIdAttachmentsRoute:
-    ApiV1AdvocateMattersMatterIdAttachmentsRoute,
   ApiV1AdvocateMattersMatterIdExtendChatRoute:
     ApiV1AdvocateMattersMatterIdExtendChatRoute,
-  ApiV1LegalMattersMatterIdAttachmentsRoute:
-    ApiV1LegalMattersMatterIdAttachmentsRoute,
   ApiV1OutboxAlertsAlertIdDismissRoute: ApiV1OutboxAlertsAlertIdDismissRoute,
   ApiV1OutboxRemindersReminderIdCancelRoute:
     ApiV1OutboxRemindersReminderIdCancelRoute,
@@ -1544,8 +1582,16 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1AdvocateMattersMatterIdIndexRoute:
     ApiV1AdvocateMattersMatterIdIndexRoute,
   ApiV1LegalMattersMatterIdIndexRoute: ApiV1LegalMattersMatterIdIndexRoute,
+  ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute:
+    ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute,
+  ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute:
+    ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute,
+  ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute:
+    ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute,
   ApiV1AdvocateMattersMatterIdMessagesIndexRoute:
     ApiV1AdvocateMattersMatterIdMessagesIndexRoute,
+  ApiV1LegalMattersMatterIdAttachmentsIndexRoute:
+    ApiV1LegalMattersMatterIdAttachmentsIndexRoute,
   ApiV1LegalMattersMatterIdMessagesIndexRoute:
     ApiV1LegalMattersMatterIdMessagesIndexRoute,
   ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRoute:

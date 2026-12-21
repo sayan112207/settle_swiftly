@@ -1322,6 +1322,45 @@ export type Database = {
           },
         ]
       }
+      matter_documents: {
+        Row: {
+          added_at: string
+          added_by: string
+          added_by_user: string | null
+          entry_id: string | null
+          id: string
+          matter_id: string
+          name: string
+          org_id: string
+          size_bytes: number
+          storage_key: string
+        }
+        Insert: {
+          added_at?: string
+          added_by: string
+          added_by_user?: string | null
+          entry_id?: string | null
+          id?: string
+          matter_id: string
+          name: string
+          org_id: string
+          size_bytes: number
+          storage_key: string
+        }
+        Update: {
+          added_at?: string
+          added_by?: string
+          added_by_user?: string | null
+          entry_id?: string | null
+          id?: string
+          matter_id?: string
+          name?: string
+          org_id?: string
+          size_bytes?: number
+          storage_key?: string
+        }
+        Relationships: []
+      }
       org_members: {
         Row: {
           created_at: string

@@ -24,7 +24,6 @@ Some actions are rendered but disabled with a "Coming soon" tooltip until they h
 
 - Draft a Section 43B(h) notice
 - Prepare an MSEFC filing
-- Download an attachment (this needs a signed-URL endpoint)
 - Raise a fee note
 
 ---
@@ -39,6 +38,7 @@ Some actions are rendered but disabled with a "Coming soon" tooltip until they h
 | POST   | `/api/v1/legal/matters`                                   | `{ invoice_ids, advocate_id, route: "advocate_notice", demand_text }` | `{ items: MatterSummary[] }` (one per customer)           |
 | GET    | `/api/v1/legal/matters/{id}`                              | —                                                                     | `MatterDetail` (`viewer: "business"`, `brief: null`)      |
 | POST   | `/api/v1/legal/matters/{id}/attachments`                  | multipart `file`                                                      | `Attachment`                                              |
+| GET    | `/api/v1/legal/matters/{id}/attachments/{document_id}`    | —                                                                     | the decrypted file, as a download                         |
 | POST   | `/api/v1/legal/matters/{id}/messages`                     | `{ body, attachment_ids }`                                            | `ThreadMessage`                                           |
 | POST   | `/api/v1/legal/matters/{id}/messages/{entry_id}/withdraw` | —                                                                     | `204`                                                     |
 
@@ -50,6 +50,7 @@ Some actions are rendered but disabled with a "Coming soon" tooltip until they h
 | GET    | `/api/v1/advocate/matters/{id}`                              | —                             | `MatterDetail` (`viewer: "advocate"`, with `brief` and `client_contact`). **Marks the matter read.** |
 | PATCH  | `/api/v1/advocate/matters/{id}`                              | `{ stage, next_deadline_on }` | `204`                                                                                                |
 | POST   | `/api/v1/advocate/matters/{id}/attachments`                  | multipart `file`              | `Attachment`                                                                                         |
+| GET    | `/api/v1/advocate/matters/{id}/attachments/{document_id}`    | —                             | the decrypted file, as a download                                                                    |
 | POST   | `/api/v1/advocate/matters/{id}/messages`                     | `{ body, attachment_ids }`    | `ThreadMessage`                                                                                      |
 | POST   | `/api/v1/advocate/matters/{id}/messages/{entry_id}/withdraw` | —                             | `204`                                                                                                |
 
@@ -94,7 +95,7 @@ Attachment      { document_id, name, size_bytes, added_by: business|advocate, ad
    - Withdrawing a message sets `withdrawn_at`, empties `body` in responses, and keeps the entry. Only the author can withdraw.
    - Nobody can delete a document. The only removal is the chat retention purge (§9).
    - A `PATCH` adds an event entry ("Stage changed to … by …", or "Matter accepted by …" on the first move off `awaiting_acceptance`) and sets `advocate_accepted`.
-7. **Attachments.** Accept PDF, JPG, PNG, DOCX and XLSX, up to 25 MB each and up to 10 per message. Re-check the type and size on the server. Store them privately and encrypted (§9). Serve them only through an API endpoint that decrypts them; a signed URL would hand out ciphertext. An upload that isn't attached to a message within 24 hours can be garbage-collected.
+7. **Attachments.** Accept PDF, JPG, PNG, DOCX and XLSX, up to 25 MB each and up to 10 per message. Re-check the type and size on the server. Store them privately and encrypted (§9). Serve them only through the download endpoint, which decrypts them; a signed URL would hand out ciphertext. A file can be downloaded once it is sent, and by its uploader before that; anything else is `404 document_not_found`. An upload that isn't attached to a message within 24 hours can be garbage-collected.
 8. **Unread.** `unread` is true when a message from the business has arrived since the advocate last opened the matter. `GET /advocate/matters/{id}` clears it.
 
 ---

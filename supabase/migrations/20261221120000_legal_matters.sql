@@ -300,7 +300,7 @@ create trigger matter_costs_audit
 -- ---------------------------------------------------------------------------
 -- Storage: a private bucket, objects keyed '<matter_id>/<document_id>'.
 -- No update or delete policy, so users never overwrite or remove a file.
--- Files are served only through short-lived signed URLs.
+-- Files are served only through the API's download endpoint, which decrypts them.
 -- ---------------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
@@ -330,7 +330,7 @@ as $$
   );
 $$;
 
--- Read (signed URLs): sent documents in a matter the caller can see, plus the
+-- Read (the download endpoint): sent documents in a matter the caller can see, plus the
 -- caller's own pending uploads.
 create or replace function app.matter_download_allowed(p_key text)
 returns boolean

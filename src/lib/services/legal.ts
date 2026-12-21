@@ -289,6 +289,20 @@ function mockDetails(matterId: string): MatterDetail[] {
   );
 }
 
+/**
+ * `GET {matter}/attachments/{document}`: where a file downloads from. The
+ * server decrypts it, so a plain link works with the session cookie. Null under
+ * mocks, which hold no file bytes.
+ */
+export function attachmentDownloadUrl(
+  viewer: MatterViewer,
+  matterId: string,
+  documentId: string,
+): string | null {
+  if (getPublicEnv().useMocks) return null;
+  return `/api/v1${matterBase(viewer)}/${encodeURIComponent(matterId)}/attachments/${encodeURIComponent(documentId)}`;
+}
+
 /** Attachments uploaded under mocks, waiting for the message that carries them. */
 const mockUploads = new Map<string, Attachment>();
 
