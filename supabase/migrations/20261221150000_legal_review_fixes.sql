@@ -10,7 +10,9 @@
 --   * Storage refuses uploads to a chat that is being deleted.
 --   * legal_post_message accepts only the API's ciphertext.
 --   * An advocate read marks the thread read up to what it returned.
---   * An advocate login can't join or create a workspace (contract §8).
+--   * An advocate login can't join or create a workspace (contract §8). A
+--     per-user advisory lock, shared with advocate_accept_invite, serialises
+--     the two checks.
 
 -- ---------------------------------------------------------------------------
 -- Advocates stay out of workspaces. Checked on every membership write, so
@@ -23,6 +25,10 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- Same per-user lock as advocate_accept_invite, so the two can't both pass
+  -- their checks concurrently. The query below runs after it, on a fresh
+  -- snapshot, and sees a link the other side committed.
+  perform pg_advisory_xact_lock(hashtext('advocate_role:' || new.user_id::text));
   if exists (select 1 from public.advocate_users au where au.user_id = new.user_id) then
     raise exception 'advocate_no_workspace';
   end if;

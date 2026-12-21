@@ -118,6 +118,9 @@ begin
   end if;
 
   -- An advocate is never an org member (contract §8), and one login is one advocate.
+  -- The per-user lock is shared with the org_members trigger, so a workspace
+  -- can't be created for this login while it is being linked.
+  perform pg_advisory_xact_lock(hashtext('advocate_role:' || v_user::text));
   if exists (select 1 from public.org_members m where m.user_id = v_user) then
     raise exception 'invite_org_member';
   end if;
