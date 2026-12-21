@@ -32,6 +32,8 @@ export const Route = createFileRoute("/auth/callback")({
       throw redirect({ to: "/login", search: { reason: "oauth-failed" } });
     }
 
+    // A lawyer who came from an invite link goes back to it.
+    if (result.invite) throw redirect({ to: "/invite/$token", params: { token: result.invite } });
     // /app sends them on to /onboarding if this is a first sign-in.
     throw redirect({ to: "/app" });
   },

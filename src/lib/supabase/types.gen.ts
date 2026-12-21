@@ -240,6 +240,60 @@ export type Database = {
           },
         ]
       }
+      advocate_invites: {
+        Row: {
+          advocate_id: string | null
+          created_at: string
+          email: string | null
+          expires_at: string
+          id: string
+          note: string | null
+          token_hash: string
+          used_at: string | null
+          used_by: string | null
+        }
+        Insert: {
+          advocate_id?: string | null
+          created_at?: string
+          email?: string | null
+          expires_at?: string
+          id?: string
+          note?: string | null
+          token_hash: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Update: {
+          advocate_id?: string | null
+          created_at?: string
+          email?: string | null
+          expires_at?: string
+          id?: string
+          note?: string | null
+          token_hash?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Relationships: []
+      }
+      advocate_users: {
+        Row: {
+          advocate_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          advocate_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          advocate_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       advocates: {
         Row: {
           active: boolean
@@ -1751,6 +1805,11 @@ export type Database = {
       }
     }
     Functions: {
+      advocate_accept_invite: {
+        Args: { p_profile: Json; p_token: string }
+        Returns: string
+      }
+      advocate_invite_status: { Args: { p_token: string }; Returns: Json }
       account_archive: {
         Args: { p_account: string; p_confirm_name: string; p_if_match: string }
         Returns: undefined

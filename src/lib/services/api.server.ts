@@ -241,6 +241,32 @@ const RPC_ERRORS: Record<string, { status: number; message: string }> = {
   entry_not_found: { status: 404, message: "We couldn't find that message." },
   not_author: { status: 403, message: "Only the person who sent a message can withdraw it." },
   stage_invalid: { status: 422, message: "Choose a stage after acceptance." },
+  invite_not_found: {
+    status: 404,
+    message: "This invite link isn't valid. Ask Settle Swiftly for a new one.",
+  },
+  invite_used: { status: 409, message: "This invite link has already been used." },
+  invite_expired: {
+    status: 410,
+    message: "This invite link has expired. Ask Settle Swiftly for a new one.",
+  },
+  invite_email_mismatch: {
+    status: 403,
+    message:
+      "This invite is for a different email address. Sign in with the address it was sent to.",
+  },
+  invite_org_member: {
+    status: 409,
+    message:
+      "This login belongs to a business workspace. Sign out, then create a separate login for your advocate profile.",
+  },
+  already_advocate: { status: 409, message: "This login already has an advocate profile." },
+  enrolment_taken: {
+    status: 409,
+    message:
+      "An advocate with this enrolment number is already registered. Contact Settle Swiftly if this is you.",
+  },
+  profile_invalid: { status: 422, message: "Check your details and try again." },
   chat_deleted: {
     status: 409,
     message:

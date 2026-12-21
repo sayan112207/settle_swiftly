@@ -138,6 +138,38 @@ RLS:
 
 Advocates are rows in `public.advocates`. `GET /api/v1/legal/advocates` reads the active rows on every request, so a new or edited advocate shows on the next page load, with no deploy. The list is alphabetical, because any other order would read as a ranking (§5.5). Users can't write to this table. Add advocates in the Supabase dashboard or the SQL editor, which run as the service role.
 
+### Inviting an advocate (the usual way)
+
+Send the lawyer a one-use invite link. It works for 7 days.
+
+```sh
+bun run invite:advocate --email lawyer@example.com --note "Who it is for" --app-url https://settleswiftly.com
+```
+
+The script uses the service-role key in `.env`, which points at dev. For production, set `VITE_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to production's values for that one command. `--email` locks the link to that login's email; leave it out only if you don't know which email they will use. `POST /api/v1/internal/advocate-invites` `{ email?, note? }`, with the internal bearer secret, does the same.
+
+What the lawyer does:
+
+1. Opens `/invite/{token}`. If they are signed out, they create a login or sign in (email and password, or Google), and come back to the same page.
+2. Fills in their details: name, enrolment number, practice, city and courts, jurisdiction, notice fee, response time, languages, qualifications and a short note.
+3. Submits. That creates their `advocates` row with `active = false`, links their login in `advocate_users`, and spends the invite.
+
+They can then open the advocate portal, but businesses don't see them yet. Check their enrolment with the Bar Council, then approve:
+
+```sql
+update public.advocates set active = true where enrolment_number = 'KAR/1234/2015';
+```
+
+The invite is refused when it is unknown, used or expired; when the login's email doesn't match a locked invite; when the login belongs to an org; when the login already has an advocate profile; or when the enrolment number is already registered. A failed attempt doesn't spend the invite. Only a SHA-256 hash of the token is stored (`advocate_invites.token_hash`).
+
+| Method | Path                                      | Auth                   | Returns                                        |
+| ------ | ----------------------------------------- | ---------------------- | ---------------------------------------------- |
+| GET    | `/api/v1/advocate-invites/{token}`        | none                   | `{ state, email, expires_at, used_by_caller }` |
+| POST   | `/api/v1/advocate-invites/{token}/accept` | signed in              | `{ advocate_id }`                              |
+| POST   | `/api/v1/internal/advocate-invites`       | internal bearer secret | `201 { url, expires_at, email }`               |
+
+### Adding an advocate by hand
+
 Add an advocate:
 
 ```sql

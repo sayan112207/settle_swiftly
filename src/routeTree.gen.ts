@@ -29,6 +29,7 @@ import { Route as AppPaymentsRouteImport } from './routes/app/payments'
 import { Route as AppReportsRouteImport } from './routes/app/reports'
 import { Route as AppSettingsRouteImport } from './routes/app/settings'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as ApiV1ChasesRouteImport } from './routes/api/v1/chases'
 import { Route as AppAccountsIndexRouteImport } from './routes/app/accounts.index'
 import { Route as AppAccountsAccountIdRouteImport } from './routes/app/accounts.$accountId'
@@ -44,6 +45,7 @@ import { Route as AppLegalReviewRouteImport } from './routes/app/legal.review'
 import { Route as ApiV1AccountsIndexRouteImport } from './routes/api/v1/accounts/index'
 import { Route as ApiV1DashboardChaseQueueRouteImport } from './routes/api/v1/dashboard/chase-queue'
 import { Route as ApiV1DashboardSummaryRouteImport } from './routes/api/v1/dashboard/summary'
+import { Route as ApiV1InternalAdvocateInvitesRouteImport } from './routes/api/v1/internal/advocate-invites'
 import { Route as ApiV1LegalAdvocatesRouteImport } from './routes/api/v1/legal/advocates'
 import { Route as ApiV1LegalEligibleRouteImport } from './routes/api/v1/legal/eligible'
 import { Route as ApiV1OutboxIndexRouteImport } from './routes/api/v1/outbox/index'
@@ -59,6 +61,8 @@ import { Route as ApiV1AccountsAccountIdPauseRouteImport } from './routes/api/v1
 import { Route as ApiV1AccountsAccountIdPaymentsRouteImport } from './routes/api/v1/accounts/$accountId/payments'
 import { Route as ApiV1AccountsAccountIdRestoreRouteImport } from './routes/api/v1/accounts/$accountId/restore'
 import { Route as ApiV1AccountsAccountIdResumeRouteImport } from './routes/api/v1/accounts/$accountId/resume'
+import { Route as ApiV1AdvocateInvitesTokenIndexRouteImport } from './routes/api/v1/advocate-invites/$token/index'
+import { Route as ApiV1AdvocateInvitesTokenAcceptRouteImport } from './routes/api/v1/advocate-invites/$token/accept'
 import { Route as ApiV1AdvocateMattersIndexRouteImport } from './routes/api/v1/advocate/matters/index'
 import { Route as ApiV1InternalChasePlanRouteImport } from './routes/api/v1/internal/chase/plan'
 import { Route as ApiV1InternalChaseSendRouteImport } from './routes/api/v1/internal/chase/send'
@@ -181,6 +185,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1ChasesRoute = ApiV1ChasesRouteImport.update({
   id: '/api/v1/chases',
   path: '/api/v1/chases',
@@ -257,6 +266,12 @@ const ApiV1DashboardSummaryRoute = ApiV1DashboardSummaryRouteImport.update({
   path: '/api/v1/dashboard/summary',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1InternalAdvocateInvitesRoute =
+  ApiV1InternalAdvocateInvitesRouteImport.update({
+    id: '/api/v1/internal/advocate-invites',
+    path: '/api/v1/internal/advocate-invites',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1LegalAdvocatesRoute = ApiV1LegalAdvocatesRouteImport.update({
   id: '/api/v1/legal/advocates',
   path: '/api/v1/legal/advocates',
@@ -340,6 +355,18 @@ const ApiV1AccountsAccountIdResumeRoute =
   ApiV1AccountsAccountIdResumeRouteImport.update({
     id: '/api/v1/accounts/$accountId/resume',
     path: '/api/v1/accounts/$accountId/resume',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1AdvocateInvitesTokenIndexRoute =
+  ApiV1AdvocateInvitesTokenIndexRouteImport.update({
+    id: '/api/v1/advocate-invites/$token/',
+    path: '/api/v1/advocate-invites/$token/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1AdvocateInvitesTokenAcceptRoute =
+  ApiV1AdvocateInvitesTokenAcceptRouteImport.update({
+    id: '/api/v1/advocate-invites/$token/accept',
+    path: '/api/v1/advocate-invites/$token/accept',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiV1AdvocateMattersIndexRoute =
@@ -484,6 +511,7 @@ export interface FileRoutesByFullPath {
   '/app/reports': typeof AppReportsRoute
   '/app/settings': typeof AppSettingsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/app/': typeof AppIndexRoute
   '/api/v1/chases': typeof ApiV1ChasesRoute
   '/app/accounts/$accountId': typeof AppAccountsAccountIdRoute
@@ -499,6 +527,7 @@ export interface FileRoutesByFullPath {
   '/app/legal/': typeof AppLegalIndexRoute
   '/api/v1/dashboard/chase-queue': typeof ApiV1DashboardChaseQueueRoute
   '/api/v1/dashboard/summary': typeof ApiV1DashboardSummaryRoute
+  '/api/v1/internal/advocate-invites': typeof ApiV1InternalAdvocateInvitesRoute
   '/api/v1/legal/advocates': typeof ApiV1LegalAdvocatesRoute
   '/api/v1/legal/eligible': typeof ApiV1LegalEligibleRoute
   '/app/legal/matters/$matterId': typeof AppLegalMattersMatterIdRoute
@@ -514,11 +543,13 @@ export interface FileRoutesByFullPath {
   '/api/v1/accounts/$accountId/payments': typeof ApiV1AccountsAccountIdPaymentsRoute
   '/api/v1/accounts/$accountId/restore': typeof ApiV1AccountsAccountIdRestoreRoute
   '/api/v1/accounts/$accountId/resume': typeof ApiV1AccountsAccountIdResumeRoute
+  '/api/v1/advocate-invites/$token/accept': typeof ApiV1AdvocateInvitesTokenAcceptRoute
   '/api/v1/internal/chase/plan': typeof ApiV1InternalChasePlanRoute
   '/api/v1/internal/chase/send': typeof ApiV1InternalChaseSendRoute
   '/api/v1/internal/email/poll': typeof ApiV1InternalEmailPollRoute
   '/api/v1/internal/legal/purge': typeof ApiV1InternalLegalPurgeRoute
   '/api/v1/accounts/$accountId/': typeof ApiV1AccountsAccountIdIndexRoute
+  '/api/v1/advocate-invites/$token/': typeof ApiV1AdvocateInvitesTokenIndexRoute
   '/api/v1/advocate/matters/': typeof ApiV1AdvocateMattersIndexRoute
   '/api/v1/legal/matters/': typeof ApiV1LegalMattersIndexRoute
   '/api/v1/accounts/$accountId/contacts/$contactId': typeof ApiV1AccountsAccountIdContactsContactIdRoute
@@ -553,6 +584,7 @@ export interface FileRoutesByTo {
   '/app/reports': typeof AppReportsRoute
   '/app/settings': typeof AppSettingsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/app': typeof AppIndexRoute
   '/api/v1/chases': typeof ApiV1ChasesRoute
   '/app/accounts/$accountId': typeof AppAccountsAccountIdRoute
@@ -568,6 +600,7 @@ export interface FileRoutesByTo {
   '/app/legal': typeof AppLegalIndexRoute
   '/api/v1/dashboard/chase-queue': typeof ApiV1DashboardChaseQueueRoute
   '/api/v1/dashboard/summary': typeof ApiV1DashboardSummaryRoute
+  '/api/v1/internal/advocate-invites': typeof ApiV1InternalAdvocateInvitesRoute
   '/api/v1/legal/advocates': typeof ApiV1LegalAdvocatesRoute
   '/api/v1/legal/eligible': typeof ApiV1LegalEligibleRoute
   '/app/legal/matters/$matterId': typeof AppLegalMattersMatterIdRoute
@@ -583,11 +616,13 @@ export interface FileRoutesByTo {
   '/api/v1/accounts/$accountId/payments': typeof ApiV1AccountsAccountIdPaymentsRoute
   '/api/v1/accounts/$accountId/restore': typeof ApiV1AccountsAccountIdRestoreRoute
   '/api/v1/accounts/$accountId/resume': typeof ApiV1AccountsAccountIdResumeRoute
+  '/api/v1/advocate-invites/$token/accept': typeof ApiV1AdvocateInvitesTokenAcceptRoute
   '/api/v1/internal/chase/plan': typeof ApiV1InternalChasePlanRoute
   '/api/v1/internal/chase/send': typeof ApiV1InternalChaseSendRoute
   '/api/v1/internal/email/poll': typeof ApiV1InternalEmailPollRoute
   '/api/v1/internal/legal/purge': typeof ApiV1InternalLegalPurgeRoute
   '/api/v1/accounts/$accountId': typeof ApiV1AccountsAccountIdIndexRoute
+  '/api/v1/advocate-invites/$token': typeof ApiV1AdvocateInvitesTokenIndexRoute
   '/api/v1/advocate/matters': typeof ApiV1AdvocateMattersIndexRoute
   '/api/v1/legal/matters': typeof ApiV1LegalMattersIndexRoute
   '/api/v1/accounts/$accountId/contacts/$contactId': typeof ApiV1AccountsAccountIdContactsContactIdRoute
@@ -627,6 +662,7 @@ export interface FileRoutesById {
   '/app/reports': typeof AppReportsRoute
   '/app/settings': typeof AppSettingsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/app/': typeof AppIndexRoute
   '/api/v1/chases': typeof ApiV1ChasesRoute
   '/app/accounts/$accountId': typeof AppAccountsAccountIdRoute
@@ -642,6 +678,7 @@ export interface FileRoutesById {
   '/app/legal/': typeof AppLegalIndexRoute
   '/api/v1/dashboard/chase-queue': typeof ApiV1DashboardChaseQueueRoute
   '/api/v1/dashboard/summary': typeof ApiV1DashboardSummaryRoute
+  '/api/v1/internal/advocate-invites': typeof ApiV1InternalAdvocateInvitesRoute
   '/api/v1/legal/advocates': typeof ApiV1LegalAdvocatesRoute
   '/api/v1/legal/eligible': typeof ApiV1LegalEligibleRoute
   '/app/legal/matters/$matterId': typeof AppLegalMattersMatterIdRoute
@@ -657,11 +694,13 @@ export interface FileRoutesById {
   '/api/v1/accounts/$accountId/payments': typeof ApiV1AccountsAccountIdPaymentsRoute
   '/api/v1/accounts/$accountId/restore': typeof ApiV1AccountsAccountIdRestoreRoute
   '/api/v1/accounts/$accountId/resume': typeof ApiV1AccountsAccountIdResumeRoute
+  '/api/v1/advocate-invites/$token/accept': typeof ApiV1AdvocateInvitesTokenAcceptRoute
   '/api/v1/internal/chase/plan': typeof ApiV1InternalChasePlanRoute
   '/api/v1/internal/chase/send': typeof ApiV1InternalChaseSendRoute
   '/api/v1/internal/email/poll': typeof ApiV1InternalEmailPollRoute
   '/api/v1/internal/legal/purge': typeof ApiV1InternalLegalPurgeRoute
   '/api/v1/accounts/$accountId/': typeof ApiV1AccountsAccountIdIndexRoute
+  '/api/v1/advocate-invites/$token/': typeof ApiV1AdvocateInvitesTokenIndexRoute
   '/api/v1/advocate/matters/': typeof ApiV1AdvocateMattersIndexRoute
   '/api/v1/legal/matters/': typeof ApiV1LegalMattersIndexRoute
   '/api/v1/accounts/$accountId/contacts/$contactId': typeof ApiV1AccountsAccountIdContactsContactIdRoute
@@ -702,6 +741,7 @@ export interface FileRouteTypes {
     | '/app/reports'
     | '/app/settings'
     | '/auth/callback'
+    | '/invite/$token'
     | '/app/'
     | '/api/v1/chases'
     | '/app/accounts/$accountId'
@@ -717,6 +757,7 @@ export interface FileRouteTypes {
     | '/app/legal/'
     | '/api/v1/dashboard/chase-queue'
     | '/api/v1/dashboard/summary'
+    | '/api/v1/internal/advocate-invites'
     | '/api/v1/legal/advocates'
     | '/api/v1/legal/eligible'
     | '/app/legal/matters/$matterId'
@@ -732,11 +773,13 @@ export interface FileRouteTypes {
     | '/api/v1/accounts/$accountId/payments'
     | '/api/v1/accounts/$accountId/restore'
     | '/api/v1/accounts/$accountId/resume'
+    | '/api/v1/advocate-invites/$token/accept'
     | '/api/v1/internal/chase/plan'
     | '/api/v1/internal/chase/send'
     | '/api/v1/internal/email/poll'
     | '/api/v1/internal/legal/purge'
     | '/api/v1/accounts/$accountId/'
+    | '/api/v1/advocate-invites/$token/'
     | '/api/v1/advocate/matters/'
     | '/api/v1/legal/matters/'
     | '/api/v1/accounts/$accountId/contacts/$contactId'
@@ -771,6 +814,7 @@ export interface FileRouteTypes {
     | '/app/reports'
     | '/app/settings'
     | '/auth/callback'
+    | '/invite/$token'
     | '/app'
     | '/api/v1/chases'
     | '/app/accounts/$accountId'
@@ -786,6 +830,7 @@ export interface FileRouteTypes {
     | '/app/legal'
     | '/api/v1/dashboard/chase-queue'
     | '/api/v1/dashboard/summary'
+    | '/api/v1/internal/advocate-invites'
     | '/api/v1/legal/advocates'
     | '/api/v1/legal/eligible'
     | '/app/legal/matters/$matterId'
@@ -801,11 +846,13 @@ export interface FileRouteTypes {
     | '/api/v1/accounts/$accountId/payments'
     | '/api/v1/accounts/$accountId/restore'
     | '/api/v1/accounts/$accountId/resume'
+    | '/api/v1/advocate-invites/$token/accept'
     | '/api/v1/internal/chase/plan'
     | '/api/v1/internal/chase/send'
     | '/api/v1/internal/email/poll'
     | '/api/v1/internal/legal/purge'
     | '/api/v1/accounts/$accountId'
+    | '/api/v1/advocate-invites/$token'
     | '/api/v1/advocate/matters'
     | '/api/v1/legal/matters'
     | '/api/v1/accounts/$accountId/contacts/$contactId'
@@ -844,6 +891,7 @@ export interface FileRouteTypes {
     | '/app/reports'
     | '/app/settings'
     | '/auth/callback'
+    | '/invite/$token'
     | '/app/'
     | '/api/v1/chases'
     | '/app/accounts/$accountId'
@@ -859,6 +907,7 @@ export interface FileRouteTypes {
     | '/app/legal/'
     | '/api/v1/dashboard/chase-queue'
     | '/api/v1/dashboard/summary'
+    | '/api/v1/internal/advocate-invites'
     | '/api/v1/legal/advocates'
     | '/api/v1/legal/eligible'
     | '/app/legal/matters/$matterId'
@@ -874,11 +923,13 @@ export interface FileRouteTypes {
     | '/api/v1/accounts/$accountId/payments'
     | '/api/v1/accounts/$accountId/restore'
     | '/api/v1/accounts/$accountId/resume'
+    | '/api/v1/advocate-invites/$token/accept'
     | '/api/v1/internal/chase/plan'
     | '/api/v1/internal/chase/send'
     | '/api/v1/internal/email/poll'
     | '/api/v1/internal/legal/purge'
     | '/api/v1/accounts/$accountId/'
+    | '/api/v1/advocate-invites/$token/'
     | '/api/v1/advocate/matters/'
     | '/api/v1/legal/matters/'
     | '/api/v1/accounts/$accountId/contacts/$contactId'
@@ -909,9 +960,11 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  InviteTokenRoute: typeof InviteTokenRoute
   ApiV1ChasesRoute: typeof ApiV1ChasesRoute
   ApiV1DashboardChaseQueueRoute: typeof ApiV1DashboardChaseQueueRoute
   ApiV1DashboardSummaryRoute: typeof ApiV1DashboardSummaryRoute
+  ApiV1InternalAdvocateInvitesRoute: typeof ApiV1InternalAdvocateInvitesRoute
   ApiV1LegalAdvocatesRoute: typeof ApiV1LegalAdvocatesRoute
   ApiV1LegalEligibleRoute: typeof ApiV1LegalEligibleRoute
   ApiV1AccountsIndexRoute: typeof ApiV1AccountsIndexRoute
@@ -925,11 +978,13 @@ export interface RootRouteChildren {
   ApiV1AccountsAccountIdPaymentsRoute: typeof ApiV1AccountsAccountIdPaymentsRoute
   ApiV1AccountsAccountIdRestoreRoute: typeof ApiV1AccountsAccountIdRestoreRoute
   ApiV1AccountsAccountIdResumeRoute: typeof ApiV1AccountsAccountIdResumeRoute
+  ApiV1AdvocateInvitesTokenAcceptRoute: typeof ApiV1AdvocateInvitesTokenAcceptRoute
   ApiV1InternalChasePlanRoute: typeof ApiV1InternalChasePlanRoute
   ApiV1InternalChaseSendRoute: typeof ApiV1InternalChaseSendRoute
   ApiV1InternalEmailPollRoute: typeof ApiV1InternalEmailPollRoute
   ApiV1InternalLegalPurgeRoute: typeof ApiV1InternalLegalPurgeRoute
   ApiV1AccountsAccountIdIndexRoute: typeof ApiV1AccountsAccountIdIndexRoute
+  ApiV1AdvocateInvitesTokenIndexRoute: typeof ApiV1AdvocateInvitesTokenIndexRoute
   ApiV1AdvocateMattersIndexRoute: typeof ApiV1AdvocateMattersIndexRoute
   ApiV1LegalMattersIndexRoute: typeof ApiV1LegalMattersIndexRoute
   ApiV1AccountsAccountIdContactsContactIdRoute: typeof ApiV1AccountsAccountIdContactsContactIdRoute
@@ -1091,6 +1146,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/chases': {
       id: '/api/v1/chases'
       path: '/api/v1/chases'
@@ -1196,6 +1258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1DashboardSummaryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/internal/advocate-invites': {
+      id: '/api/v1/internal/advocate-invites'
+      path: '/api/v1/internal/advocate-invites'
+      fullPath: '/api/v1/internal/advocate-invites'
+      preLoaderRoute: typeof ApiV1InternalAdvocateInvitesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/legal/advocates': {
       id: '/api/v1/legal/advocates'
       path: '/api/v1/legal/advocates'
@@ -1299,6 +1368,20 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/accounts/$accountId/resume'
       fullPath: '/api/v1/accounts/$accountId/resume'
       preLoaderRoute: typeof ApiV1AccountsAccountIdResumeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/advocate-invites/$token/': {
+      id: '/api/v1/advocate-invites/$token/'
+      path: '/api/v1/advocate-invites/$token'
+      fullPath: '/api/v1/advocate-invites/$token/'
+      preLoaderRoute: typeof ApiV1AdvocateInvitesTokenIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/advocate-invites/$token/accept': {
+      id: '/api/v1/advocate-invites/$token/accept'
+      path: '/api/v1/advocate-invites/$token/accept'
+      fullPath: '/api/v1/advocate-invites/$token/accept'
+      preLoaderRoute: typeof ApiV1AdvocateInvitesTokenAcceptRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/advocate/matters/': {
@@ -1546,9 +1629,11 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  InviteTokenRoute: InviteTokenRoute,
   ApiV1ChasesRoute: ApiV1ChasesRoute,
   ApiV1DashboardChaseQueueRoute: ApiV1DashboardChaseQueueRoute,
   ApiV1DashboardSummaryRoute: ApiV1DashboardSummaryRoute,
+  ApiV1InternalAdvocateInvitesRoute: ApiV1InternalAdvocateInvitesRoute,
   ApiV1LegalAdvocatesRoute: ApiV1LegalAdvocatesRoute,
   ApiV1LegalEligibleRoute: ApiV1LegalEligibleRoute,
   ApiV1AccountsIndexRoute: ApiV1AccountsIndexRoute,
@@ -1563,11 +1648,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1AccountsAccountIdPaymentsRoute: ApiV1AccountsAccountIdPaymentsRoute,
   ApiV1AccountsAccountIdRestoreRoute: ApiV1AccountsAccountIdRestoreRoute,
   ApiV1AccountsAccountIdResumeRoute: ApiV1AccountsAccountIdResumeRoute,
+  ApiV1AdvocateInvitesTokenAcceptRoute: ApiV1AdvocateInvitesTokenAcceptRoute,
   ApiV1InternalChasePlanRoute: ApiV1InternalChasePlanRoute,
   ApiV1InternalChaseSendRoute: ApiV1InternalChaseSendRoute,
   ApiV1InternalEmailPollRoute: ApiV1InternalEmailPollRoute,
   ApiV1InternalLegalPurgeRoute: ApiV1InternalLegalPurgeRoute,
   ApiV1AccountsAccountIdIndexRoute: ApiV1AccountsAccountIdIndexRoute,
+  ApiV1AdvocateInvitesTokenIndexRoute: ApiV1AdvocateInvitesTokenIndexRoute,
   ApiV1AdvocateMattersIndexRoute: ApiV1AdvocateMattersIndexRoute,
   ApiV1LegalMattersIndexRoute: ApiV1LegalMattersIndexRoute,
   ApiV1AccountsAccountIdContactsContactIdRoute:

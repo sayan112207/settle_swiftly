@@ -38,6 +38,8 @@ type Props = {
   notice?: string | null;
   /** Pre-filled error, e.g. a failed OAuth round trip landing back here. */
   initialError?: string | null;
+  /** An advocate invite token: kept on the other-mode link and through Google. */
+  invite?: string | undefined;
 };
 
 const copy = {
@@ -66,7 +68,7 @@ const copy = {
 } as const;
 
 /** The shared sign-in / sign-up card: Google button, email and password fields, and the link to the other mode. */
-export function AuthForm({ mode, onSubmit, notice, initialError = null }: Props) {
+export function AuthForm({ mode, onSubmit, notice, initialError = null, invite }: Props) {
   const t = copy[mode];
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -95,7 +97,7 @@ export function AuthForm({ mode, onSubmit, notice, initialError = null }: Props)
     setError(null);
     setGooglePending(true);
     try {
-      const result = await startGoogleOAuth();
+      const result = await startGoogleOAuth({ data: invite ? { invite } : {} });
       if ("url" in result) {
         // Full navigation, not a router push: we are leaving the app for Google.
         window.location.assign(result.url);
@@ -229,7 +231,11 @@ export function AuthForm({ mode, onSubmit, notice, initialError = null }: Props)
 
         <p className="mt-6 text-center text-sm text-ink-secondary">
           {t.altPrompt}{" "}
-          <Link to={t.altHref} className="font-medium text-brand-deep hover:underline">
+          <Link
+            to={t.altHref}
+            search={invite ? { invite } : {}}
+            className="font-medium text-brand-deep hover:underline"
+          >
             {t.altLabel}
           </Link>
         </p>
