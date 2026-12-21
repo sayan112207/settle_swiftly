@@ -21,7 +21,9 @@ create table public.advocate_invites (
   used_by     uuid references auth.users (id) on delete set null,
   advocate_id uuid references public.advocates (id) on delete set null,
   created_at  timestamptz not null default now(),
-  constraint advocate_invites_used check ((used_at is null) = (used_by is null))
+  -- used_at is the spent marker. used_by may go null later (the login was
+  -- deleted); the invite stays spent and the deletion isn't blocked.
+  constraint advocate_invites_used check (used_by is null or used_at is not null)
 );
 
 -- No policies: only the service role and the functions below touch it.
@@ -72,7 +74,7 @@ begin
     'email', v.email,
     'expires_at', v.expires_at,
     -- Lets the page tell the person who used it apart from anyone else.
-    'used_by_caller', v.used_by is not null and v.used_by = auth.uid()
+    'used_by_caller', coalesce(v.used_by = auth.uid(), false)
   );
 end;
 $$;

@@ -20,16 +20,20 @@ export const Route = createFileRoute("/auth/callback")({
   }),
   loaderDeps: ({ search }) => search,
   loader: async ({ deps }) => {
-    if (deps.error) {
-      throw redirect({ to: "/login", search: { reason: "oauth-cancelled" } });
-    }
-    if (!deps.code) {
-      throw redirect({ to: "/login", search: { reason: "oauth-missing-code" } });
-    }
-
-    const result = await completeOAuth({ data: { code: deps.code } });
+    // A cancelled or failed attempt still hands back the invite, so /login
+    // keeps it for a retry or a password sign-in.
+    const code = deps.error ? undefined : deps.code;
+    const result = await completeOAuth({ data: code ? { code } : {} });
     if (!result.ok) {
-      throw redirect({ to: "/login", search: { reason: "oauth-failed" } });
+      const reason = deps.error
+        ? "oauth-cancelled"
+        : !deps.code
+          ? "oauth-missing-code"
+          : "oauth-failed";
+      throw redirect({
+        to: "/login",
+        search: { reason, ...(result.invite ? { invite: result.invite } : {}) },
+      });
     }
 
     // A lawyer who came from an invite link goes back to it.

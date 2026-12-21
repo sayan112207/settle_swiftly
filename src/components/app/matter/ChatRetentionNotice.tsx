@@ -50,14 +50,17 @@ export function ChatRetentionNotice({
     retention.state === "kept" && retention.warn
       ? dismissKey(detail.matter_id, retention.expiresAt)
       : null;
-  const [popupOpen, setPopupOpen] = useState(
-    () => viewer === "advocate" && warnKey !== null && !wasDismissed(warnKey),
-  );
+  // Derived from the warning key, not set once at mount: a warning that
+  // starts after the page opened still pops up, and one closed for this
+  // matter and expiry stays closed.
+  const [closedKey, setClosedKey] = useState<string | null>(null);
+  const popupOpen =
+    viewer === "advocate" && warnKey !== null && warnKey !== closedKey && !wasDismissed(warnKey);
 
   const extend = useMutation({
     mutationFn: () => extendMatterChat(detail.matter_id, advocateName),
     onSuccess: async (result) => {
-      setPopupOpen(false);
+      setClosedKey(warnKey);
       await queryClient.invalidateQueries({ queryKey: legalQueryKeys.all });
       toast(`Chat kept until ${formatLongDate(result.chat_expires_at)}.`);
     },
@@ -70,7 +73,7 @@ export function ChatRetentionNotice({
 
   /** Closes the popup and remembers it for this session. */
   function dismiss() {
-    setPopupOpen(false);
+    setClosedKey(warnKey);
     try {
       sessionStorage.setItem(warnKey as string, "1");
     } catch {
@@ -96,7 +99,7 @@ export function ChatRetentionNotice({
       </div>
 
       {viewer === "advocate" ? (
-        <Dialog open={popupOpen} onOpenChange={(open) => (open ? setPopupOpen(true) : dismiss())}>
+        <Dialog open={popupOpen} onOpenChange={(open) => !open && dismiss()}>
           <DialogContent className="app-theme rounded-card border-hairline bg-card p-5 sm:max-w-[440px]">
             <DialogTitle className="text-section font-bold tracking-tight text-fg">
               This chat will be deleted {inDays(retention.daysLeft)}

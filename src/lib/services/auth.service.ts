@@ -74,7 +74,7 @@ export const getAuthContext = createServerFn({ method: "GET" }).handler(
     // Retried once on PGRST303 (JWT issued at future): the membership query is
     // the first PostgREST call after an OAuth sign-in, where clock drift bites.
     const [{ data: profile }, { data: memberships, error: membershipsError }, advocateLink] =
-      await retryOnJwtSkew(loadProfileAndMemberships, ([, m]) => m.error);
+      await retryOnJwtSkew(loadProfileAndMemberships, ([, m, a]) => m.error ?? a.error);
 
     // A failed query is not the same as "belongs to no orgs". Silently
     // returning an empty list would send an existing user to /onboarding and
@@ -83,6 +83,13 @@ export const getAuthContext = createServerFn({ method: "GET" }).handler(
     if (membershipsError) {
       console.error("[auth] could not load org memberships", membershipsError);
       throw new Error("Could not load your workspaces. Please try again.");
+    }
+
+    // Read as "not an advocate", a failed lookup would send an advocate to
+    // /onboarding. Same reasoning as the memberships check above.
+    if (advocateLink.error) {
+      console.error("[auth] could not load advocate link", advocateLink.error);
+      throw new Error("Could not load your account. Please try again.");
     }
 
     const orgs: OrgSummary[] = (memberships ?? []).flatMap((m) => {
@@ -100,7 +107,7 @@ export const getAuthContext = createServerFn({ method: "GET" }).handler(
         avatarUrl: profile?.avatar_url ?? null,
       },
       orgs,
-      isAdvocate: !advocateLink.error && advocateLink.data !== null,
+      isAdvocate: advocateLink.data !== null,
     };
   },
 );
@@ -195,6 +202,8 @@ export const startGoogleOAuth = createServerFn({ method: "POST" })
 
     // Google's round trip drops our query string, so an advocate invite rides
     // in a short-lived cookie and /auth/callback sends them back to it.
+    // Every attempt replaces it, so a plain sign-in never inherits the token
+    // of an invite attempt that was abandoned.
     if (input.invite && isInviteToken(input.invite)) {
       setCookie(INVITE_COOKIE, input.invite, {
         httpOnly: true,
@@ -203,6 +212,8 @@ export const startGoogleOAuth = createServerFn({ method: "POST" })
         path: "/",
         maxAge: 15 * 60,
       });
+    } else {
+      deleteCookie(INVITE_COOKIE, { path: "/" });
     }
 
     const { data, error } = await supabase.auth.signInWithOAuth({
@@ -220,21 +231,34 @@ export const startGoogleOAuth = createServerFn({ method: "POST" })
     return { url: data.url };
   });
 
-/** Exchanges the `?code=` from Google's redirect for a session cookie. */
+/** Reads and clears the invite cookie: the round trip is over either way. */
+function takeInviteCookie(): string | null {
+  const invite = getCookie(INVITE_COOKIE);
+  if (invite) deleteCookie(INVITE_COOKIE, { path: "/" });
+  return invite && isInviteToken(invite) ? invite : null;
+}
+
+/**
+ * Exchanges the `?code=` from Google's redirect for a session cookie. Without
+ * a code (cancelled at Google) it only hands back the invite. Either way the
+ * invite comes back, so a failed attempt can return to /login with it.
+ */
 export const completeOAuth = createServerFn({ method: "POST" })
-  .validator(z.object({ code: z.string().min(1) }))
+  .validator(z.object({ code: z.string().min(1).optional() }))
   .handler(
     async ({
       data,
-    }): Promise<{ ok: true; invite: string | null } | { ok: false; message: string }> => {
+    }): Promise<
+      { ok: true; invite: string | null } | { ok: false; message: string; invite: string | null }
+    > => {
+      const invite = takeInviteCookie();
+      if (!data.code) return { ok: false, message: "Google sign-in didn't complete.", invite };
       const supabase = getUserSupabase();
       const { error } = await supabase.auth.exchangeCodeForSession(data.code);
       if (error) {
         console.error("[auth] oauth code exchange failed", error);
-        return { ok: false, message: "That sign-in link didn't work. Please try again." };
+        return { ok: false, message: "That sign-in link didn't work. Please try again.", invite };
       }
-      const invite = getCookie(INVITE_COOKIE);
-      if (invite) deleteCookie(INVITE_COOKIE, { path: "/" });
-      return { ok: true, invite: invite && isInviteToken(invite) ? invite : null };
+      return { ok: true, invite };
     },
   );

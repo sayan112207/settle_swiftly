@@ -35,7 +35,7 @@ import {
   encryptText,
   matterKey,
 } from "@/lib/services/legal-crypto.server";
-import { attachmentError } from "@/lib/services/legal-rules";
+import { attachmentError, MAX_ATTACHMENT_BYTES } from "@/lib/services/legal-rules";
 import {
   rawDetailSchema,
   rawEntrySchema,
@@ -143,10 +143,23 @@ export async function buildMatterDetail(viewer: Viewer, matterId: string): Promi
   const key = await matterKey();
   const thread = await Promise.all(
     raw.thread.map(async (entry) =>
-      entry.body ? { ...entry, body: await decryptText(key, raw.matter_id, entry.body) } : entry,
+      entry.body ? { ...entry, body: await readableBody(key, raw.matter_id, entry.body) } : entry,
     ),
   );
   return matterDetailSchema.parse(shapeDetail({ ...raw, thread }));
+}
+
+/**
+ * A stored body, decrypted. One body that can't be decrypted (written around
+ * the API, or damaged) shows as a placeholder instead of failing the thread.
+ */
+async function readableBody(key: CryptoKey, matterId: string, stored: string): Promise<string> {
+  try {
+    return await decryptText(key, matterId, stored);
+  } catch (error) {
+    console.error("[legal] undecryptable message body", matterId, error);
+    return "This message can't be shown.";
+  }
 }
 
 /** `POST /api/v1/legal/matters`: one matter per customer account. */
@@ -178,6 +191,9 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
+/** The 25 MB file plus room for the multipart headers. */
+const MAX_UPLOAD_BODY_BYTES = MAX_ATTACHMENT_BYTES + 64 * 1024;
+
 /**
  * `POST .../matters/{id}/attachments` (multipart `file`). The type and size
  * are re-checked here (contract §5.7): the extension against the allow-list
@@ -190,6 +206,14 @@ export async function uploadAttachment(
   request: Request,
 ): Promise<Attachment> {
   const id = requireUuid(matterId);
+  // Checked before formData() buffers the body. Browsers always send a length
+  // for a FormData upload.
+  // shortcut: trusts Content-Length; Cloudflare's own body cap covers a lying
+  // client. Count the stream if uploads ever come from elsewhere.
+  const length = Number(request.headers.get("content-length"));
+  if (!Number.isFinite(length) || length <= 0 || length > MAX_UPLOAD_BODY_BYTES) {
+    throw new ApiError(413, "invalid_file", "Files can be up to 25 MB.");
+  }
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
@@ -266,6 +290,7 @@ export async function downloadAttachment(
   const { data: blob, error: downloadError } = await supabase.storage
     .from(BUCKET)
     .download(doc.storage_key);
+  if (downloadError && !isStorageNotFound(downloadError)) throw downloadError;
   if (downloadError || !blob) {
     // The storage policy hides someone else's unsent upload; same 404 as a miss.
     throw new ApiError(404, "document_not_found", "We couldn't find that file.");
@@ -283,6 +308,12 @@ export async function downloadAttachment(
       "X-Content-Type-Options": "nosniff",
     },
   });
+}
+
+/** Storage's "no such object", which is also what an object hidden by policy looks like. */
+function isStorageNotFound(error: unknown): boolean {
+  const e = error as { status?: number; statusCode?: string | number };
+  return e.status === 404 || String(e.statusCode) === "404";
 }
 
 /** `POST .../matters/{id}/messages` */
@@ -353,10 +384,12 @@ const PURGE_BATCH = 100;
 
 /**
  * `POST /api/v1/internal/legal/purge` (cron): deletes the chats whose
- * retention has run out. Files go first, through the Storage API, so the bytes
- * are really removed; then `legal_purge_chat` deletes the rows and their
- * audit copies and records the event. A matter whose files fail to delete is
- * left for the next run rather than half-purged.
+ * retention has run out. `legal_chat_purge_due` first claims them (no more
+ * extensions, messages or uploads), so the files can't be deleted from under
+ * an extension. Files go next, through the Storage API, so the bytes are
+ * really removed; then `legal_purge_chat` deletes the rows and their audit
+ * copies and records the event. A matter whose files fail to delete stays
+ * claimed and is retried on the next run.
  */
 export async function purgeExpiredChats(): Promise<{ purged: number; failed: number }> {
   const admin = getAdminSupabase();
@@ -387,12 +420,14 @@ export async function purgeExpiredChats(): Promise<{ purged: number; failed: num
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A path id, or the same 404 an unknown matter gets. */
+/** A path id, lowercased, or the same 404 an unknown matter gets. */
 function requireUuid(
   value: string,
   code = "matter_not_found",
   message = "We couldn't find that matter.",
 ): string {
   if (!UUID.test(value)) throw new ApiError(404, code, message);
-  return value;
+  // Lowercase, as Postgres returns it: the id is the encryption context, so
+  // an uppercase path must seal and open with the same bytes as a read.
+  return value.toLowerCase();
 }

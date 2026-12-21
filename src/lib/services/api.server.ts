@@ -214,6 +214,10 @@ const RPC_ERRORS: Record<string, { status: number; message: string }> = {
     message: "This login isn't linked to an advocate profile. Ask Settle Swiftly to link it.",
   },
   matter_not_found: { status: 404, message: "We couldn't find that matter." },
+  advocate_no_workspace: {
+    status: 409,
+    message: "That login belongs to an advocate, so it can't join a workspace.",
+  },
   matter_closed: { status: 409, message: "This matter is closed. Its record can't be changed." },
   route_unavailable: {
     status: 422,

@@ -217,12 +217,14 @@ The statutory routes read `orgs.udyam_registered`, `orgs.enterprise_size` and `o
 - Once a chat is 7 days from deletion:
   - the advocate gets a popup with an Extend button, once per session, plus a banner that also has the button;
   - the business sees a banner without a button.
-- The `legal-chat-purge` cron job runs daily at 02:15 IST and calls `/api/v1/internal/legal/purge`. For each expired chat, it deletes:
+- The `legal-chat-purge` cron job runs daily at 02:15 IST and calls `/api/v1/internal/legal/purge`. It first claims each expired chat by setting `chat_deleted_at`. From then on, extending, posting and uploading are refused with `chat_deleted`. An extension that committed before the claim keeps its chat. For each claimed chat, it then deletes:
   - the files, through the Storage API;
   - the message and document rows;
   - their copies in `audit_log`.
 
-  It then sets `chat_deleted_at` and adds the event "Messages and files deleted after the retention period".
+  It then adds the event "Messages and files deleted after the retention period". A chat whose files fail to delete stays claimed, and the next run retries it.
+
+- Message bodies must be the API's ciphertext. The database refuses anything else with `message_not_encrypted`.
 
 - After the purge, the matter itself stays: its stage, invoices, costs and events. Nothing more can be posted or attached, and the API answers `409 chat_deleted`.
 - A closed matter keeps its chat until the same deletion date. The advocate can still extend it.
