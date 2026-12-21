@@ -5,7 +5,9 @@
 --     or upload either lands first (and the chat is skipped) or is refused.
 --     A claimed chat stays listed until legal_purge_chat writes its
 --     chat_deleted event, so a failed file removal is retried on the next run.
---   * Messages and uploads lock the matter row before the chat_deleted check.
+--   * Messages, uploads, withdrawals and stage updates lock the matter row
+--     before their closed and chat_deleted checks, so a concurrent close or
+--     purge can't be overwritten.
 --   * legal_extend_chat refuses a chat that a purge claimed meanwhile.
 --   * Storage refuses uploads to a chat that is being deleted.
 --   * legal_post_message accepts only the API's ciphertext.
@@ -251,6 +253,110 @@ begin
   update public.matters set updated_at = now() where id = v.id;
 
   return app.matter_entry_json(v_entry);
+end;
+$$;
+
+create or replace function public.legal_withdraw_message(
+  p_viewer text,
+  p_matter uuid,
+  p_org    uuid,
+  p_entry  uuid
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v       public.matters;
+  v_entry public.matter_entries;
+begin
+  v := app.matter_for(p_viewer, p_matter, p_org);
+  -- Locked, then re-read, so a concurrent close is seen before the stage check.
+  select * into v from public.matters m where m.id = v.id for update;
+  if v.stage in ('recovered', 'closed') then
+    raise exception 'matter_closed';
+  end if;
+
+  select * into v_entry from public.matter_entries e
+  where e.id = p_entry and e.matter_id = v.id and e.type = 'message'
+  for update;
+  if v_entry.id is null then
+    raise exception 'entry_not_found';
+  end if;
+  if v_entry.author_user_id is distinct from auth.uid() or v_entry.author_role <> p_viewer then
+    raise exception 'not_author';
+  end if;
+  if v_entry.withdrawn_at is not null then
+    return;
+  end if;
+
+  update public.matter_entries set withdrawn_at = now() where id = v_entry.id;
+  update public.matters set updated_at = now() where id = v.id;
+end;
+$$;
+
+create or replace function public.legal_update_matter(
+  p_matter   uuid,
+  p_stage    public.matter_stage,
+  p_deadline date
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v       public.matters;
+  v_name  text;
+  v_today date;
+begin
+  if app.current_advocate_id() is null then
+    raise exception 'not_an_advocate';
+  end if;
+  v := app.matter_for('advocate', p_matter, null);
+  -- Locked, then re-read, so a concurrent close is seen before the stage check.
+  select * into v from public.matters m where m.id = v.id for update;
+  if v.stage in ('recovered', 'closed') then
+    raise exception 'matter_closed';
+  end if;
+  if p_stage is null or p_stage = 'awaiting_acceptance' then
+    raise exception 'stage_invalid';
+  end if;
+
+  v_name := app.matter_author_name('advocate');
+  select (now() at time zone o.timezone)::date into v_today from public.orgs o where o.id = v.org_id;
+
+  if v.stage = 'awaiting_acceptance' or p_stage <> v.stage then
+    insert into public.matter_entries (
+      matter_id, org_id, type, author_role, author_user_id, author_name, event_kind, event_stage
+    )
+    values (
+      v.id, v.org_id, 'event', 'advocate', auth.uid(), v_name,
+      case when v.stage = 'awaiting_acceptance' then 'accepted' else 'stage_changed' end,
+      p_stage
+    );
+  end if;
+
+  -- Closing makes the deadline moot; one event says so, not two.
+  if p_deadline is distinct from v.next_deadline_on
+     and not (p_stage in ('recovered', 'closed') and p_deadline is null) then
+    insert into public.matter_entries (
+      matter_id, org_id, type, author_role, author_user_id, author_name, event_kind, event_date
+    )
+    values (
+      v.id, v.org_id, 'event', 'advocate', auth.uid(), v_name,
+      case when p_deadline is null then 'deadline_cleared' else 'deadline_set' end,
+      p_deadline
+    );
+  end if;
+
+  update public.matters
+  set stage = p_stage,
+      next_deadline_on = p_deadline,
+      advocate_accepted = true,
+      closed_on = case when p_stage in ('recovered', 'closed') then v_today end
+  where id = v.id;
 end;
 $$;
 
