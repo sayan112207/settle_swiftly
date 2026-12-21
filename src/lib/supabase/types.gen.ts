@@ -240,6 +240,58 @@ export type Database = {
           },
         ]
       }
+      advocates: {
+        Row: {
+          active: boolean
+          created_at: string
+          enrolment_number: string
+          facts: string[]
+          id: string
+          jurisdiction: string
+          languages: string[]
+          location: string
+          name: string
+          note: string
+          notice_fee: number
+          practice: string
+          responds_in_days: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          enrolment_number: string
+          facts?: string[]
+          id?: string
+          jurisdiction: string
+          languages: string[]
+          location: string
+          name: string
+          note: string
+          notice_fee: number
+          practice: string
+          responds_in_days: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          enrolment_number?: string
+          facts?: string[]
+          id?: string
+          jurisdiction?: string
+          languages?: string[]
+          location?: string
+          name?: string
+          note?: string
+          notice_fee?: number
+          practice?: string
+          responds_in_days?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       audit_log: {
         Row: {
           actor_id: string | null
@@ -1771,6 +1823,62 @@ export type Database = {
         }
         Returns: undefined
       }
+      legal_add_document: {
+        Args: {
+          p_matter: string
+          p_name: string
+          p_org: string
+          p_size: number
+          p_viewer: string
+        }
+        Returns: Json
+      }
+      legal_create_matters: {
+        Args: {
+          p_advocate: string
+          p_demand_text: string
+          p_invoice_ids: string[]
+          p_org: string
+          p_route: string
+        }
+        Returns: string[]
+      }
+      legal_eligible: { Args: { p_org: string }; Returns: Json }
+      legal_matter: {
+        Args: { p_matter: string; p_org: string; p_viewer: string }
+        Returns: Json
+      }
+      legal_matters: {
+        Args: { p_org: string; p_viewer: string }
+        Returns: Json
+      }
+      legal_post_message: {
+        Args: {
+          p_attachment_ids: string[]
+          p_body: string
+          p_matter: string
+          p_org: string
+          p_viewer: string
+        }
+        Returns: Json
+      }
+      legal_update_matter: {
+        Args: {
+          p_deadline: string
+          p_matter: string
+          p_stage: Database["public"]["Enums"]["matter_stage"]
+        }
+        Returns: undefined
+      }
+      legal_withdraw_message: {
+        Args: {
+          p_entry: string
+          p_matter: string
+          p_org: string
+          p_viewer: string
+        }
+        Returns: undefined
+      }
       reconcile_broken_promises: { Args: { p_org: string }; Returns: number }
       schedule_reminder: {
         Args: {
@@ -1816,6 +1924,19 @@ export type Database = {
         | "paid"
         | "void"
         | "written_off"
+      matter_route:
+        | "section_43bh_notice"
+        | "msefc_reference"
+        | "advocate_notice"
+        | "summary_suit"
+      matter_stage:
+        | "awaiting_acceptance"
+        | "notice_drafting"
+        | "notice_issued"
+        | "awaiting_response"
+        | "client_responded"
+        | "recovered"
+        | "closed"
       org_role: "owner" | "admin" | "member"
       reminder_status: "scheduled" | "sent" | "failed" | "cancelled"
       reminder_tone: "gentle" | "standard" | "firm"
@@ -1958,6 +2079,21 @@ export const Constants = {
         "paid",
         "void",
         "written_off",
+      ],
+      matter_route: [
+        "section_43bh_notice",
+        "msefc_reference",
+        "advocate_notice",
+        "summary_suit",
+      ],
+      matter_stage: [
+        "awaiting_acceptance",
+        "notice_drafting",
+        "notice_issued",
+        "awaiting_response",
+        "client_responded",
+        "recovered",
+        "closed",
       ],
       org_role: ["owner", "admin", "member"],
       reminder_status: ["scheduled", "sent", "failed", "cancelled"],

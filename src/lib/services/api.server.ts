@@ -204,6 +204,43 @@ const RPC_ERRORS: Record<string, { status: number; message: string }> = {
   contact_not_found: { status: 404, message: "We couldn't find that contact." },
   reminder_not_found: { status: 404, message: "We couldn't find that reminder." },
   alert_not_found: { status: 404, message: "We couldn't find that alert." },
+  // Legal escalation and the matter record (docs/legal-contract.md).
+  legal_forbidden: {
+    status: 403,
+    message: "You don't have access to legal escalation in this workspace.",
+  },
+  not_an_advocate: {
+    status: 403,
+    message: "This login isn't linked to an advocate profile. Ask Settle Swiftly to link it.",
+  },
+  matter_not_found: { status: 404, message: "We couldn't find that matter." },
+  matter_closed: { status: 409, message: "This matter is closed. Its record can't be changed." },
+  route_unavailable: {
+    status: 422,
+    message: "That route isn't available yet. Send a legal notice through an advocate.",
+  },
+  demand_text_invalid: {
+    status: 422,
+    message: "The demand needs between 20 and 4,000 characters.",
+  },
+  invoice_not_eligible: {
+    status: 409,
+    message: "Some of these invoices can no longer be escalated. Reload and choose again.",
+  },
+  advocate_unavailable: {
+    status: 422,
+    message: "That advocate isn't taking new matters. Choose another.",
+  },
+  too_many_attachments: { status: 422, message: "Attach up to 10 files per message." },
+  message_empty: { status: 422, message: "Write a message or attach a file." },
+  message_too_long: { status: 422, message: "Keep messages under 5,000 characters." },
+  attachment_invalid: {
+    status: 422,
+    message: "One of the attachments can't be sent. Upload it again.",
+  },
+  entry_not_found: { status: 404, message: "We couldn't find that message." },
+  not_author: { status: 403, message: "Only the person who sent a message can withdraw it." },
+  stage_invalid: { status: 422, message: "Choose a stage after acceptance." },
 };
 
 /** Maps a PostgREST/RPC error to an `ApiError`, or null when it is not one we expect. */
@@ -213,6 +250,18 @@ function fromRpcError(error: unknown): ApiError | null {
   if (code === "P0001" && typeof message === "string") {
     const known = RPC_ERRORS[message];
     if (known) return new ApiError(known.status, message, known.message);
+  }
+  // matters_one_open_per_account: another escalation opened this account first.
+  if (
+    code === "23505" &&
+    typeof message === "string" &&
+    message.includes("matters_one_open_per_account")
+  ) {
+    return new ApiError(
+      409,
+      "invoice_not_eligible",
+      "A matter is already open for this account. Reload and choose again.",
+    );
   }
   // contacts_channel_reachable: a channel is on with nothing to send to. The
   // check is per-constraint, so it cannot name the channel — the form does that

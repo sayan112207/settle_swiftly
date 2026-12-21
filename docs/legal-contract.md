@@ -15,6 +15,11 @@ A matter has one thread and one set of documents. Each side gets its own view of
 
 The screens are complete against mocks (`VITE_USE_MOCKS=true`). With mocks off, a 404 **without** the contract error envelope, a non-JSON body, or a plain-string `error` means **not built yet**. The UI then shows "coming soon": "Legal escalation is coming soon." or "The advocate portal is coming soon." A 404 **with** the envelope is a real miss — for example an advocate asking for a matter that is not assigned to them — and the UI shows that message.
 
+**Backend status:** every endpoint in §2 and §3 is built. The routes are under `src/routes/api/v1/legal/` and `src/routes/api/v1/advocate/`, and the service is `src/lib/services/legal-api.server.ts`. The response sentences are composed in `src/lib/services/legal-shape.ts`. The schema and the RPCs are in the `20261221120000_legal_matters*.sql` migrations. Two pieces are deliberately left out:
+
+- `client_contact` is always `null`, because no phone number is stored for the business yet.
+- Unattached uploads are not garbage-collected yet.
+
 Some actions are rendered but disabled with a "Coming soon" tooltip until they have endpoints:
 
 - Draft a Section 43B(h) notice
@@ -125,3 +130,36 @@ RLS:
 - **Business matters:** Sharma (awaiting response), Bhavani (43B(h), client responded) and Pinnacle (recovered).
 - **Advocate (Meera) list:** Sharma, Lakshmi (new and unread), Orbit and Delta.
 - Writes go to an in-memory store. That covers new matters, messages, withdrawals, uploads (with simulated progress) and stage changes. They survive navigation but not a reload.
+
+---
+
+## 8. Managing advocates
+
+Advocates are rows in `public.advocates`. `GET /api/v1/legal/advocates` reads the active rows on every request, so a new or edited advocate shows on the next page load, with no deploy. The list is alphabetical, because any other order would read as a ranking (§5.5). Users can't write to this table. Add advocates in the Supabase dashboard or the SQL editor, which run as the service role.
+
+Add an advocate:
+
+```sql
+insert into public.advocates
+  (name, enrolment_number, practice, location, jurisdiction, notice_fee,
+   responds_in_days, languages, facts, note)
+values
+  ('Full Name', 'KAR/1234/2015', 'Commercial recovery · 10 years',
+   'Bengaluru · City Civil Court', 'Bengaluru · Karnataka', 4500.00,
+   2, '{English,Kannada}', '{"Also files MSEFC references"}',
+   'In the advocate''s own words.');
+```
+
+Give the advocate a portal login. They sign up like any other user. Then link the account:
+
+```sql
+insert into public.advocate_users (user_id, advocate_id)
+select u.id, a.id from auth.users u, public.advocates a
+where u.email = 'advocate@example.com' and a.enrolment_number = 'KAR/1234/2015';
+```
+
+Never add an advocate to an org. Their access comes only from `advocate_users` and the matters assigned to them.
+
+Stop offering an advocate for new matters with `update public.advocates set active = false where ...`. Their open matters and their portal access carry on.
+
+The statutory routes read `orgs.udyam_registered`, `orgs.enterprise_size` and `orgs.is_trader`. All three default to "not eligible" until an admin sets them.
