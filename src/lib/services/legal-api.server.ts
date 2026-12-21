@@ -273,6 +273,8 @@ export async function uploadAttachment(
   // A failed lookup keeps the file: it may already be attached to a sent message.
   if (matterError) throw matterError;
   if (matter.chat_deleted_at !== null) {
+    // shortcut: a failed removal here isn't retried, and the purge can't find
+    // the file once its row is gone. Durable retry: issue #70.
     await admin.storage.from(BUCKET).remove([doc.storage_key]);
     throw new ApiError(409, "chat_deleted", "This chat was deleted. Nothing more can be added.");
   }
