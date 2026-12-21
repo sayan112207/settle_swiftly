@@ -1415,6 +1415,72 @@ export type Database = {
         }
         Relationships: []
       }
+      matters: {
+        Row: {
+          account_id: string
+          advocate_accepted: boolean
+          advocate_id: string | null
+          chat_deleted_at: string | null
+          chat_expires_at: string
+          chat_purge_attempts: number
+          claim_amount: number
+          closed_on: string | null
+          created_at: string
+          demand_period_days: number | null
+          demand_text: string
+          id: string
+          next_deadline_on: string | null
+          opened_by: string | null
+          opened_on: string
+          org_id: string
+          route: string
+          stage: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          advocate_accepted?: boolean
+          advocate_id?: string | null
+          chat_deleted_at?: string | null
+          chat_expires_at?: string
+          chat_purge_attempts?: number
+          claim_amount: number
+          closed_on?: string | null
+          created_at?: string
+          demand_period_days?: number | null
+          demand_text: string
+          id?: string
+          next_deadline_on?: string | null
+          opened_by?: string | null
+          opened_on: string
+          org_id: string
+          route: string
+          stage?: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          advocate_accepted?: boolean
+          advocate_id?: string | null
+          chat_deleted_at?: string | null
+          chat_expires_at?: string
+          chat_purge_attempts?: number
+          claim_amount?: number
+          closed_on?: string | null
+          created_at?: string
+          demand_period_days?: number | null
+          demand_text?: string
+          id?: string
+          next_deadline_on?: string | null
+          opened_by?: string | null
+          opened_on?: string
+          org_id?: string
+          route?: string
+          stage?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       org_members: {
         Row: {
           created_at: string

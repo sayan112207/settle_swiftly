@@ -9,12 +9,17 @@
 --     before their closed and chat_deleted checks, so a concurrent close or
 --     purge can't be overwritten.
 --   * legal_extend_chat refuses a chat that a purge claimed meanwhile.
---   * Storage refuses uploads to a chat that is being deleted.
+--   * Only the API writes to the matter-documents bucket (service role), so
+--     every stored file went through its encryption. A claimed chat's files
+--     and messages are no longer served.
+--   * Purge retries failed chats fewest-attempts first, so one stuck batch
+--     can't hold up the rest.
 --   * legal_post_message accepts only the API's ciphertext.
 --   * An advocate read marks the thread read up to what it returned.
 --   * An advocate login can't join or create a workspace (contract §8). A
---     per-user advisory lock, shared with advocate_accept_invite, serialises
---     the two checks.
+--     per-user advisory lock, shared by the org_members and advocate_users
+--     triggers, serialises the two checks for every writer, including a
+--     link made by hand in the SQL editor.
 
 -- ---------------------------------------------------------------------------
 -- Advocates stay out of workspaces. Checked on every membership write, so
@@ -41,6 +46,27 @@ $$;
 create trigger org_members_no_advocate
   before insert or update of user_id on public.org_members
   for each row execute function app.tg_org_members_no_advocate();
+
+-- The other direction: a login in a workspace can't be linked to an
+-- advocate, whether by invite or by hand.
+create or replace function app.tg_advocate_users_no_workspace()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('advocate_role:' || new.user_id::text));
+  if exists (select 1 from public.org_members m where m.user_id = new.user_id) then
+    raise exception 'invite_org_member';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger advocate_users_no_workspace
+  before insert or update of user_id on public.advocate_users
+  for each row execute function app.tg_advocate_users_no_workspace();
 
 -- ---------------------------------------------------------------------------
 -- Reads
@@ -91,11 +117,15 @@ begin
     ), '[]'::jsonb),
     'documents', coalesce((
       select jsonb_agg(app.matter_document_json(d) order by d.added_at)
-      from public.matter_documents d where d.matter_id = v.id and d.entry_id is not null
+      from public.matter_documents d
+      where d.matter_id = v.id and d.entry_id is not null and v.chat_deleted_at is null
     ), '[]'::jsonb),
+    -- Once a purge has claimed the chat, only events are shown, even while
+    -- the rows are still being removed.
     'thread', coalesce((
       select jsonb_agg(app.matter_entry_json(e) order by e.at, e.seq)
-      from public.matter_entries e where e.matter_id = v.id
+      from public.matter_entries e
+      where e.matter_id = v.id and (e.type = 'event' or v.chat_deleted_at is null)
     ), '[]'::jsonb),
     -- Facts for the advocate's brief. The business never gets these.
     'brief_facts', case when p_viewer = 'advocate' then (
@@ -277,6 +307,9 @@ begin
   if v.stage in ('recovered', 'closed') then
     raise exception 'matter_closed';
   end if;
+  if v.chat_deleted_at is not null then
+    raise exception 'chat_deleted';
+  end if;
 
   select * into v_entry from public.matter_entries e
   where e.id = p_entry and e.matter_id = v.id and e.type = 'message'
@@ -396,9 +429,13 @@ begin
 end;
 $$;
 
--- Upload: also refused once a purge has claimed the chat, so no file lands
--- after its key list was taken.
-create or replace function app.matter_upload_allowed(p_key text)
+-- Storage. Users no longer write to the bucket: the API uploads with the
+-- service role after encrypting, so nothing unencrypted can be stored there.
+-- Reads stop once a purge has claimed the chat.
+drop policy matter_documents_upload on storage.objects;
+drop function app.matter_upload_allowed(text);
+
+create or replace function app.matter_download_allowed(p_key text)
 returns boolean
 language sql
 stable
@@ -409,9 +446,9 @@ as $$
     select 1 from public.matter_documents d
     join public.matters m on m.id = d.matter_id
     where d.storage_key = p_key
-      and d.added_by_user = auth.uid()
-      and d.entry_id is null
       and m.chat_deleted_at is null
+      and app.can_access_matter(d.matter_id)
+      and (d.entry_id is not null or d.added_by_user = auth.uid())
   );
 $$;
 
@@ -419,8 +456,12 @@ $$;
 -- Purge, in two steps around the Storage API call.
 -- ---------------------------------------------------------------------------
 
--- Claims the chats that are due, then lists every claimed chat not yet
--- finished, with all its storage keys. Volatile now: it writes.
+-- How many times the job has picked up a claimed chat. Failing chats sink
+-- behind fresh ones instead of filling every batch.
+alter table public.matters add column chat_purge_attempts int not null default 0;
+
+-- Claims the chats that are due, then picks claimed chats not yet finished,
+-- fewest attempts first, with all their storage keys. Volatile: it writes.
 create or replace function public.legal_chat_purge_due(p_limit int default 100)
 returns table (matter_id uuid, storage_keys text[])
 language plpgsql
@@ -444,19 +485,28 @@ begin
     and m.chat_expires_at <= now();
 
   return query
-  select m.id,
+  with picked as (
+    select m.id from public.matters m
+    where m.chat_deleted_at is not null
+      and not exists (
+        select 1 from public.matter_entries e
+        where e.matter_id = m.id and e.event_kind = 'chat_deleted'
+      )
+    order by m.chat_purge_attempts, m.chat_deleted_at
+    limit p_limit
+  ),
+  bumped as (
+    update public.matters m
+    set chat_purge_attempts = m.chat_purge_attempts + 1
+    from picked where m.id = picked.id
+    returning m.id
+  )
+  select b.id,
          coalesce(
-           (select array_agg(d.storage_key) from public.matter_documents d where d.matter_id = m.id),
+           (select array_agg(d.storage_key) from public.matter_documents d where d.matter_id = b.id),
            '{}'::text[]
          )
-  from public.matters m
-  where m.chat_deleted_at is not null
-    and not exists (
-      select 1 from public.matter_entries e
-      where e.matter_id = m.id and e.event_kind = 'chat_deleted'
-    )
-  order by m.chat_deleted_at
-  limit p_limit;
+  from bumped b;
 end;
 $$;
 

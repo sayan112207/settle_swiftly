@@ -198,7 +198,7 @@ const MAX_UPLOAD_BODY_BYTES = MAX_ATTACHMENT_BYTES + 64 * 1024;
  * `POST .../matters/{id}/attachments` (multipart `file`). The type and size
  * are re-checked here (contract §5.7): the extension against the allow-list
  * and the first bytes against the extension. The document is registered
- * first; storage only accepts a key registered by this user.
+ * first, then the API stores the encrypted bytes with the service role.
  */
 export async function uploadAttachment(
   viewer: Viewer,
@@ -246,16 +246,31 @@ export async function uploadAttachment(
   if (error) throw error;
   const doc = rawUploadSchema.parse(data);
 
-  const { error: uploadError } = await supabase.storage
-    .from(BUCKET)
-    .upload(doc.storage_key, sealed, {
-      contentType: MIME_BY_EXTENSION[extension] ?? "application/octet-stream",
-      upsert: false,
-    });
+  // Only the service role writes to the bucket, so every stored file went
+  // through encryptBytes above. legal_add_document already checked access.
+  const admin = getAdminSupabase();
+  const { error: uploadError } = await admin.storage.from(BUCKET).upload(doc.storage_key, sealed, {
+    contentType: MIME_BY_EXTENSION[extension] ?? "application/octet-stream",
+    upsert: false,
+  });
   if (uploadError) {
     // The registered row stays unattached and is garbage-collectable (§5.7).
     console.error("[legal] upload failed", uploadError);
     throw new ApiError(502, "upload_failed", `Couldn't upload ${file.name}. Please try again.`);
+  }
+
+  // A purge may have claimed the chat while the bytes were in flight. If so,
+  // its key list may have missed this file, so remove it here. A claim after
+  // this check lists the file, because it is already stored.
+  const { data: matter, error: matterError } = await admin
+    .from("matters")
+    .select("chat_deleted_at")
+    .eq("id", id)
+    .single();
+  if (matterError || matter.chat_deleted_at !== null) {
+    await admin.storage.from(BUCKET).remove([doc.storage_key]);
+    if (matterError) throw matterError;
+    throw new ApiError(409, "chat_deleted", "This chat was deleted. Nothing more can be added.");
   }
 
   return attachmentSchema.parse(shapeAttachment(doc));

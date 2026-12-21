@@ -16,11 +16,11 @@ export const Route = createFileRoute("/api/v1/internal/advocate-invites")({
       POST: ({ request }) =>
         handleApi({ code: "invite_failed", message: "Couldn't create the invite." }, async () => {
           await requireCronSecret(request);
-          // An empty body means no email lock; an unreadable one is refused, so a
-          // typo can't create a link anyone may use.
+          // Only a truly empty body means no email lock. Anything else must be
+          // valid JSON, so a typo can't create a link anyone may use.
           const text = await request.text();
           let body: unknown = {};
-          if (text.trim() !== "") {
+          if (text !== "") {
             try {
               body = JSON.parse(text);
             } catch {
