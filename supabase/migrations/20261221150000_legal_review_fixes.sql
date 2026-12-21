@@ -15,7 +15,9 @@
 --   * Purge retries failed chats fewest-attempts first, so one stuck batch
 --     can't hold up the rest.
 --   * legal_post_message accepts only the API's ciphertext.
---   * An advocate read marks the thread read up to what it returned.
+--   * An advocate read marks the thread read up to what it returned, and a
+--     claimed chat never shows as unread.
+--   * An attachment can be sent only once its file is in storage.
 --   * An advocate login can't join or create a workspace (contract §8). A
 --     per-user advisory lock, shared by the org_members and advocate_users
 --     triggers, serialises the two checks for every writer, including a
@@ -71,6 +73,59 @@ create trigger advocate_users_no_workspace
 -- ---------------------------------------------------------------------------
 -- Reads
 -- ---------------------------------------------------------------------------
+create or replace function app.matter_summary_json(p_matter public.matters)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'matter_id', p_matter.id,
+    'account_id', p_matter.account_id,
+    'account_name', (select a.name from public.accounts a where a.id = p_matter.account_id),
+    'client_name', (select o.name from public.orgs o where o.id = p_matter.org_id),
+    'invoice_numbers', coalesce((
+      select jsonb_agg(i.invoice_number order by i.invoice_number)
+      from public.matter_invoices mi join public.invoices i on i.id = mi.invoice_id
+      where mi.matter_id = p_matter.id
+    ), '[]'::jsonb),
+    'amount', p_matter.claim_amount::text,
+    'route', p_matter.route,
+    'advocate', (
+      select jsonb_build_object(
+        'advocate_id', a.id, 'name', a.name, 'enrolment_number', a.enrolment_number
+      )
+      from public.advocates a where a.id = p_matter.advocate_id
+    ),
+    'stage', p_matter.stage,
+    'last_update_at', greatest(
+      p_matter.updated_at,
+      (select max(e.at) from public.matter_entries e where e.matter_id = p_matter.id)
+    ),
+    'next_deadline_on', p_matter.next_deadline_on,
+    'chat_expires_at', p_matter.chat_expires_at,
+    'chat_deleted_at', p_matter.chat_deleted_at,
+    -- Advocate view only: a business message since this login last opened it.
+    -- A claimed chat shows no messages, so it has none unread either.
+    'unread', (
+      app.current_advocate_id() is not distinct from p_matter.advocate_id
+      and p_matter.chat_deleted_at is null
+      and exists (
+        select 1 from public.matter_entries e
+        where e.matter_id = p_matter.id
+          and e.type = 'message'
+          and e.author_role = 'business'
+          and e.at > coalesce(
+            (select r.last_read_at from public.matter_reads r
+             where r.matter_id = p_matter.id and r.user_id = auth.uid()),
+            '-infinity'::timestamptz
+          )
+      )
+    )
+  );
+$$;
+
 -- `GET .../matters/{id}`, raw. An advocate read marks the matter read.
 create or replace function public.legal_matter(p_viewer text, p_matter uuid, p_org uuid)
 returns jsonb
@@ -268,7 +323,13 @@ begin
     and d.matter_id = v.id
     and d.added_by = p_viewer
     and d.added_by_user = auth.uid()
-    and d.entry_id is null;
+    and d.entry_id is null
+    -- Only a file whose bytes are stored can be sent; a registration whose
+    -- upload failed stays unsendable.
+    and exists (
+      select 1 from storage.objects o
+      where o.bucket_id = 'matter-documents' and o.name = d.storage_key
+    );
   if v_found <> cardinality(v_ids) then
     raise exception 'attachment_invalid';
   end if;

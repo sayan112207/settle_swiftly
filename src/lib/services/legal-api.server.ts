@@ -132,6 +132,9 @@ export async function buildMatterList(viewer: Viewer): Promise<{ items: MatterSu
 
 /** `GET .../matters/{id}`. The advocate read marks the matter read. */
 export async function buildMatterDetail(viewer: Viewer, matterId: string): Promise<MatterDetail> {
+  // The key loads before the RPC: an advocate read moves the read marker, so
+  // a missing key must fail before that, not after.
+  const key = await matterKey();
   const { supabase, orgId } = await resolveViewer(viewer);
   const { data, error } = await supabase.rpc("legal_matter", {
     p_viewer: viewer,
@@ -140,7 +143,6 @@ export async function buildMatterDetail(viewer: Viewer, matterId: string): Promi
   });
   if (error) throw error;
   const raw = rawDetailSchema.parse(data);
-  const key = await matterKey();
   const thread = await Promise.all(
     raw.thread.map(async (entry) =>
       entry.body ? { ...entry, body: await readableBody(key, raw.matter_id, entry.body) } : entry,
