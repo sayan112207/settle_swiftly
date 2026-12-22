@@ -163,14 +163,26 @@ update public.advocates set active = true where id = '<advocate id>';
 
 An enrolment number is unique among active advocates only, so a pending applicant can't block the number's real holder. If another active advocate already has the number, the approval fails; resolve that before approving.
 
-To reject an applicant, remove the pending profile and its login link (the spent invite keeps its record, with `advocate_id` cleared):
+To reject an applicant, remove the pending profile and its login link (the spent invite keeps its record, with `advocate_id` cleared). This is only for a pending applicant with no matters. The block locks the profile first and changes nothing if it was approved meanwhile or has matters:
 
 ```sql
-begin;
-delete from public.advocate_users where advocate_id = '<advocate id>';
-delete from public.advocates where id = '<advocate id>' and not active;
-commit;
+do $$
+declare
+  v_id uuid := '<advocate id>';
+begin
+  perform 1 from public.advocates a
+  where a.id = v_id and not a.active
+    and not exists (select 1 from public.matters m where m.advocate_id = a.id)
+  for update;
+  if not found then
+    raise exception 'Not a pending applicant without matters; nothing removed';
+  end if;
+  delete from public.advocate_users where advocate_id = v_id;
+  delete from public.advocates where id = v_id;
+end $$;
 ```
+
+Never delete an advocate who has matters. Deactivate them instead (see below).
 
 The invite is refused when it is unknown, used or expired; when the login's email doesn't match a locked invite; when the login belongs to an org; when the login already has an advocate profile; or when an active advocate already has the enrolment number. A failed attempt doesn't spend the invite. Only a SHA-256 hash of the token is stored (`advocate_invites.token_hash`).
 
@@ -182,7 +194,7 @@ The invite is refused when it is unknown, used or expired; when the login's emai
 
 ### Adding an advocate by hand
 
-Add an advocate:
+Add an advocate, and note the id it returns:
 
 ```sql
 insert into public.advocates
@@ -192,15 +204,15 @@ values
   ('Full Name', 'KAR/1234/2015', 'Commercial recovery · 10 years',
    'Bengaluru · City Civil Court', 'Bengaluru · Karnataka', 4500.00,
    2, '{English,Kannada}', '{"Also files MSEFC references"}',
-   'In the advocate''s own words.');
+   'In the advocate''s own words.')
+returning id;
 ```
 
-Give the advocate a portal login. They sign up like any other user. Then link the account:
+Give the advocate a portal login. They sign up like any other user. Then link the account to that id, not to the enrolment number, which a later profile can reuse:
 
 ```sql
 insert into public.advocate_users (user_id, advocate_id)
-select u.id, a.id from auth.users u, public.advocates a
-where u.email = 'advocate@example.com' and a.enrolment_number = 'KAR/1234/2015' and a.active;
+select u.id, '<advocate id>' from auth.users u where u.email = 'advocate@example.com';
 ```
 
 Never add an advocate to an org. Their access comes only from `advocate_users` and the matters assigned to them.
