@@ -19,8 +19,10 @@
 --     claimed chat never shows as unread.
 --   * An attachment can be sent only once its file is in storage.
 --   * Explicit table grants for the tables the API reads or writes directly,
---     since new tables aren't exposed to the API roles by default. An unsent
---     document row is visible only to its uploader.
+--     since new tables aren't exposed to the API roles by default. A document
+--     row follows the storage read rule (unsent: uploader only; claimed: none).
+--   * Enrolment numbers are unique among active advocates only, so a pending
+--     applicant can't block the number's real holder.
 --   * An advocate login can't join or create a workspace (contract §8). A
 --     per-user advisory lock, shared by the org_members and advocate_users
 --     triggers, serialises the two checks for every writer, including a
@@ -622,9 +624,17 @@ $$;
 -- Direct table access the API needs. RLS still decides which rows.
 grant select on public.advocates, public.advocate_users, public.matter_documents to authenticated;
 
--- The grant above opens matter_documents to direct reads, so an unsent upload
--- (name, size) stays the uploader's own, as the storage read rule already does.
+-- The grant above opens matter_documents to direct reads, so a row follows
+-- the storage read rule: an unsent upload is the uploader's own, and nothing
+-- is served once a purge has claimed the chat.
 alter policy matter_documents_select on public.matter_documents
-  using (app.can_access_matter(matter_id) and (entry_id is not null or added_by_user = auth.uid()));
+  using (app.matter_download_allowed(storage_key));
+
+-- An enrolment number is unique among active advocates only. A pending
+-- applicant (active = false) can't reserve the number against its real
+-- holder; approving a duplicate fails instead, for staff to resolve.
+alter table public.advocates drop constraint advocates_enrolment_number_key;
+create unique index advocates_active_enrolment_key
+  on public.advocates (enrolment_number) where active;
 grant select on public.matters to service_role;
 grant insert on public.advocate_invites to service_role;

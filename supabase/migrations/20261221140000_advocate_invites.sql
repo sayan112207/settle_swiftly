@@ -127,6 +127,14 @@ begin
   if exists (select 1 from public.advocate_users au where au.user_id = v_user) then
     raise exception 'already_advocate';
   end if;
+  -- Only an approved advocate holds a number (unique among active rows); a
+  -- pending applicant's number doesn't block this one.
+  if exists (
+    select 1 from public.advocates a
+    where a.active and a.enrolment_number = btrim(p_profile->>'enrolment_number')
+  ) then
+    raise exception 'enrolment_taken';
+  end if;
 
   begin
     insert into public.advocates (

@@ -154,13 +154,25 @@ What the lawyer does:
 2. Fills in their details: name, enrolment number, practice, city and courts, jurisdiction, notice fee, response time, languages, qualifications and a short note.
 3. Submits. That creates their `advocates` row with `active = false`, links their login in `advocate_users`, and spends the invite.
 
-They can then open the advocate portal, but businesses don't see them yet. Check their enrolment with the Bar Council, then approve:
+They can then open the advocate portal, but businesses don't see them yet. Find the pending profile, check the enrolment with the Bar Council, then approve it by id:
 
 ```sql
-update public.advocates set active = true where enrolment_number = 'KAR/1234/2015';
+select id, name, enrolment_number, created_at from public.advocates where not active;
+update public.advocates set active = true where id = '<advocate id>';
 ```
 
-The invite is refused when it is unknown, used or expired; when the login's email doesn't match a locked invite; when the login belongs to an org; when the login already has an advocate profile; or when the enrolment number is already registered. A failed attempt doesn't spend the invite. Only a SHA-256 hash of the token is stored (`advocate_invites.token_hash`).
+An enrolment number is unique among active advocates only, so a pending applicant can't block the number's real holder. If another active advocate already has the number, the approval fails; resolve that before approving.
+
+To reject an applicant, remove the pending profile and its login link (the spent invite keeps its record, with `advocate_id` cleared):
+
+```sql
+begin;
+delete from public.advocate_users where advocate_id = '<advocate id>';
+delete from public.advocates where id = '<advocate id>' and not active;
+commit;
+```
+
+The invite is refused when it is unknown, used or expired; when the login's email doesn't match a locked invite; when the login belongs to an org; when the login already has an advocate profile; or when an active advocate already has the enrolment number. A failed attempt doesn't spend the invite. Only a SHA-256 hash of the token is stored (`advocate_invites.token_hash`).
 
 | Method | Path                                      | Auth                   | Returns                                        |
 | ------ | ----------------------------------------- | ---------------------- | ---------------------------------------------- |
@@ -188,7 +200,7 @@ Give the advocate a portal login. They sign up like any other user. Then link th
 ```sql
 insert into public.advocate_users (user_id, advocate_id)
 select u.id, a.id from auth.users u, public.advocates a
-where u.email = 'advocate@example.com' and a.enrolment_number = 'KAR/1234/2015';
+where u.email = 'advocate@example.com' and a.enrolment_number = 'KAR/1234/2015' and a.active;
 ```
 
 Never add an advocate to an org. Their access comes only from `advocate_users` and the matters assigned to them.
