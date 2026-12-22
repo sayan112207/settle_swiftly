@@ -21,6 +21,7 @@
 --   * Explicit table grants for the tables the API reads or writes directly,
 --     since new tables aren't exposed to the API roles by default. A document
 --     row follows the storage read rule (unsent: uploader only; claimed: none).
+--     Message rows have no direct reads; only the legal RPCs serve them.
 --   * Enrolment numbers are unique among active advocates only, so a pending
 --     applicant can't block the number's real holder.
 --   * An advocate login can't join or create a workspace (contract §8). A
@@ -638,3 +639,8 @@ create unique index advocates_active_enrolment_key
   on public.advocates (enrolment_number) where active;
 grant select on public.matters to service_role;
 grant insert on public.advocate_invites to service_role;
+
+-- Message rows are served only by the legal RPCs, which hide a claimed chat.
+-- Nothing reads the table directly, so no direct reads: ciphertext and
+-- message metadata can't be fetched around that cutoff.
+revoke select on public.matter_entries from anon, authenticated;
