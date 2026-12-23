@@ -28,7 +28,6 @@ import { Route as AppLegalRouteImport } from './routes/app/legal'
 import { Route as AppPaymentsRouteImport } from './routes/app/payments'
 import { Route as AppReportsRouteImport } from './routes/app/reports'
 import { Route as AppSettingsRouteImport } from './routes/app/settings'
-import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as ApiV1ChasesRouteImport } from './routes/api/v1/chases'
 import { Route as AppAccountsIndexRouteImport } from './routes/app/accounts.index'
@@ -179,11 +178,6 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => AppRoute,
-} as any)
-const AuthCallbackRoute = AuthCallbackRouteImport.update({
-  id: '/auth/callback',
-  path: '/auth/callback',
-  getParentRoute: () => rootRouteImport,
 } as any)
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
@@ -510,7 +504,6 @@ export interface FileRoutesByFullPath {
   '/app/payments': typeof AppPaymentsRoute
   '/app/reports': typeof AppReportsRoute
   '/app/settings': typeof AppSettingsRoute
-  '/auth/callback': typeof AuthCallbackRoute
   '/invite/$token': typeof InviteTokenRoute
   '/app/': typeof AppIndexRoute
   '/api/v1/chases': typeof ApiV1ChasesRoute
@@ -583,7 +576,6 @@ export interface FileRoutesByTo {
   '/app/payments': typeof AppPaymentsRoute
   '/app/reports': typeof AppReportsRoute
   '/app/settings': typeof AppSettingsRoute
-  '/auth/callback': typeof AuthCallbackRoute
   '/invite/$token': typeof InviteTokenRoute
   '/app': typeof AppIndexRoute
   '/api/v1/chases': typeof ApiV1ChasesRoute
@@ -661,7 +653,6 @@ export interface FileRoutesById {
   '/app/payments': typeof AppPaymentsRoute
   '/app/reports': typeof AppReportsRoute
   '/app/settings': typeof AppSettingsRoute
-  '/auth/callback': typeof AuthCallbackRoute
   '/invite/$token': typeof InviteTokenRoute
   '/app/': typeof AppIndexRoute
   '/api/v1/chases': typeof ApiV1ChasesRoute
@@ -740,7 +731,6 @@ export interface FileRouteTypes {
     | '/app/payments'
     | '/app/reports'
     | '/app/settings'
-    | '/auth/callback'
     | '/invite/$token'
     | '/app/'
     | '/api/v1/chases'
@@ -813,7 +803,6 @@ export interface FileRouteTypes {
     | '/app/payments'
     | '/app/reports'
     | '/app/settings'
-    | '/auth/callback'
     | '/invite/$token'
     | '/app'
     | '/api/v1/chases'
@@ -890,7 +879,6 @@ export interface FileRouteTypes {
     | '/app/payments'
     | '/app/reports'
     | '/app/settings'
-    | '/auth/callback'
     | '/invite/$token'
     | '/app/'
     | '/api/v1/chases'
@@ -959,7 +947,6 @@ export interface RootRouteChildren {
   RefundRoute: typeof RefundRoute
   SignupRoute: typeof SignupRoute
   TermsRoute: typeof TermsRoute
-  AuthCallbackRoute: typeof AuthCallbackRoute
   InviteTokenRoute: typeof InviteTokenRoute
   ApiV1ChasesRoute: typeof ApiV1ChasesRoute
   ApiV1DashboardChaseQueueRoute: typeof ApiV1DashboardChaseQueueRoute
@@ -1138,13 +1125,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
-    }
-    '/auth/callback': {
-      id: '/auth/callback'
-      path: '/auth/callback'
-      fullPath: '/auth/callback'
-      preLoaderRoute: typeof AuthCallbackRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/invite/$token': {
       id: '/invite/$token'
@@ -1628,7 +1608,6 @@ const rootRouteChildren: RootRouteChildren = {
   RefundRoute: RefundRoute,
   SignupRoute: SignupRoute,
   TermsRoute: TermsRoute,
-  AuthCallbackRoute: AuthCallbackRoute,
   InviteTokenRoute: InviteTokenRoute,
   ApiV1ChasesRoute: ApiV1ChasesRoute,
   ApiV1DashboardChaseQueueRoute: ApiV1DashboardChaseQueueRoute,

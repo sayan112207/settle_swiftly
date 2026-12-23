@@ -1,8 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { deleteCookie, getCookie, getRequestUrl, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 
-import { isInviteToken } from "@/lib/services/advocate-invite-token";
 import { retryOnJwtSkew } from "@/lib/supabase/jwt-skew-retry";
 import { getUserSupabase } from "@/lib/supabase/user-client.server";
 import { signInSchema, signUpSchema } from "@/lib/schemas/auth.schema";
@@ -22,9 +20,6 @@ export type AuthContext = {
   /** Linked to an advocate profile: belongs in /advocate, never /onboarding. */
   isAdvocate: boolean;
 };
-
-/** Carries an advocate invite token across the Google round trip. */
-const INVITE_COOKIE = "advocate_invite";
 
 /** Generic on purpose — never reveal whether an address has an account. */
 const GENERIC_CREDENTIALS_ERROR = "That email and password combination didn't work.";
@@ -187,78 +182,31 @@ export const signOut = createServerFn({ method: "POST" }).handler(async () => {
 });
 
 /**
- * Begins the Google OAuth handshake.
+ * Signs in with the ID token Google's own button hands the browser.
  *
- * `skipBrowserRedirect` keeps Supabase from trying to navigate on the server;
- * we hand the URL back and let the browser go there. The PKCE code verifier is
- * written to a cookie by the server client here, and read again by
- * `completeOAuth` — which is why both halves must run server-side.
+ * Google Identity Services runs on our origin, so the consent screen names
+ * this app rather than the Supabase project domain, and there is no redirect
+ * to come back from. `nonce` is the raw value; Google signed its SHA-256, and
+ * Supabase checks the two match, so a token lifted from elsewhere is refused.
  */
-export const startGoogleOAuth = createServerFn({ method: "POST" })
-  .validator(z.object({ invite: z.string().optional() }))
-  .handler(async ({ data: input }): Promise<{ url: string } | { error: string }> => {
+export const signInWithGoogle = createServerFn({ method: "POST" })
+  .validator(z.object({ credential: z.string().min(1), nonce: z.string().min(1) }))
+  .handler(async ({ data }): Promise<AuthResult> => {
     const supabase = getUserSupabase();
-    const origin = new URL(getRequestUrl()).origin;
-
-    // Google's round trip drops our query string, so an advocate invite rides
-    // in a short-lived cookie and /auth/callback sends them back to it.
-    // Every attempt replaces it, so a plain sign-in never inherits the token
-    // of an invite attempt that was abandoned.
-    if (input.invite && isInviteToken(input.invite)) {
-      setCookie(INVITE_COOKIE, input.invite, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: origin.startsWith("https:"),
-        path: "/",
-        maxAge: 15 * 60,
-      });
-    } else {
-      deleteCookie(INVITE_COOKIE, { path: "/" });
-    }
-
-    const { data, error } = await supabase.auth.signInWithOAuth({
+    const { error } = await supabase.auth.signInWithIdToken({
       provider: "google",
-      options: {
-        redirectTo: `${origin}/auth/callback`,
-        skipBrowserRedirect: true,
-        queryParams: { access_type: "offline", prompt: "consent" },
-      },
+      token: data.credential,
+      nonce: data.nonce,
     });
-
-    if (error || !data.url) {
-      return { error: error?.message ?? "Could not start Google sign-in." };
+    if (error) {
+      console.error("[auth] google id token sign-in failed", {
+        code: error.code,
+        message: error.message,
+      });
+      return {
+        status: "error",
+        message: "We couldn't finish signing you in with Google. Please try again.",
+      };
     }
-    return { url: data.url };
+    return { status: "signed-in" };
   });
-
-/** Reads and clears the invite cookie: the round trip is over either way. */
-function takeInviteCookie(): string | null {
-  const invite = getCookie(INVITE_COOKIE);
-  if (invite) deleteCookie(INVITE_COOKIE, { path: "/" });
-  return invite && isInviteToken(invite) ? invite : null;
-}
-
-/**
- * Exchanges the `?code=` from Google's redirect for a session cookie. Without
- * a code (cancelled at Google) it only hands back the invite. Either way the
- * invite comes back, so a failed attempt can return to /login with it.
- */
-export const completeOAuth = createServerFn({ method: "POST" })
-  .validator(z.object({ code: z.string().min(1).optional() }))
-  .handler(
-    async ({
-      data,
-    }): Promise<
-      { ok: true; invite: string | null } | { ok: false; message: string; invite: string | null }
-    > => {
-      const invite = takeInviteCookie();
-      if (!data.code) return { ok: false, message: "Google sign-in didn't complete.", invite };
-      const supabase = getUserSupabase();
-      const { error } = await supabase.auth.exchangeCodeForSession(data.code);
-      if (error) {
-        console.error("[auth] oauth code exchange failed", error);
-        return { ok: false, message: "That sign-in link didn't work. Please try again.", invite };
-      }
-      return { ok: true, invite };
-    },
-  );
