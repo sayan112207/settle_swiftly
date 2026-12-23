@@ -56,8 +56,10 @@ that can only be created in the Google Cloud and Supabase dashboards.
 
      Note the port. A fresh project defaults to `http://localhost:3000` (the
      Next.js convention), but this app is Vite and serves on **8080** — leave
-     the default in place and Google sign-in completes, then dumps the user on
-     a dead port.
+     the default in place and email confirmation links send the user to a
+     dead port. `signUpWithPassword` sets no `emailRedirectTo`, so those links
+     always use the Site URL. Google sign-in (`signInWithGoogle`) never
+     redirects, so this setting doesn't affect it.
 
    - **Redirect URLs** (allow-list) — add `http://localhost:8080/**`, plus your
      production origin. Supabase refuses to redirect anywhere not on this list.
