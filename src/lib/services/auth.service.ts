@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestUrl } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { retryOnJwtSkew } from "@/lib/supabase/jwt-skew-retry";
@@ -18,6 +17,8 @@ export type OrgSummary = { id: string; name: string; role: string };
 export type AuthContext = {
   user: AuthedUser | null;
   orgs: OrgSummary[];
+  /** Linked to an advocate profile: belongs in /advocate, never /onboarding. */
+  isAdvocate: boolean;
 };
 
 /** Generic on purpose — never reveal whether an address has an account. */
@@ -40,7 +41,7 @@ export const getAuthContext = createServerFn({ method: "GET" }).handler(
     // getUser() revalidates the JWT with the auth server; getSession() would
     // trust a cookie the client controls.
     const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError || !userData.user) return { user: null, orgs: [] };
+    if (userError || !userData.user) return { user: null, orgs: [], isAdvocate: false };
 
     const authUser = userData.user;
 
@@ -61,12 +62,14 @@ export const getAuthContext = createServerFn({ method: "GET" }).handler(
           .select("role, orgs(id, name)")
           .eq("user_id", authUser.id)
           .order("created_at", { ascending: true }),
+        // RLS shows a user only their own advocate_users row.
+        supabase.from("advocate_users").select("user_id").eq("user_id", authUser.id).maybeSingle(),
       ]);
 
     // Retried once on PGRST303 (JWT issued at future): the membership query is
     // the first PostgREST call after an OAuth sign-in, where clock drift bites.
-    const [{ data: profile }, { data: memberships, error: membershipsError }] =
-      await retryOnJwtSkew(loadProfileAndMemberships, ([, m]) => m.error);
+    const [{ data: profile }, { data: memberships, error: membershipsError }, advocateLink] =
+      await retryOnJwtSkew(loadProfileAndMemberships, ([, m, a]) => m.error ?? a.error);
 
     // A failed query is not the same as "belongs to no orgs". Silently
     // returning an empty list would send an existing user to /onboarding and
@@ -75,6 +78,13 @@ export const getAuthContext = createServerFn({ method: "GET" }).handler(
     if (membershipsError) {
       console.error("[auth] could not load org memberships", membershipsError);
       throw new Error("Could not load your workspaces. Please try again.");
+    }
+
+    // Read as "not an advocate", a failed lookup would send an advocate to
+    // /onboarding. Same reasoning as the memberships check above.
+    if (advocateLink.error) {
+      console.error("[auth] could not load advocate link", advocateLink.error);
+      throw new Error("Could not load your account. Please try again.");
     }
 
     const orgs: OrgSummary[] = (memberships ?? []).flatMap((m) => {
@@ -92,6 +102,7 @@ export const getAuthContext = createServerFn({ method: "GET" }).handler(
         avatarUrl: profile?.avatar_url ?? null,
       },
       orgs,
+      isAdvocate: advocateLink.data !== null,
     };
   },
 );
@@ -171,43 +182,31 @@ export const signOut = createServerFn({ method: "POST" }).handler(async () => {
 });
 
 /**
- * Begins the Google OAuth handshake.
+ * Signs in with the ID token Google's own button hands the browser.
  *
- * `skipBrowserRedirect` keeps Supabase from trying to navigate on the server;
- * we hand the URL back and let the browser go there. The PKCE code verifier is
- * written to a cookie by the server client here, and read again by
- * `completeOAuth` — which is why both halves must run server-side.
+ * Google Identity Services runs on our origin, so the consent screen names
+ * this app rather than the Supabase project domain, and there is no redirect
+ * to come back from. `nonce` is the raw value; Google signed its SHA-256, and
+ * Supabase checks the two match, so a token lifted from elsewhere is refused.
  */
-export const startGoogleOAuth = createServerFn({ method: "POST" }).handler(
-  async (): Promise<{ url: string } | { error: string }> => {
+export const signInWithGoogle = createServerFn({ method: "POST" })
+  .validator(z.object({ credential: z.string().min(1), nonce: z.string().min(1) }))
+  .handler(async ({ data }): Promise<AuthResult> => {
     const supabase = getUserSupabase();
-    const origin = new URL(getRequestUrl()).origin;
-
-    const { data, error } = await supabase.auth.signInWithOAuth({
+    const { error } = await supabase.auth.signInWithIdToken({
       provider: "google",
-      options: {
-        redirectTo: `${origin}/auth/callback`,
-        skipBrowserRedirect: true,
-        queryParams: { access_type: "offline", prompt: "consent" },
-      },
+      token: data.credential,
+      nonce: data.nonce,
     });
-
-    if (error || !data.url) {
-      return { error: error?.message ?? "Could not start Google sign-in." };
-    }
-    return { url: data.url };
-  },
-);
-
-/** Exchanges the `?code=` from Google's redirect for a session cookie. */
-export const completeOAuth = createServerFn({ method: "POST" })
-  .validator(z.object({ code: z.string().min(1) }))
-  .handler(async ({ data }): Promise<{ ok: true } | { ok: false; message: string }> => {
-    const supabase = getUserSupabase();
-    const { error } = await supabase.auth.exchangeCodeForSession(data.code);
     if (error) {
-      console.error("[auth] oauth code exchange failed", error);
-      return { ok: false, message: "That sign-in link didn't work. Please try again." };
+      console.error("[auth] google id token sign-in failed", {
+        code: error.code,
+        message: error.message,
+      });
+      return {
+        status: "error",
+        message: "We couldn't finish signing you in with Google. Please try again.",
+      };
     }
-    return { ok: true };
+    return { status: "signed-in" };
   });

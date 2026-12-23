@@ -20,7 +20,10 @@ export const Route = createFileRoute("/app")({
   beforeLoad: async () => {
     const ctx = await getAuthContext();
     if (!ctx.user) throw redirect({ to: "/login" });
-    if (ctx.orgs.length === 0) throw redirect({ to: "/onboarding" });
+    if (ctx.orgs.length === 0) {
+      // An advocate has no org by design (contract §8): their home is the portal.
+      throw redirect({ to: ctx.isAdvocate ? "/advocate" : "/onboarding" });
+    }
     return { user: ctx.user, orgs: ctx.orgs };
   },
   component: AppLayout,

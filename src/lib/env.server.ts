@@ -48,6 +48,18 @@ export function getCronSecret(): string {
 }
 
 /**
+ * The AES-256 key that encrypts matter chats (message bodies and attachment
+ * bytes), base64-encoded, 32 bytes. Generate with `openssl rand -base64 32`.
+ *
+ * Losing it makes every stored chat unreadable, and changing it without a
+ * re-encryption pass does the same, so keep a copy somewhere safe outside
+ * Cloudflare. See docs/legal-contract.md §9.
+ */
+export function getMatterEncryptionKey(): string {
+  return requireServerEnv("MATTER_ENCRYPTION_KEY");
+}
+
+/**
  * SMTP2GO, which sends the chase reminders. Travels as the
  * `X-Smtp2go-Api-Key` header — never as the `api_key` body field the API also
  * accepts, because a body is what gets logged when a request is traced.

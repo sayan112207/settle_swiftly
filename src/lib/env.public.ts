@@ -18,6 +18,11 @@ const publicEnvSchema = z.object({
   VITE_SUPABASE_URL: z.string().url("VITE_SUPABASE_URL must be a full URL"),
   VITE_SUPABASE_ANON_KEY: z.string().min(20, "VITE_SUPABASE_ANON_KEY looks truncated"),
   /**
+   * Web OAuth client ID for Google's sign-in button. Public by design. Unset
+   * hides the button, so a build without it still serves password sign-in.
+   */
+  VITE_GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  /**
    * Serve the product app from fixtures instead of the API.
    *
    * Spelled out rather than coerced: `Boolean("false")` is `true`, and a flag
@@ -45,18 +50,21 @@ const publicEnvSchema = z.object({
 export type PublicEnv = {
   readonly supabaseUrl: string;
   readonly supabaseAnonKey: string;
+  readonly googleClientId: string | undefined;
   readonly useMocks: boolean;
   readonly useAccountsMocks: boolean;
 };
 
 let cached: PublicEnv | undefined;
 
+/** Parses the `VITE_*` values once and caches them; throws listing every invalid one. */
 export function getPublicEnv(): PublicEnv {
   if (cached) return cached;
 
   const parsed = publicEnvSchema.safeParse({
     VITE_SUPABASE_URL: import.meta.env.VITE_SUPABASE_URL,
     VITE_SUPABASE_ANON_KEY: import.meta.env.VITE_SUPABASE_ANON_KEY,
+    VITE_GOOGLE_CLIENT_ID: import.meta.env.VITE_GOOGLE_CLIENT_ID || undefined,
     VITE_USE_MOCKS: import.meta.env.VITE_USE_MOCKS,
     VITE_USE_ACCOUNTS_MOCKS: import.meta.env.VITE_USE_ACCOUNTS_MOCKS,
   });
@@ -72,6 +80,7 @@ export function getPublicEnv(): PublicEnv {
   cached = {
     supabaseUrl: parsed.data.VITE_SUPABASE_URL,
     supabaseAnonKey: parsed.data.VITE_SUPABASE_ANON_KEY,
+    googleClientId: parsed.data.VITE_GOOGLE_CLIENT_ID,
     useMocks: parsed.data.VITE_USE_MOCKS === "true",
     useAccountsMocks:
       (parsed.data.VITE_USE_ACCOUNTS_MOCKS ?? parsed.data.VITE_USE_MOCKS) === "true",
