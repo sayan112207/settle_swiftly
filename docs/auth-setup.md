@@ -17,16 +17,17 @@ that can only be created in the Google Cloud and Supabase dashboards.
 3. **APIs & Services → Credentials → Create credentials → OAuth client ID** →
    _Web application_.
 
-   | Field                         | Value                                                       |
-   | ----------------------------- | ----------------------------------------------------------- |
-   | Authorised JavaScript origins | `http://localhost:8080` (add your deployed origin later)    |
-   | Authorised redirect URIs      | `https://pseztqdwkdykthvkxgqn.supabase.co/auth/v1/callback` |
+   | Field                         | Value                                                                           |
+   | ----------------------------- | ------------------------------------------------------------------------------- |
+   | Authorised JavaScript origins | `http://localhost:8080` and `http://localhost` (add your deployed origin later) |
+   | Authorised redirect URIs      | none needed                                                                     |
 
-   > **This is the single most common thing to get wrong.** The URI you register
-   > with Google is **Supabase's** callback (`/auth/v1/callback` on your project
-   > domain) — _not_ this app's `/auth/callback`. Google hands the code to
-   > Supabase; Supabase then forwards the browser to our page. Registering the
-   > app's URL here produces a `redirect_uri_mismatch` at the consent screen.
+   > Sign-in uses Google Identity Services: Google's own button on our page
+   > returns an ID token, and the server hands it to Supabase. Nothing is
+   > redirected through `<ref>.supabase.co`, so the consent screen shows this
+   > app's origin instead of the project ref. The origin must be listed above
+   > exactly, scheme and port included, or the button refuses to load with
+   > `The given origin is not allowed for the given client ID`.
 
 4. Copy the **Client ID** and **Client secret**.
 
@@ -35,36 +36,41 @@ that can only be created in the Google Cloud and Supabase dashboards.
 > **Do not use Authentication → OAuth Server.** The names are close enough to
 > be a trap, but they point in opposite directions:
 >
-> | Page                    | Purpose                                                                                      |
-> | ----------------------- | -------------------------------------------------------------------------------------------- |
+> | Page                    | Purpose                                                                                              |
+> | ----------------------- | ---------------------------------------------------------------------------------------------------- |
 > | **OAuth Server**        | Makes _this project_ an identity provider, so **other** apps can offer "Sign in with Settle Swiftly" |
-> | **Sign In / Providers** | Lets **this app** accept "Sign in with Google" ← what we want                                |
+> | **Sign In / Providers** | Lets **this app** accept "Sign in with Google" ← what we want                                        |
 >
 > Enabling the OAuth Server publishes authorize/consent endpoints we do not
 > need and expects a `/oauth/consent` screen to exist in the app. If it is on,
 > turn it off.
 
-5. **Authentication → Sign In / Providers → Google** → enable, paste the client
-   ID and secret, save.
-6. **Authentication → URL Configuration**:
+5. **Authentication → Sign In / Providers → Google** → enable, put the client
+   ID in **Client IDs**, paste the secret, save. Supabase refuses an ID token
+   whose audience is not in that list.
+6. Put the same client ID in `.env` as `VITE_GOOGLE_CLIENT_ID`. Unset hides
+   the Google button.
+7. **Authentication → URL Configuration** (for email confirmation links; Google
+   sign-in no longer redirects):
    - **Site URL**: `http://localhost:8080` for local work; the deployed origin in production.
 
      Note the port. A fresh project defaults to `http://localhost:3000` (the
      Next.js convention), but this app is Vite and serves on **8080** — leave
-     the default in place and Google sign-in completes, then dumps the user on
-     a dead port.
+     the default in place and email confirmation links send the user to a
+     dead port. `signUpWithPassword` sets no `emailRedirectTo`, so those links
+     always use the Site URL. Google sign-in (`signInWithGoogle`) never
+     redirects, so this setting doesn't affect it.
 
    - **Redirect URLs** (allow-list) — add `http://localhost:8080/**`, plus your
-     production origin. This is where the app's own `/auth/callback` has to be
-     permitted. Supabase refuses to redirect anywhere not on this list.
+     production origin. Supabase refuses to redirect anywhere not on this list.
 
 That's all the wiring. The app already:
 
-- builds the authorize URL server-side (`startGoogleOAuth`), deriving
-  `redirect_to` from the incoming request origin, so dev and production need no
-  code change;
-- exchanges the returned `?code=` for a session in the `/auth/callback` loader,
-  during SSR, so there is no signed-out flash;
+- renders Google's button in `AuthForm`, with a fresh nonce per mount: Google
+  signs the nonce's SHA-256, the server sends the raw nonce, and Supabase
+  checks they match;
+- exchanges the ID token for a session cookie server-side
+  (`signInWithGoogle`), then goes to the invite or `/app`;
 - stores the real name and avatar Google returns.
 
 ## 2. Email + password
@@ -115,13 +121,12 @@ local part rather than an empty name.
 
 ## 4. Routes and guards
 
-| Route            | Behaviour                                                       |
-| ---------------- | --------------------------------------------------------------- |
-| `/login`         | email + password, and _Continue with Google_                    |
-| `/signup`        | same, plus the confirm-email notice                             |
-| `/auth/callback` | exchanges the OAuth code, then forwards to `/app`               |
-| `/onboarding`    | asks for a business name, creates the org, makes the user owner |
-| `/app`           | signed-in home                                                  |
+| Route         | Behaviour                                                       |
+| ------------- | --------------------------------------------------------------- |
+| `/login`      | email + password, and _Continue with Google_                    |
+| `/signup`     | same, plus the confirm-email notice                             |
+| `/onboarding` | asks for a business name, creates the org, makes the user owner |
+| `/app`        | signed-in home                                                  |
 
 The gate order on `/app` is: **no session → `/login`**, **session but no org →
 `/onboarding`**. The second check matters because every RLS policy in the schema
