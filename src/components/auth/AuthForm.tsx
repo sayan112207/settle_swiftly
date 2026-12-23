@@ -40,6 +40,7 @@ function loadGoogleIdentity(): Promise<GoogleId> {
   return gsiScript;
 }
 
+/** Lowercase hex SHA-256 of a string: the nonce form Google signs into the ID token. */
 async function sha256Hex(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");

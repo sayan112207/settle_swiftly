@@ -57,6 +57,7 @@ export type PublicEnv = {
 
 let cached: PublicEnv | undefined;
 
+/** Parses the `VITE_*` values once and caches them; throws listing every invalid one. */
 export function getPublicEnv(): PublicEnv {
   if (cached) return cached;
 
