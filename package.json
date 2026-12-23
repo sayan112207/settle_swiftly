@@ -17,7 +17,8 @@
     "db:types": "bun scripts/db.ts types",
     "user:create": "bun scripts/test-user.ts create",
     "user:delete": "bun scripts/test-user.ts delete",
-    "user:list": "bun scripts/test-user.ts list"
+    "user:list": "bun scripts/test-user.ts list",
+    "invite:advocate": "bun scripts/invite-advocate.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

@@ -18,6 +18,15 @@ import type {
  * Advocates and the client businesses on the advocate side are fictional.
  */
 
+/**
+ * A chat expiry this many days from the real clock, not the fixtures' as-of
+ * date: the warning compares against the browser's now, so a fixed date
+ * would read as long deleted.
+ */
+function mockChatExpiry(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString();
+}
+
 export const LEGAL_AS_OF = "2026-08-17T09:12:00+05:30";
 
 /** The org's name as the advocate side sees it. */
@@ -381,6 +390,8 @@ export const sharmaMatterFixture: MatterDetail = {
   next_deadline: { on: "2026-08-21", label: "Client response" },
   advocate_accepted: true,
   closed_on: null,
+  chat_expires_at: mockChatExpiry(5),
+  chat_deleted_on: null,
   linked_invoices: [
     {
       invoice_id: LEGAL_INVOICE_IDS.inv2015,
@@ -435,6 +446,8 @@ function shortMatter(
     next_deadline: null,
     advocate_accepted: summary.stage !== "awaiting_acceptance",
     closed_on: summary.stage === "recovered" ? summary.last_update_on : null,
+    chat_expires_at: mockChatExpiry(40),
+    chat_deleted_on: null,
     linked_invoices: [],
     costs: [
       {
@@ -576,6 +589,8 @@ export const businessMatterDetailsFixture: Record<string, MatterDetail> = {
     next_deadline: null,
     advocate_accepted: false,
     closed_on: null,
+    chat_expires_at: mockChatExpiry(40),
+    chat_deleted_on: null,
     linked_invoices: [
       {
         invoice_id: LEGAL_INVOICE_IDS.inv1691,
@@ -628,6 +643,8 @@ export const businessMatterDetailsFixture: Record<string, MatterDetail> = {
     next_deadline: null,
     advocate_accepted: true,
     closed_on: "2026-07-22",
+    chat_expires_at: mockChatExpiry(40),
+    chat_deleted_on: null,
     linked_invoices: [
       {
         invoice_id: LEGAL_INVOICE_IDS.inv1290,

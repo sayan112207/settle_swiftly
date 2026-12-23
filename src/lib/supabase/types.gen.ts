@@ -240,6 +240,112 @@ export type Database = {
           },
         ]
       }
+      advocate_invites: {
+        Row: {
+          advocate_id: string | null
+          created_at: string
+          email: string | null
+          expires_at: string
+          id: string
+          note: string | null
+          token_hash: string
+          used_at: string | null
+          used_by: string | null
+        }
+        Insert: {
+          advocate_id?: string | null
+          created_at?: string
+          email?: string | null
+          expires_at?: string
+          id?: string
+          note?: string | null
+          token_hash: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Update: {
+          advocate_id?: string | null
+          created_at?: string
+          email?: string | null
+          expires_at?: string
+          id?: string
+          note?: string | null
+          token_hash?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Relationships: []
+      }
+      advocate_users: {
+        Row: {
+          advocate_id: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          advocate_id: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          advocate_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      advocates: {
+        Row: {
+          active: boolean
+          created_at: string
+          enrolment_number: string
+          facts: string[]
+          id: string
+          jurisdiction: string
+          languages: string[]
+          location: string
+          name: string
+          note: string
+          notice_fee: number
+          practice: string
+          responds_in_days: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          enrolment_number: string
+          facts?: string[]
+          id?: string
+          jurisdiction: string
+          languages: string[]
+          location: string
+          name: string
+          note: string
+          notice_fee: number
+          practice: string
+          responds_in_days: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          enrolment_number?: string
+          facts?: string[]
+          id?: string
+          jurisdiction?: string
+          languages?: string[]
+          location?: string
+          name?: string
+          note?: string
+          notice_fee?: number
+          practice?: string
+          responds_in_days?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       audit_log: {
         Row: {
           actor_id: string | null
@@ -1270,6 +1376,111 @@ export type Database = {
           },
         ]
       }
+      matter_documents: {
+        Row: {
+          added_at: string
+          added_by: string
+          added_by_user: string | null
+          entry_id: string | null
+          id: string
+          matter_id: string
+          name: string
+          org_id: string
+          size_bytes: number
+          storage_key: string
+        }
+        Insert: {
+          added_at?: string
+          added_by: string
+          added_by_user?: string | null
+          entry_id?: string | null
+          id?: string
+          matter_id: string
+          name: string
+          org_id: string
+          size_bytes: number
+          storage_key: string
+        }
+        Update: {
+          added_at?: string
+          added_by?: string
+          added_by_user?: string | null
+          entry_id?: string | null
+          id?: string
+          matter_id?: string
+          name?: string
+          org_id?: string
+          size_bytes?: number
+          storage_key?: string
+        }
+        Relationships: []
+      }
+      matters: {
+        Row: {
+          account_id: string
+          advocate_accepted: boolean
+          advocate_id: string | null
+          chat_deleted_at: string | null
+          chat_expires_at: string
+          chat_purge_attempts: number
+          claim_amount: number
+          closed_on: string | null
+          created_at: string
+          demand_period_days: number | null
+          demand_text: string
+          id: string
+          next_deadline_on: string | null
+          opened_by: string | null
+          opened_on: string
+          org_id: string
+          route: string
+          stage: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          advocate_accepted?: boolean
+          advocate_id?: string | null
+          chat_deleted_at?: string | null
+          chat_expires_at?: string
+          chat_purge_attempts?: number
+          claim_amount: number
+          closed_on?: string | null
+          created_at?: string
+          demand_period_days?: number | null
+          demand_text: string
+          id?: string
+          next_deadline_on?: string | null
+          opened_by?: string | null
+          opened_on: string
+          org_id: string
+          route: string
+          stage?: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          advocate_accepted?: boolean
+          advocate_id?: string | null
+          chat_deleted_at?: string | null
+          chat_expires_at?: string
+          chat_purge_attempts?: number
+          claim_amount?: number
+          closed_on?: string | null
+          created_at?: string
+          demand_period_days?: number | null
+          demand_text?: string
+          id?: string
+          next_deadline_on?: string | null
+          opened_by?: string | null
+          opened_on?: string
+          org_id?: string
+          route?: string
+          stage?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       org_members: {
         Row: {
           created_at: string
@@ -1660,6 +1871,11 @@ export type Database = {
       }
     }
     Functions: {
+      advocate_accept_invite: {
+        Args: { p_profile: Json; p_token: string }
+        Returns: string
+      }
+      advocate_invite_status: { Args: { p_token: string }; Returns: Json }
       account_archive: {
         Args: { p_account: string; p_confirm_name: string; p_if_match: string }
         Returns: undefined
@@ -1771,6 +1987,71 @@ export type Database = {
         }
         Returns: undefined
       }
+      legal_chat_purge_due: {
+        Args: { p_limit?: number }
+        Returns: {
+          matter_id: string
+          storage_keys: string[]
+        }[]
+      }
+      legal_add_document: {
+        Args: {
+          p_matter: string
+          p_name: string
+          p_org: string
+          p_size: number
+          p_viewer: string
+        }
+        Returns: Json
+      }
+      legal_create_matters: {
+        Args: {
+          p_advocate: string
+          p_demand_text: string
+          p_invoice_ids: string[]
+          p_org: string
+          p_route: string
+        }
+        Returns: string[]
+      }
+      legal_eligible: { Args: { p_org: string }; Returns: Json }
+      legal_extend_chat: { Args: { p_matter: string }; Returns: string }
+      legal_matter: {
+        Args: { p_matter: string; p_org: string; p_viewer: string }
+        Returns: Json
+      }
+      legal_matters: {
+        Args: { p_org: string; p_viewer: string }
+        Returns: Json
+      }
+      legal_post_message: {
+        Args: {
+          p_attachment_ids: string[]
+          p_body: string
+          p_matter: string
+          p_org: string
+          p_viewer: string
+        }
+        Returns: Json
+      }
+      legal_purge_chat: { Args: { p_matter: string }; Returns: undefined }
+      legal_update_matter: {
+        Args: {
+          p_deadline: string
+          p_matter: string
+          p_stage: Database["public"]["Enums"]["matter_stage"]
+        }
+        Returns: undefined
+      }
+      legal_withdraw_message: {
+        Args: {
+          p_entry: string
+          p_matter: string
+          p_org: string
+          p_viewer: string
+        }
+        Returns: undefined
+      }
       reconcile_broken_promises: { Args: { p_org: string }; Returns: number }
       schedule_reminder: {
         Args: {
@@ -1816,6 +2097,19 @@ export type Database = {
         | "paid"
         | "void"
         | "written_off"
+      matter_route:
+        | "section_43bh_notice"
+        | "msefc_reference"
+        | "advocate_notice"
+        | "summary_suit"
+      matter_stage:
+        | "awaiting_acceptance"
+        | "notice_drafting"
+        | "notice_issued"
+        | "awaiting_response"
+        | "client_responded"
+        | "recovered"
+        | "closed"
       org_role: "owner" | "admin" | "member"
       reminder_status: "scheduled" | "sent" | "failed" | "cancelled"
       reminder_tone: "gentle" | "standard" | "firm"
@@ -1958,6 +2252,21 @@ export const Constants = {
         "paid",
         "void",
         "written_off",
+      ],
+      matter_route: [
+        "section_43bh_notice",
+        "msefc_reference",
+        "advocate_notice",
+        "summary_suit",
+      ],
+      matter_stage: [
+        "awaiting_acceptance",
+        "notice_drafting",
+        "notice_issued",
+        "awaiting_response",
+        "client_responded",
+        "recovered",
+        "closed",
       ],
       org_role: ["owner", "admin", "member"],
       reminder_status: ["scheduled", "sent", "failed", "cancelled"],

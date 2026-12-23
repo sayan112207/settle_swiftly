@@ -12,6 +12,8 @@ export const Route = createFileRoute("/onboarding")({
     if (!ctx.user) throw redirect({ to: "/login" });
     // Already set up — nothing to onboard.
     if (ctx.orgs.length > 0) throw redirect({ to: "/app" });
+    // An advocate must never create a workspace (contract §8).
+    if (ctx.isAdvocate) throw redirect({ to: "/advocate" });
     return { displayName: ctx.user.displayName };
   },
   component: OnboardingPage,

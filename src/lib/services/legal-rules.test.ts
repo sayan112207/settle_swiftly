@@ -30,6 +30,7 @@ import {
   stageStrip,
   statutoryRoutesOpen,
   totalMatterCost,
+  chatRetention,
 } from "@/lib/services/legal-rules";
 import {
   advocateMatterDetailsFixture,
@@ -320,5 +321,37 @@ describe("invoice id search param", () => {
     expect(parseInvoiceIds(serialiseInvoiceIds(ids))).toEqual(ids);
     expect(parseInvoiceIds(`${ids[0]},nope,,${ids[0]}`)).toEqual([ids[0]]);
     expect(parseInvoiceIds(undefined)).toEqual([]);
+  });
+});
+
+describe("chatRetention", () => {
+  const now = new Date("2026-08-17T06:00:00Z");
+  const at = (days: number) => new Date(now.getTime() + days * 86_400_000).toISOString();
+
+  test("no warning with more than 7 days left", () => {
+    expect(chatRetention({ chat_expires_at: at(20), chat_deleted_on: null }, now)).toEqual({
+      state: "kept",
+      expiresAt: at(20),
+      daysLeft: 20,
+      warn: false,
+    });
+  });
+
+  test("warns from 7 days out, and rounds a part day up", () => {
+    const r = chatRetention({ chat_expires_at: at(6.2), chat_deleted_on: null }, now);
+    expect(r.state === "kept" && r.daysLeft).toBe(7);
+    expect(r.state === "kept" && r.warn).toBe(true);
+  });
+
+  test("never says 0 days while the chat still exists", () => {
+    const r = chatRetention({ chat_expires_at: at(-0.1), chat_deleted_on: null }, now);
+    expect(r.state === "kept" && r.daysLeft).toBe(1);
+  });
+
+  test("a deleted chat reports its date", () => {
+    expect(chatRetention({ chat_expires_at: null, chat_deleted_on: "2026-08-10" }, now)).toEqual({
+      state: "deleted",
+      deletedOn: "2026-08-10",
+    });
   });
 });

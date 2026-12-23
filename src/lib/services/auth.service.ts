@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestUrl } from "@tanstack/react-start/server";
+import { deleteCookie, getCookie, getRequestUrl, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 
+import { isInviteToken } from "@/lib/services/advocate-invite-token";
 import { retryOnJwtSkew } from "@/lib/supabase/jwt-skew-retry";
 import { getUserSupabase } from "@/lib/supabase/user-client.server";
 import { signInSchema, signUpSchema } from "@/lib/schemas/auth.schema";
@@ -18,7 +19,12 @@ export type OrgSummary = { id: string; name: string; role: string };
 export type AuthContext = {
   user: AuthedUser | null;
   orgs: OrgSummary[];
+  /** Linked to an advocate profile: belongs in /advocate, never /onboarding. */
+  isAdvocate: boolean;
 };
+
+/** Carries an advocate invite token across the Google round trip. */
+const INVITE_COOKIE = "advocate_invite";
 
 /** Generic on purpose — never reveal whether an address has an account. */
 const GENERIC_CREDENTIALS_ERROR = "That email and password combination didn't work.";
@@ -40,7 +46,7 @@ export const getAuthContext = createServerFn({ method: "GET" }).handler(
     // getUser() revalidates the JWT with the auth server; getSession() would
     // trust a cookie the client controls.
     const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError || !userData.user) return { user: null, orgs: [] };
+    if (userError || !userData.user) return { user: null, orgs: [], isAdvocate: false };
 
     const authUser = userData.user;
 
@@ -61,12 +67,14 @@ export const getAuthContext = createServerFn({ method: "GET" }).handler(
           .select("role, orgs(id, name)")
           .eq("user_id", authUser.id)
           .order("created_at", { ascending: true }),
+        // RLS shows a user only their own advocate_users row.
+        supabase.from("advocate_users").select("user_id").eq("user_id", authUser.id).maybeSingle(),
       ]);
 
     // Retried once on PGRST303 (JWT issued at future): the membership query is
     // the first PostgREST call after an OAuth sign-in, where clock drift bites.
-    const [{ data: profile }, { data: memberships, error: membershipsError }] =
-      await retryOnJwtSkew(loadProfileAndMemberships, ([, m]) => m.error);
+    const [{ data: profile }, { data: memberships, error: membershipsError }, advocateLink] =
+      await retryOnJwtSkew(loadProfileAndMemberships, ([, m, a]) => m.error ?? a.error);
 
     // A failed query is not the same as "belongs to no orgs". Silently
     // returning an empty list would send an existing user to /onboarding and
@@ -75,6 +83,13 @@ export const getAuthContext = createServerFn({ method: "GET" }).handler(
     if (membershipsError) {
       console.error("[auth] could not load org memberships", membershipsError);
       throw new Error("Could not load your workspaces. Please try again.");
+    }
+
+    // Read as "not an advocate", a failed lookup would send an advocate to
+    // /onboarding. Same reasoning as the memberships check above.
+    if (advocateLink.error) {
+      console.error("[auth] could not load advocate link", advocateLink.error);
+      throw new Error("Could not load your account. Please try again.");
     }
 
     const orgs: OrgSummary[] = (memberships ?? []).flatMap((m) => {
@@ -92,6 +107,7 @@ export const getAuthContext = createServerFn({ method: "GET" }).handler(
         avatarUrl: profile?.avatar_url ?? null,
       },
       orgs,
+      isAdvocate: advocateLink.data !== null,
     };
   },
 );
@@ -178,10 +194,27 @@ export const signOut = createServerFn({ method: "POST" }).handler(async () => {
  * written to a cookie by the server client here, and read again by
  * `completeOAuth` — which is why both halves must run server-side.
  */
-export const startGoogleOAuth = createServerFn({ method: "POST" }).handler(
-  async (): Promise<{ url: string } | { error: string }> => {
+export const startGoogleOAuth = createServerFn({ method: "POST" })
+  .validator(z.object({ invite: z.string().optional() }))
+  .handler(async ({ data: input }): Promise<{ url: string } | { error: string }> => {
     const supabase = getUserSupabase();
     const origin = new URL(getRequestUrl()).origin;
+
+    // Google's round trip drops our query string, so an advocate invite rides
+    // in a short-lived cookie and /auth/callback sends them back to it.
+    // Every attempt replaces it, so a plain sign-in never inherits the token
+    // of an invite attempt that was abandoned.
+    if (input.invite && isInviteToken(input.invite)) {
+      setCookie(INVITE_COOKIE, input.invite, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: origin.startsWith("https:"),
+        path: "/",
+        maxAge: 15 * 60,
+      });
+    } else {
+      deleteCookie(INVITE_COOKIE, { path: "/" });
+    }
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -196,18 +229,36 @@ export const startGoogleOAuth = createServerFn({ method: "POST" }).handler(
       return { error: error?.message ?? "Could not start Google sign-in." };
     }
     return { url: data.url };
-  },
-);
-
-/** Exchanges the `?code=` from Google's redirect for a session cookie. */
-export const completeOAuth = createServerFn({ method: "POST" })
-  .validator(z.object({ code: z.string().min(1) }))
-  .handler(async ({ data }): Promise<{ ok: true } | { ok: false; message: string }> => {
-    const supabase = getUserSupabase();
-    const { error } = await supabase.auth.exchangeCodeForSession(data.code);
-    if (error) {
-      console.error("[auth] oauth code exchange failed", error);
-      return { ok: false, message: "That sign-in link didn't work. Please try again." };
-    }
-    return { ok: true };
   });
+
+/** Reads and clears the invite cookie: the round trip is over either way. */
+function takeInviteCookie(): string | null {
+  const invite = getCookie(INVITE_COOKIE);
+  if (invite) deleteCookie(INVITE_COOKIE, { path: "/" });
+  return invite && isInviteToken(invite) ? invite : null;
+}
+
+/**
+ * Exchanges the `?code=` from Google's redirect for a session cookie. Without
+ * a code (cancelled at Google) it only hands back the invite. Either way the
+ * invite comes back, so a failed attempt can return to /login with it.
+ */
+export const completeOAuth = createServerFn({ method: "POST" })
+  .validator(z.object({ code: z.string().min(1).optional() }))
+  .handler(
+    async ({
+      data,
+    }): Promise<
+      { ok: true; invite: string | null } | { ok: false; message: string; invite: string | null }
+    > => {
+      const invite = takeInviteCookie();
+      if (!data.code) return { ok: false, message: "Google sign-in didn't complete.", invite };
+      const supabase = getUserSupabase();
+      const { error } = await supabase.auth.exchangeCodeForSession(data.code);
+      if (error) {
+        console.error("[auth] oauth code exchange failed", error);
+        return { ok: false, message: "That sign-in link didn't work. Please try again.", invite };
+      }
+      return { ok: true, invite };
+    },
+  );

@@ -171,7 +171,10 @@ function MatterList({
         Matters · {query.data.length}
       </h1>
       {query.data.length === 0 ? (
-        <p className="px-4 py-6 text-prose text-fg-soft">No matters have been sent to you yet.</p>
+        <p className="px-4 py-6 text-prose text-fg-soft">
+          No matters have been sent to you yet. If you have just joined, businesses can choose you
+          once we have verified your enrolment.
+        </p>
       ) : (
         <ul className="space-y-0.5 px-2 pb-4">
           {query.data.map((matter) => (

@@ -3,6 +3,7 @@ import {
   advocatesResponseSchema,
   attachmentSchema,
   createMatterBodySchema,
+  extendChatResponseSchema,
   eligibleResponseSchema,
   matterDetailSchema,
   matterListSchema,
@@ -13,6 +14,7 @@ import {
   type Attachment,
   type CreateMatterBody,
   type EligibleResponse,
+  type ExtendChatResponse,
   type MatterDetail,
   type MatterSummary,
   type PostMessageBody,
@@ -27,6 +29,8 @@ import {
 } from "@/lib/services/feature-api";
 import {
   attachmentError,
+  CHAT_EXTENSION_DAYS,
+  CHAT_RETENTION_DAYS,
   escalationEligible,
   fromPaise,
   isClosedStage,
@@ -231,6 +235,8 @@ export async function createMatters(body: CreateMatterBody): Promise<MatterSumma
         ],
         brief: null,
         client_contact: null,
+        chat_expires_at: new Date(Date.now() + CHAT_RETENTION_DAYS * 86_400_000).toISOString(),
+        chat_deleted_on: null,
       };
       store.advocateDetails[matterId] = {
         ...structuredClone(store.businessDetails[matterId]),
@@ -281,6 +287,20 @@ function mockDetails(matterId: string): MatterDetail[] {
   return [store.businessDetails[matterId], store.advocateDetails[matterId]].filter(
     (detail): detail is MatterDetail => detail !== undefined,
   );
+}
+
+/**
+ * `GET {matter}/attachments/{document}`: where a file downloads from. The
+ * server decrypts it, so a plain link works with the session cookie. Null under
+ * mocks, which hold no file bytes.
+ */
+export function attachmentDownloadUrl(
+  viewer: MatterViewer,
+  matterId: string,
+  documentId: string,
+): string | null {
+  if (getPublicEnv().useMocks) return null;
+  return `/api/v1${matterBase(viewer)}/${encodeURIComponent(matterId)}/attachments/${encodeURIComponent(documentId)}`;
 }
 
 /** Attachments uploaded under mocks, waiting for the message that carries them. */
@@ -486,4 +506,40 @@ export async function updateAdvocateMatter(
     payload,
     PORTAL_COMING_SOON,
   );
+}
+
+/**
+ * `POST /api/v1/advocate/matters/{id}/extend-chat`. Keeps the chat (messages
+ * and files) 30 days past its current deletion date. Advocate only; the
+ * record gets an event saying so. Mocks move both views' expiry.
+ */
+export async function extendMatterChat(
+  matterId: string,
+  advocateName: string,
+): Promise<ExtendChatResponse> {
+  if (getPublicEnv().useMocks) {
+    await mockDelay(250);
+    const details = mockDetails(matterId);
+    const current = details[0]?.chat_expires_at;
+    if (!current) throw new FeatureApiError("chat_deleted", "This chat was already deleted.");
+    const until = new Date(new Date(current).getTime() + CHAT_EXTENSION_DAYS * 86_400_000);
+    for (const detail of details) {
+      detail.chat_expires_at = until.toISOString();
+      detail.thread.push({
+        type: "event",
+        entry_id: crypto.randomUUID(),
+        at: mockNow(),
+        label: `Chat kept until ${until.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })} by ${advocateName}`,
+        attachments: [],
+      });
+    }
+    return extendChatResponseSchema.parse({ chat_expires_at: until.toISOString() });
+  }
+  const response = await featureWrite(
+    `/advocate/matters/${encodeURIComponent(matterId)}/extend-chat`,
+    "POST",
+    {},
+    PORTAL_COMING_SOON,
+  );
+  return extendChatResponseSchema.parse(response);
 }

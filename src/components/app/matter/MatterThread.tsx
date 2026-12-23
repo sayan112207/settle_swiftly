@@ -8,6 +8,7 @@ import {
   formatThreadTime,
   groupThreadByDay,
 } from "@/lib/services/legal-rules";
+import { attachmentDownloadUrl } from "@/lib/services/legal";
 import { cn } from "@/lib/utils";
 
 /**
@@ -237,6 +238,7 @@ export function AttachmentCard({
   viewer: "business" | "advocate";
   compact?: boolean;
 }) {
+  const href = attachmentDownloadUrl(viewer, detail.matter_id, file.document_id);
   return (
     <div
       className={cn(
@@ -256,15 +258,27 @@ export function AttachmentCard({
           {addedByLabel(file, detail, viewer)}
         </p>
       </div>
-      <button
-        type="button"
-        disabled
-        title="Coming soon"
-        aria-label={`Download ${file.name} (coming soon)`}
-        className="shrink-0 cursor-not-allowed rounded-nav p-1.5 text-fg-muted opacity-50"
-      >
-        <Download className="size-4" aria-hidden="true" />
-      </button>
+      {href ? (
+        <a
+          href={href}
+          download={file.name}
+          title="Download"
+          aria-label={`Download ${file.name}`}
+          className="shrink-0 rounded-nav p-1.5 text-fg-muted transition-colors hover:bg-alt hover:text-fg"
+        >
+          <Download className="size-4" aria-hidden="true" />
+        </a>
+      ) : (
+        <button
+          type="button"
+          disabled
+          title="Coming soon"
+          aria-label={`Download ${file.name} (coming soon)`}
+          className="shrink-0 cursor-not-allowed rounded-nav p-1.5 text-fg-muted opacity-50"
+        >
+          <Download className="size-4" aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

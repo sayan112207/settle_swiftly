@@ -24,6 +24,13 @@ export const createOrg = createServerFn({ method: "POST" })
         if (error.code === "42501") {
           return { ok: false, message: "Your session expired. Please sign in again." };
         }
+        // An advocate login can't own a workspace (contract §8).
+        if (error.message === "advocate_no_workspace") {
+          return {
+            ok: false,
+            message: "This login belongs to an advocate, so it can't create a workspace.",
+          };
+        }
         console.error("[orgs] create_org failed", error);
         return { ok: false, message: "Couldn't create your workspace. Please try again." };
       }

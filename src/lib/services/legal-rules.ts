@@ -418,3 +418,36 @@ export function parseInvoiceIds(raw: string | undefined): string[] {
 export function serialiseInvoiceIds(ids: Iterable<string>): string {
   return [...ids].join(",");
 }
+
+/** Days a matter's chat is kept after the matter opens. */
+export const CHAT_RETENTION_DAYS = 60;
+/** Days one extension adds to the chat's deletion date. */
+export const CHAT_EXTENSION_DAYS = 30;
+/** How close to deletion the advocate is asked to extend. */
+export const CHAT_WARN_DAYS = 7;
+
+export type ChatRetention =
+  | { state: "deleted"; deletedOn: string | null }
+  | { state: "kept"; expiresAt: string; daysLeft: number; warn: boolean };
+
+/**
+ * Where a matter's chat stands: deleted, or kept until a date. `daysLeft`
+ * rounds up, so a chat deleted later today reads as 1 day, never 0 while it
+ * still exists. `warn` is true from 7 days out.
+ */
+export function chatRetention(
+  detail: Pick<MatterDetail, "chat_expires_at" | "chat_deleted_on">,
+  now: Date = new Date(),
+): ChatRetention {
+  if (detail.chat_deleted_on !== null || detail.chat_expires_at === null) {
+    return { state: "deleted", deletedOn: detail.chat_deleted_on };
+  }
+  const msLeft = new Date(detail.chat_expires_at).getTime() - now.getTime();
+  const daysLeft = Math.max(1, Math.ceil(msLeft / 86_400_000));
+  return {
+    state: "kept",
+    expiresAt: detail.chat_expires_at,
+    daysLeft,
+    warn: daysLeft <= CHAT_WARN_DAYS,
+  };
+}
