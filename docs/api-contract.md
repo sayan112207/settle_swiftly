@@ -245,7 +245,7 @@ Base path `/api/v1`. All responses JSON. Money as **decimal strings**, never flo
 
 Aging array order is fixed and matches the enum order. The frontend renders in array order and does not sort.
 
-### `GET /api/v1/dashboard/chase-queue?limit=6`
+### `GET /api/v1/dashboard/chase-queue?limit=6&offset=0`
 
 ```json
 {
@@ -265,7 +265,7 @@ Aging array order is fixed and matches the enum order. The frontend renders in a
 }
 ```
 
-`limit` defaults to 6, max 50. Sorted by `priority_score` descending, `amount_outstanding` descending as tiebreak.
+`limit` defaults to 6, max 50. `offset` defaults to 0 and skips that many ranked rows, for paging past the first 50; `total_eligible` is always the full count. Sorted by `priority_score` descending, `amount_outstanding` descending as tiebreak. A bad `offset` is a `422 invalid_offset`.
 
 ### `POST /api/v1/chases`
 

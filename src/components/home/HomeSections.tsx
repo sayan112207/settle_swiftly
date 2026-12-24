@@ -78,7 +78,23 @@ export function Approval() {
                 </p>
                 <p className="apr">Email to Priya, Accounts</p>
               </div>
-              <span className="pill pd-warn">Draft</span>
+              {/* Draft swaps to Sent as the card crosses the seam. */}
+              <span className="apill">
+                <span
+                  className="pill pd-warn k-out"
+                  data-a="A1"
+                  style={vars({ "--dl": "1.5s", "--du": "0.2s" })}
+                >
+                  Draft
+                </span>
+                <span
+                  className="pill pd-acc k-in"
+                  data-a="A1"
+                  style={vars({ "--dl": "1.6s", "--du": "0.3s", "--fy": "4px" })}
+                >
+                  Sent
+                </span>
+              </span>
             </div>
             <p className="aprev">
               Hi Priya, <span className="mono">INV-2117</span> for{" "}
@@ -93,8 +109,10 @@ export function Approval() {
             </p>
           </div>
           <div className="seam ap">
-            <span className="abtn k-press" data-a="A1" style={vars({ "--dl": "0.95s" })}>
-              Approve
+            <span className="k-out" data-a="A1" style={vars({ "--dl": "1.3s", "--du": "0.3s" })}>
+              <span className="abtn k-press" data-a="A1" style={vars({ "--dl": "0.95s" })}>
+                Approve
+              </span>
             </span>
           </div>
           <CursorArrow className="cursor" data-a="A1" />

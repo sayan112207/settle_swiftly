@@ -65,6 +65,7 @@ export function SiteNav({ current, hero = false }: { current: string; hero?: boo
 
   const [w, setW] = useState(1280);
   const [solid, setSolid] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [open, setOpen] = useState<Panel | "">("");
   const [by, setBy] = useState<Opener | "">("");
   const [menu, setMenu] = useState(false);
@@ -111,9 +112,26 @@ export function SiteNav({ current, hero = false }: { current: string; hero?: boo
     if (open && by === "hover") closeT.current = setTimeout(() => close(), 200);
   };
 
-  // Scroll (solid bar), resize (reset at the breakpoint), outside click and Escape.
+  // Scroll (solid bar, hide on the way down), resize (reset at the breakpoint), outside click and Escape.
   useEffect(() => {
-    const onScroll = () => setSolid(window.scrollY > 40);
+    let lastY = window.scrollY;
+    let run = 0; // Scroll distance in the current direction (+ down, - up).
+    const onScroll = () => {
+      const y = window.scrollY;
+      const d = y - lastY;
+      lastY = y;
+      setSolid(y > 40);
+      if (y <= 64) {
+        setHidden(false);
+        run = 0;
+        return;
+      }
+      run = d * run > 0 ? run + d : d;
+      if (Math.abs(run) >= 8) {
+        // Keep the bar while keyboard focus is inside it.
+        setHidden(run > 0 && !rootRef.current?.contains(document.activeElement));
+      }
+    };
     let rt: ReturnType<typeof setTimeout>;
     const onResize = () => {
       clearTimeout(rt);
@@ -285,6 +303,8 @@ export function SiteNav({ current, hero = false }: { current: string; hero?: boo
       ref={rootRef}
       data-armed={armed ? "true" : "false"}
       data-solid={!hero || solid || !!open || menu ? "true" : "false"}
+      data-hide={hidden && !open && !menu ? "true" : "false"}
+      onFocus={() => setHidden(false)}
     >
       <header className="snb" ref={barRef} onBlur={onBlur}>
         <div className="wrap snbar">

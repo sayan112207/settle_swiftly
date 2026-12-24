@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, useIsMutating } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useIsMutating } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -8,12 +8,8 @@ import { AppSkeleton } from "@/components/app/AppSkeleton";
 import { PriorityBadge } from "@/components/app/PriorityBadge";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { formatDays, formatINR } from "@/lib/format";
-import {
-  DashboardApiError,
-  dashboardQueryKeys,
-  getChaseQueue,
-  postChases,
-} from "@/lib/services/dashboard";
+import { chasingQueueKey, useChasingQueue } from "@/hooks/use-chasing-queue";
+import { DashboardApiError, dashboardQueryKeys, postChases } from "@/lib/services/dashboard";
 import type { ChaseQueueItem, ChaseSkipped } from "@/lib/schemas/dashboard";
 import { useChasingContext } from "@/lib/contexts/chasing-context";
 
@@ -22,15 +18,6 @@ export const Route = createFileRoute("/app/chasing/")({
   component: ApprovalQueuePage,
 });
 
-/**
- * The dedicated Chasing page requests the full queue (contract max: 50), not
- * the Dashboard widget's default of 6. It uses its own query key rather than
- * `dashboardQueryKeys.chaseQueue` so the two views' differently-sized results
- * never overwrite each other in the cache; both are still invalidated
- * together after a successful chase so neither goes stale.
- */
-const CHASING_QUEUE_LIMIT = 50;
-const chasingQueueKey = ["dashboard", "chase-queue", "full"] as const;
 const SKIPPED_PAGE_SIZE = 5;
 
 /** Extracts user-facing error message from API error or returns fallback. */
@@ -54,20 +41,14 @@ export function skippedLabel(
 /** Approval queue page: displays chase queue items with approve/skip actions. */
 function ApprovalQueuePage() {
   const queryClient = useQueryClient();
-  const { skippedIds, setSkippedIds } = useChasingContext();
+  const { skippedIds, setSkippedIds, onApproved } = useChasingContext();
   const bulkMutating = useIsMutating({ mutationKey: ["chasing", "approve-all"] });
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [skippedPage, setSkippedPage] = useState(0);
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
 
-  const queueQuery = useQuery({
-    queryKey: chasingQueueKey,
-    queryFn: () => getChaseQueue(CHASING_QUEUE_LIMIT),
-    retry: false,
-  });
-
-  const allItems = queueQuery.data?.items ?? [];
+  const { query: queueQuery, items: allItems, totalEligible } = useChasingQueue();
   const items = allItems.filter((item) => !skippedIds.has(item.invoice_id));
   const skippedItems = allItems.filter((item) => skippedIds.has(item.invoice_id));
 
@@ -96,6 +77,7 @@ function ApprovalQueuePage() {
   const approveMutation = useMutation({
     mutationFn: (invoiceIds: readonly string[]) => postChases(invoiceIds),
     onSuccess: async (result, invoiceIds) => {
+      onApproved(invoiceIds);
       setPendingIds((current) => {
         const next = new Set(current);
         for (const id of invoiceIds) next.delete(id);
@@ -163,9 +145,16 @@ function ApprovalQueuePage() {
         </div>
       ) : null}
 
-      {!queueQuery.isPending && !queueQuery.isError && items.length === 0 ? <EmptyQueue /> : null}
+      {!queueQuery.isPending &&
+      !queueQuery.isError &&
+      items.length === 0 &&
+      !queueQuery.hasNextPage ? (
+        <EmptyQueue />
+      ) : null}
 
-      {!queueQuery.isPending && !queueQuery.isError && items.length > 0 ? (
+      {!queueQuery.isPending &&
+      !queueQuery.isError &&
+      (items.length > 0 || queueQuery.hasNextPage) ? (
         <div className="flex flex-col gap-3">
           {items.map((item) => (
             <ChaseCard
@@ -183,8 +172,27 @@ function ApprovalQueuePage() {
             />
           ))}
           <p className="tnum mt-1 text-prose text-fg-muted">
-            Showing {items.length} of {queueQuery.data.total_eligible}
+            Showing {items.length} of {totalEligible}
           </p>
+          {queueQuery.hasNextPage ? (
+            <div>
+              <AppButton
+                variant="secondary"
+                // Not mid-fetch: fetchNextPage would cancel a running refetch.
+                disabled={queueQuery.isFetching}
+                onClick={async () => {
+                  const next = await queueQuery.fetchNextPage();
+                  // A failed page keeps its error (and the Retry button); a refetch would clear it.
+                  if (next.isError) return;
+                  // Reload every page in one pass: a change above an earlier page's
+                  // boundary (one invoice paid, another newly due) never shifts that boundary.
+                  await queueQuery.refetch();
+                }}
+              >
+                {queueQuery.isFetching ? "Loading…" : "Load more"}
+              </AppButton>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
