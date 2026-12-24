@@ -115,6 +115,10 @@ export function Approval() {
               </span>
             </span>
           </div>
+          {/* Fills the Drafted side once the card has crossed, so it never reads as half-done. */}
+          <div className="adone k-in" data-a="A1" style={vars({ "--dl": "1.8s", "--du": "0.4s" })}>
+            Nothing waiting for you
+          </div>
           <CursorArrow className="cursor" data-a="A1" />
         </div>
         <div className="pane pb dk">
