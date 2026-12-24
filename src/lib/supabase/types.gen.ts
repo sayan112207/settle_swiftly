@@ -2030,6 +2030,219 @@ export type Database = {
         }
         Relationships: []
       }
+      zoho_connections: {
+        Row: {
+          access_expires_at: string | null
+          access_token_enc: string | null
+          api_calls_day: string | null
+          api_calls_today: number
+          base_currency: string | null
+          connected_by: string | null
+          created_at: string
+          data_center: string
+          deposit_account_id: string | null
+          id: string
+          last_error: string | null
+          last_synced_at: string | null
+          org_id: string
+          refresh_token_enc: string
+          revoked_at: string | null
+          scopes: string
+          sync_locked_until: string | null
+          updated_at: string
+          zoho_org_id: string | null
+          zoho_org_name: string | null
+        }
+        Insert: {
+          access_expires_at?: string | null
+          access_token_enc?: string | null
+          api_calls_day?: string | null
+          api_calls_today?: number
+          base_currency?: string | null
+          connected_by?: string | null
+          created_at?: string
+          data_center: string
+          deposit_account_id?: string | null
+          id?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          org_id: string
+          refresh_token_enc: string
+          revoked_at?: string | null
+          scopes: string
+          sync_locked_until?: string | null
+          updated_at?: string
+          zoho_org_id?: string | null
+          zoho_org_name?: string | null
+        }
+        Update: {
+          access_expires_at?: string | null
+          access_token_enc?: string | null
+          api_calls_day?: string | null
+          api_calls_today?: number
+          base_currency?: string | null
+          connected_by?: string | null
+          created_at?: string
+          data_center?: string
+          deposit_account_id?: string | null
+          id?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          org_id?: string
+          refresh_token_enc?: string
+          revoked_at?: string | null
+          scopes?: string
+          sync_locked_until?: string | null
+          updated_at?: string
+          zoho_org_id?: string | null
+          zoho_org_name?: string | null
+        }
+        Relationships: []
+      }
+      zoho_oauth_states: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          org_id: string
+          state_hash: string
+          used_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          org_id: string
+          state_hash: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          org_id?: string
+          state_hash?: string
+          used_at?: string | null
+        }
+        Relationships: []
+      }
+      zoho_sync_cursors: {
+        Row: {
+          backfill: Json | null
+          connection_id: string
+          modified_since: string | null
+          object_type: string
+          updated_at: string
+        }
+        Insert: {
+          backfill?: Json | null
+          connection_id: string
+          modified_since?: string | null
+          object_type: string
+          updated_at?: string
+        }
+        Update: {
+          backfill?: Json | null
+          connection_id?: string
+          modified_since?: string | null
+          object_type?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      zoho_sync_runs: {
+        Row: {
+          api_calls: number
+          connection_id: string
+          counts: Json
+          error: string | null
+          finished_at: string | null
+          id: string
+          kind: string
+          org_id: string
+          started_at: string
+        }
+        Insert: {
+          api_calls?: number
+          connection_id: string
+          counts?: Json
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          kind: string
+          org_id: string
+          started_at?: string
+        }
+        Update: {
+          api_calls?: number
+          connection_id?: string
+          counts?: Json
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          kind?: string
+          org_id?: string
+          started_at?: string
+        }
+        Relationships: []
+      }
+      zoho_writes: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          attempts: number
+          created_at: string
+          created_by: string | null
+          id: string
+          invoice_id: string
+          last_error: string | null
+          org_id: string
+          payload: Json
+          payment_id: string
+          reference: string
+          status: Database["public"]["Enums"]["zoho_write_status"]
+          updated_at: string
+          zoho_payment_id: string | null
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          attempts?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invoice_id: string
+          last_error?: string | null
+          org_id: string
+          payload: Json
+          payment_id: string
+          reference: string
+          status?: Database["public"]["Enums"]["zoho_write_status"]
+          updated_at?: string
+          zoho_payment_id?: string | null
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          attempts?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invoice_id?: string
+          last_error?: string | null
+          org_id?: string
+          payload?: Json
+          payment_id?: string
+          reference?: string
+          status?: Database["public"]["Enums"]["zoho_write_status"]
+          updated_at?: string
+          zoho_payment_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       v_account_balances: {
@@ -2369,6 +2582,74 @@ export type Database = {
         Args: { p_connection: string; p_status: Json }
         Returns: undefined
       }
+      zoho_apply_batch: {
+        Args: { p_batch: Json; p_connection: string }
+        Returns: Json
+      }
+      zoho_approve_write: {
+        Args: { p_write: string }
+        Returns: undefined
+      }
+      zoho_begin_connect: {
+        Args: { p_expires_at: string; p_org: string; p_state_hash: string }
+        Returns: undefined
+      }
+      zoho_disconnect: {
+        Args: { p_org: string }
+        Returns: undefined
+      }
+      zoho_finish_connect: {
+        Args: {
+          p_access_enc: string
+          p_access_expires_at: string
+          p_data_center: string
+          p_refresh_enc: string
+          p_scopes: string
+          p_state_hash: string
+        }
+        Returns: {
+          connection_id: string
+          org_id: string
+        }[]
+      }
+      zoho_queue_payment: {
+        Args: { p_payment: string; p_payment_mode: string }
+        Returns: string
+      }
+      zoho_set_deposit_account: {
+        Args: { p_account_id: string; p_org: string }
+        Returns: undefined
+      }
+      zoho_set_organization: {
+        Args: {
+          p_connection: string
+          p_currency: string
+          p_name: string
+          p_zoho_org_id: string
+        }
+        Returns: undefined
+      }
+      zoho_set_write_status: {
+        Args: {
+          p_error?: string
+          p_status: Database["public"]["Enums"]["zoho_write_status"]
+          p_write: string
+          p_zoho_payment_id?: string
+        }
+        Returns: boolean
+      }
+      zoho_store_access_token: {
+        Args: { p_access_enc: string; p_connection: string; p_expires_at: string }
+        Returns: undefined
+      }
+      zoho_try_lock: {
+        Args: { p_connection: string; p_seconds: number }
+        Returns: boolean
+      }
+      zoho_unlock: {
+        Args: { p_api_calls: number; p_connection: string; p_error: string }
+        Returns: undefined
+      }
     }
     Enums: {
       contact_channel: "email" | "whatsapp" | "sms"
@@ -2402,6 +2683,7 @@ export type Database = {
       record_source: "manual" | "import" | "tally" | "zoho"
       tally_write_kind: "receipt" | "credit_note" | "debit_note"
       tally_write_status: "awaiting_approval" | "queued" | "sent" | "confirmed" | "failed" | "unknown" | "cancelled"
+      zoho_write_status: "awaiting_approval" | "queued" | "confirmed" | "failed" | "unknown" | "cancelled"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2563,6 +2845,7 @@ export const Constants = {
       record_source: ["manual", "import", "tally", "zoho"],
       tally_write_kind: ["receipt", "credit_note", "debit_note"],
       tally_write_status: ["awaiting_approval", "queued", "sent", "confirmed", "failed", "unknown", "cancelled"],
+      zoho_write_status: ["awaiting_approval", "queued", "confirmed", "failed", "unknown", "cancelled"],
     },
   },
 } as const
