@@ -177,12 +177,16 @@ function ApprovalQueuePage() {
             <div>
               <AppButton
                 variant="secondary"
-                disabled={queueQuery.isFetchingNextPage}
-                onClick={() => {
-                  void queueQuery.fetchNextPage();
+                // Not mid-fetch: fetchNextPage would cancel a running refetch.
+                disabled={queueQuery.isFetching}
+                onClick={async () => {
+                  await queueQuery.fetchNextPage();
+                  // Reload every page in one pass: a change above an earlier page's
+                  // boundary (one invoice paid, another newly due) never shifts that boundary.
+                  await queueQuery.refetch();
                 }}
               >
-                {queueQuery.isFetchingNextPage ? "Loading…" : "Load more"}
+                {queueQuery.isFetching ? "Loading…" : "Load more"}
               </AppButton>
             </div>
           ) : null}
