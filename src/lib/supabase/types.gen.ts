@@ -1643,6 +1643,228 @@ export type Database = {
         }
         Relationships: []
       }
+      quickbooks_connections: {
+        Row: {
+          access_expires_at: string | null
+          access_token_enc: string | null
+          api_calls_day: string | null
+          api_calls_today: number
+          base_currency: string | null
+          company_name: string | null
+          connected_by: string | null
+          created_at: string
+          deposit_account_id: string | null
+          environment: string
+          id: string
+          last_error: string | null
+          last_synced_at: string | null
+          multicurrency: boolean | null
+          org_id: string
+          realm_id: string
+          refresh_expires_at: string | null
+          refresh_token_enc: string
+          revoked_at: string | null
+          scopes: string
+          sync_locked_until: string | null
+          updated_at: string
+        }
+        Insert: {
+          access_expires_at?: string | null
+          access_token_enc?: string | null
+          api_calls_day?: string | null
+          api_calls_today?: number
+          base_currency?: string | null
+          company_name?: string | null
+          connected_by?: string | null
+          created_at?: string
+          deposit_account_id?: string | null
+          environment: string
+          id?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          multicurrency?: boolean | null
+          org_id: string
+          realm_id: string
+          refresh_expires_at?: string | null
+          refresh_token_enc: string
+          revoked_at?: string | null
+          scopes: string
+          sync_locked_until?: string | null
+          updated_at?: string
+        }
+        Update: {
+          access_expires_at?: string | null
+          access_token_enc?: string | null
+          api_calls_day?: string | null
+          api_calls_today?: number
+          base_currency?: string | null
+          company_name?: string | null
+          connected_by?: string | null
+          created_at?: string
+          deposit_account_id?: string | null
+          environment?: string
+          id?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          multicurrency?: boolean | null
+          org_id?: string
+          realm_id?: string
+          refresh_expires_at?: string | null
+          refresh_token_enc?: string
+          revoked_at?: string | null
+          scopes?: string
+          sync_locked_until?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      quickbooks_oauth_states: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          org_id: string
+          state_hash: string
+          used_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          org_id: string
+          state_hash: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          org_id?: string
+          state_hash?: string
+          used_at?: string | null
+        }
+        Relationships: []
+      }
+      quickbooks_sync_cursors: {
+        Row: {
+          backfill: Json | null
+          connection_id: string
+          modified_since: string | null
+          object_type: string
+          updated_at: string
+        }
+        Insert: {
+          backfill?: Json | null
+          connection_id: string
+          modified_since?: string | null
+          object_type: string
+          updated_at?: string
+        }
+        Update: {
+          backfill?: Json | null
+          connection_id?: string
+          modified_since?: string | null
+          object_type?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      quickbooks_sync_runs: {
+        Row: {
+          api_calls: number
+          connection_id: string
+          counts: Json
+          error: string | null
+          finished_at: string | null
+          id: string
+          kind: string
+          org_id: string
+          started_at: string
+        }
+        Insert: {
+          api_calls?: number
+          connection_id: string
+          counts?: Json
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          kind: string
+          org_id: string
+          started_at?: string
+        }
+        Update: {
+          api_calls?: number
+          connection_id?: string
+          counts?: Json
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          kind?: string
+          org_id?: string
+          started_at?: string
+        }
+        Relationships: []
+      }
+      quickbooks_writes: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          attempts: number
+          connection_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          invoice_id: string
+          last_error: string | null
+          org_id: string
+          payload: Json
+          payment_id: string
+          quickbooks_payment_id: string | null
+          reference: string
+          status: Database["public"]["Enums"]["quickbooks_write_status"]
+          updated_at: string
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          attempts?: number
+          connection_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invoice_id: string
+          last_error?: string | null
+          org_id: string
+          payload: Json
+          payment_id: string
+          quickbooks_payment_id?: string | null
+          reference: string
+          status?: Database["public"]["Enums"]["quickbooks_write_status"]
+          updated_at?: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          attempts?: number
+          connection_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          invoice_id?: string
+          last_error?: string | null
+          org_id?: string
+          payload?: Json
+          payment_id?: string
+          quickbooks_payment_id?: string | null
+          reference?: string
+          status?: Database["public"]["Enums"]["quickbooks_write_status"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       reminder_events: {
         Row: {
           detail: Json | null
@@ -2491,6 +2713,83 @@ export type Database = {
         Returns: undefined
       }
       reconcile_broken_promises: { Args: { p_org: string }; Returns: number }
+      quickbooks_apply_batch: {
+        Args: { p_batch: Json; p_connection: string }
+        Returns: Json
+      }
+      quickbooks_approve_write: {
+        Args: { p_write: string }
+        Returns: undefined
+      }
+      quickbooks_begin_connect: {
+        Args: { p_expires_at: string; p_org: string; p_state_hash: string }
+        Returns: undefined
+      }
+      quickbooks_disconnect: {
+        Args: { p_org: string }
+        Returns: undefined
+      }
+      quickbooks_finish_connect: {
+        Args: {
+          p_access_enc: string
+          p_access_expires_at: string
+          p_environment: string
+          p_realm_id: string
+          p_refresh_enc: string
+          p_refresh_expires_at: string | null
+          p_scopes: string
+          p_state_hash: string
+        }
+        Returns: {
+          connection_id: string
+          org_id: string
+        }[]
+      }
+      quickbooks_queue_payment: {
+        Args: { p_payment: string; p_payment_method_id: string }
+        Returns: string
+      }
+      quickbooks_set_company: {
+        Args: {
+          p_connection: string
+          p_currency: string
+          p_multicurrency: boolean
+          p_name: string
+        }
+        Returns: undefined
+      }
+      quickbooks_set_deposit_account: {
+        Args: { p_account_id: string; p_org: string }
+        Returns: undefined
+      }
+      quickbooks_set_write_status: {
+        Args: {
+          p_error?: string
+          p_quickbooks_payment_id?: string
+          p_status: Database["public"]["Enums"]["quickbooks_write_status"]
+          p_write: string
+        }
+        Returns: boolean
+      }
+      quickbooks_store_tokens: {
+        Args: {
+          p_access_enc: string
+          p_access_expires_at: string
+          p_connection: string
+          p_previous_refresh: string
+          p_refresh_enc: string
+          p_refresh_expires_at: string | null
+        }
+        Returns: boolean
+      }
+      quickbooks_try_lock: {
+        Args: { p_connection: string; p_seconds: number }
+        Returns: boolean
+      }
+      quickbooks_unlock: {
+        Args: { p_api_calls: number; p_connection: string; p_error: string }
+        Returns: undefined
+      }
       schedule_reminder: {
         Args: {
           p_channel: Database["public"]["Enums"]["contact_channel"]
@@ -2680,7 +2979,8 @@ export type Database = {
       org_role: "owner" | "admin" | "member"
       reminder_status: "scheduled" | "sent" | "failed" | "cancelled"
       reminder_tone: "gentle" | "standard" | "firm"
-      record_source: "manual" | "import" | "tally" | "zoho"
+      quickbooks_write_status: "awaiting_approval" | "queued" | "confirmed" | "failed" | "unknown" | "cancelled"
+      record_source: "manual" | "import" | "tally" | "zoho" | "quickbooks"
       tally_write_kind: "receipt" | "credit_note" | "debit_note"
       tally_write_status: "awaiting_approval" | "queued" | "sent" | "confirmed" | "failed" | "unknown" | "cancelled"
       zoho_write_status: "awaiting_approval" | "queued" | "confirmed" | "failed" | "unknown" | "cancelled"
@@ -2842,7 +3142,8 @@ export const Constants = {
       org_role: ["owner", "admin", "member"],
       reminder_status: ["scheduled", "sent", "failed", "cancelled"],
       reminder_tone: ["gentle", "standard", "firm"],
-      record_source: ["manual", "import", "tally", "zoho"],
+      quickbooks_write_status: ["awaiting_approval", "queued", "confirmed", "failed", "unknown", "cancelled"],
+      record_source: ["manual", "import", "tally", "zoho", "quickbooks"],
       tally_write_kind: ["receipt", "credit_note", "debit_note"],
       tally_write_status: ["awaiting_approval", "queued", "sent", "confirmed", "failed", "unknown", "cancelled"],
       zoho_write_status: ["awaiting_approval", "queued", "confirmed", "failed", "unknown", "cancelled"],
