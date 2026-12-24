@@ -20,6 +20,17 @@ export const Route = createFileRoute("/app/chasing")({
 /** `POST /api/v1/chases` accepts at most 200 invoice ids per request. */
 const CHASE_BATCH = 200;
 
+/** A later batch failed after earlier ones were queued; `unsent` still needs sending. */
+class PartialChaseError extends Error {
+  constructor(
+    readonly queued: number,
+    readonly unsent: readonly string[],
+    readonly reason: unknown,
+  ) {
+    super("Some chases were not queued.");
+  }
+}
+
 /** Extracts user-facing error message from API error or returns fallback. */
 function userFacingMessage(error: unknown, fallback: string): string {
   return error instanceof DashboardApiError ? error.message : fallback;
@@ -52,6 +63,8 @@ function ChasingLayout() {
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
   const [skippedIds, setSkippedIds] = useState<ReadonlySet<string>>(new Set());
   const [bulkError, setBulkError] = useState<string | null>(null);
+  // Ids a partly failed "Approve all" never sent; Retry sends only these.
+  const [unsentIds, setUnsentIds] = useState<readonly string[]>([]);
 
   const { query: queueQuery, items: allItems } = useChasingQueue();
   const items = allItems;
@@ -68,7 +81,13 @@ function ChasingLayout() {
       // POST /chases takes at most 200 ids, and "Load more" can show more than that.
       const result = { queued: 0, skipped: [] as ChaseResponse["skipped"] };
       for (let i = 0; i < invoiceIds.length; i += CHASE_BATCH) {
-        const part = await postChases(invoiceIds.slice(i, i + CHASE_BATCH));
+        let part: ChaseResponse;
+        try {
+          part = await postChases(invoiceIds.slice(i, i + CHASE_BATCH));
+        } catch (error) {
+          if (i === 0) throw error;
+          throw new PartialChaseError(result.queued, invoiceIds.slice(i), error);
+        }
         result.queued += part.queued;
         result.skipped.push(...part.skipped);
       }
@@ -78,6 +97,7 @@ function ChasingLayout() {
     onSuccess: async (result) => {
       setPendingIds(new Set());
       setBulkError(null);
+      setUnsentIds([]);
       await invalidateQueues();
       if (result.skipped.length === 0) {
         const word = result.queued === 1 ? "invoice" : "invoices";
@@ -89,10 +109,26 @@ function ChasingLayout() {
     onError: (error) => {
       setPendingIds(new Set());
       const fallback = "Couldn't queue those chases.";
-      const message = userFacingMessage(error, fallback);
-      setBulkError(message);
+      if (error instanceof PartialChaseError) {
+        // The earlier batches went through: refresh, and keep only the rest for Retry.
+        void invalidateQueues();
+        setUnsentIds(error.unsent);
+        setBulkError(
+          `${error.queued} queued. Couldn't queue the other ${error.unsent.length}: ` +
+            userFacingMessage(error.reason, fallback),
+        );
+        return;
+      }
+      setUnsentIds([]);
+      setBulkError(userFacingMessage(error, fallback));
     },
   });
+
+  function retryUnsent() {
+    setBulkError(null);
+    setPendingIds(new Set(unsentIds));
+    approveMutation.mutate(unsentIds);
+  }
 
   function approveAll() {
     setApproveAllOpen(false);
@@ -188,6 +224,15 @@ function ChasingLayout() {
             className="flex items-center justify-between gap-3 rounded-card border border-danger-edge bg-danger-tint px-4 py-3"
           >
             <p className="text-body font-semibold text-danger">{bulkError}</p>
+            {unsentIds.length > 0 ? (
+              <AppButton
+                variant="secondary"
+                disabled={approveMutation.isPending}
+                onClick={retryUnsent}
+              >
+                Retry {unsentIds.length}
+              </AppButton>
+            ) : null}
           </div>
         ) : null}
 

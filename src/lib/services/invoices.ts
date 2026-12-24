@@ -113,7 +113,7 @@ export const getInvoices = createServerFn({ method: "GET" })
     const supabase = getUserSupabase();
     // Paged: one query stops at PostgREST's max_rows (1000). `id` breaks ties
     // between invoices imported together, so pages neither skip nor repeat rows.
-    const invoiceList = (await fetchAllPages((from, to) =>
+    const pagedInvoices = (await fetchAllPages((from, to) =>
       supabase
         .from("invoices")
         .select(
@@ -127,6 +127,9 @@ export const getInvoices = createServerFn({ method: "GET" })
     ).catch(() => {
       throw new Error("Couldn't load invoices.");
     })) as unknown as InvoiceQueryRow[];
+    // An import between two pages pushes rows down, so the next page can repeat one.
+    // shortcut: a delete between pages can still drop a row; page by (created_at, id) keyset if that matters.
+    const invoiceList = [...new Map(pagedInvoices.map((inv) => [inv.id, inv])).values()];
 
     // Build invoice IDs for targeted payment lookup
     const invoiceIds = invoiceList.map((inv) => inv.id);

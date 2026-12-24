@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 import { getChaseQueue } from "@/lib/services/dashboard";
 import type { ChaseQueue, ChaseQueueItem } from "@/lib/schemas/dashboard";
@@ -14,12 +14,23 @@ import type { ChaseQueue, ChaseQueueItem } from "@/lib/schemas/dashboard";
 export const chasingQueueKey = ["dashboard", "chase-queue", "full"] as const;
 export const CHASING_PAGE_SIZE = 50;
 
-/** The next page's offset, or `undefined` once the queue is fully loaded. */
-export function nextChasingOffset(last: ChaseQueue, pages: readonly ChaseQueue[]) {
-  const offset = pages.length * CHASING_PAGE_SIZE;
-  return last.items.length === CHASING_PAGE_SIZE && offset < last.total_eligible
-    ? offset
+/**
+ * Where the next page starts, or `undefined` once the queue is fully loaded.
+ * Each page starts on the previous page's last row, so the shared row shows
+ * whether the ranking shifted between the two requests.
+ */
+export function nextChasingOffset(last: ChaseQueue, lastStart: number) {
+  return last.items.length === CHASING_PAGE_SIZE &&
+    lastStart + CHASING_PAGE_SIZE < last.total_eligible
+    ? lastStart + CHASING_PAGE_SIZE - 1
     : undefined;
+}
+
+/** True when some page does not start on the row the page before it ended on. */
+export function rankingShifted(pages: readonly ChaseQueue[]) {
+  return pages.some(
+    (page, i) => i > 0 && page.items[0]?.invoice_id !== pages[i - 1]?.items.at(-1)?.invoice_id,
+  );
 }
 
 /** Pages through the ranked chase queue; `query.fetchNextPage()` loads the next 50. */
@@ -28,15 +39,25 @@ export function useChasingQueue() {
     queryKey: chasingQueueKey,
     queryFn: ({ pageParam }) => getChaseQueue(CHASING_PAGE_SIZE, pageParam),
     initialPageParam: 0,
-    getNextPageParam: nextChasingOffset,
+    getNextPageParam: (last, _pages, lastStart) => nextChasingOffset(last, lastStart),
     retry: false,
   });
 
-  // The ranking can shift between page loads, so an invoice may appear twice.
+  // An invoice paid or newly due between two loads shifts every row after it,
+  // which would hide one at the page boundary. A refetch recomputes every
+  // page's start from fresh results, so the pages line up again.
+  const pages = query.data?.pages;
+  const shifted = pages ? rankingShifted(pages) : false;
+  const { isFetching, refetch } = query;
+  useEffect(() => {
+    if (shifted && !isFetching) void refetch();
+  }, [shifted, isFetching, refetch]);
+
+  // Pages overlap by one row, and a shift can repeat more, so keep the first of each.
   const items = useMemo(() => {
     const seen = new Set<string>();
     const out: ChaseQueueItem[] = [];
-    for (const page of query.data?.pages ?? []) {
+    for (const page of pages ?? []) {
       for (const item of page.items) {
         if (seen.has(item.invoice_id)) continue;
         seen.add(item.invoice_id);
@@ -44,8 +65,8 @@ export function useChasingQueue() {
       }
     }
     return out;
-  }, [query.data]);
+  }, [pages]);
 
-  const totalEligible = query.data?.pages.at(-1)?.total_eligible ?? 0;
+  const totalEligible = pages?.at(-1)?.total_eligible ?? 0;
   return { query, items, totalEligible };
 }
