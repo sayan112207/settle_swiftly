@@ -106,7 +106,7 @@ function ChasingLayout() {
       }
       toast(`${result.queued} queued. Skipped ${skippedLabelForHeader(result.skipped, allItems)}.`);
     },
-    onError: (error) => {
+    onError: (error, invoiceIds) => {
       setPendingIds(new Set());
       const fallback = "Couldn't queue those chases.";
       if (error instanceof PartialChaseError) {
@@ -119,7 +119,8 @@ function ChasingLayout() {
         );
         return;
       }
-      setUnsentIds([]);
+      // Nothing was queued, so every id is safe to send again.
+      setUnsentIds(invoiceIds);
       setBulkError(userFacingMessage(error, fallback));
     },
   });
@@ -135,6 +136,7 @@ function ChasingLayout() {
     const validItems = items.filter((item) => !skippedIds.has(item.invoice_id));
     const invoiceIds = validItems.map((item) => item.invoice_id);
     setBulkError(null);
+    setUnsentIds([]);
     setPendingIds(new Set([...invoiceIds]));
     approveMutation.mutate(invoiceIds);
   }

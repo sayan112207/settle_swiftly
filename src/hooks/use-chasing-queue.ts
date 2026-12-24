@@ -48,10 +48,11 @@ export function useChasingQueue() {
   // page's start from fresh results, so the pages line up again.
   const pages = query.data?.pages;
   const shifted = pages ? rankingShifted(pages) : false;
-  const { isFetching, refetch } = query;
+  // Not after a failed fetch: that would retry in a loop. The page's Retry clears the error.
+  const { isFetching, isError, refetch } = query;
   useEffect(() => {
-    if (shifted && !isFetching) void refetch();
-  }, [shifted, isFetching, refetch]);
+    if (shifted && !isFetching && !isError) void refetch();
+  }, [shifted, isFetching, isError, refetch]);
 
   // Pages overlap by one row, and a shift can repeat more, so keep the first of each.
   const items = useMemo(() => {
