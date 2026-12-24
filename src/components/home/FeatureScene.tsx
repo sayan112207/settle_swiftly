@@ -740,7 +740,7 @@ function Scene({
               style={vars({ "--dl": "1.9s", "--du": "0.8s" })}
             >
               <div
-                className="acard f10n k-print"
+                className="acard f10n k-feed"
                 data-a="F10"
                 data-in=""
                 style={vars({ "--dl": "0.2s", "--du": "1.3s" })}
@@ -765,6 +765,14 @@ function Scene({
           </div>
           <div className="f10bk">
             <span className="aey">Your books · Tally</span>
+            <span
+              className="pill pd-acc k-in"
+              data-a="F10"
+              data-in=""
+              style={vars({ "--dl": "2.8s", "--du": "0.4s", "--fy": "4px" })}
+            >
+              Posted
+            </span>
           </div>
         </div>
       );
