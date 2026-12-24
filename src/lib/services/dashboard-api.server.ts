@@ -97,15 +97,16 @@ export async function buildSummary(): Promise<DashboardSummary> {
 
 /** Contract: `limit` defaults to 6, max 50. */
 export const chaseQueueLimitSchema = z.coerce.number().int().min(1).max(50).default(6);
+export const chaseQueueOffsetSchema = z.coerce.number().int().min(0).default(0);
 
-/** `GET /api/v1/dashboard/chase-queue?limit=` */
-export async function buildChaseQueue(limit: number): Promise<ChaseQueue> {
+/** `GET /api/v1/dashboard/chase-queue?limit=&offset=` */
+export async function buildChaseQueue(limit: number, offset = 0): Promise<ChaseQueue> {
   const { today, book } = await loadCurrentBook();
   const ranked = scoreQueue(eligibleInvoices(book, today), today);
 
   return {
     total_eligible: ranked.length,
-    items: ranked.slice(0, limit).map((entry) => ({
+    items: ranked.slice(offset, offset + limit).map((entry) => ({
       invoice_id: entry.invoice.id,
       account_id: entry.invoice.accountId,
       account_name: entry.invoice.accountName,

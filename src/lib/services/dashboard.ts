@@ -131,21 +131,27 @@ export async function getSummary(): Promise<DashboardSummary> {
   return dashboardSummarySchema.parse(body);
 }
 
-/** `GET /api/v1/dashboard/chase-queue?limit=6` */
+/** `GET /api/v1/dashboard/chase-queue?limit=6&offset=0` */
 export async function getChaseQueue(
   limit: number = DEFAULT_CHASE_QUEUE_LIMIT,
+  offset = 0,
 ): Promise<ChaseQueue> {
   const safeLimit = chaseQueueLimitSchema.parse(limit);
+  const safeOffset = z.number().int().min(0).parse(offset);
 
   if (getPublicEnv().useMocks) {
     await delay(MOCK_DELAY_MS);
     // Sliced rather than returned whole so a caller asking for fewer rows sees
     // fewer rows, as it would against the real endpoint.
     const parsed = chaseQueueSchema.parse(chaseQueueFixture);
-    return { total_eligible: parsed.total_eligible, items: parsed.items.slice(0, safeLimit) };
+    return {
+      total_eligible: parsed.total_eligible,
+      items: parsed.items.slice(safeOffset, safeOffset + safeLimit),
+    };
   }
 
-  const body = await requestJson(`/dashboard/chase-queue?limit=${safeLimit}`, {
+  const page = safeOffset > 0 ? `&offset=${safeOffset}` : "";
+  const body = await requestJson(`/dashboard/chase-queue?limit=${safeLimit}${page}`, {
     method: "GET",
     headers: { Accept: "application/json" },
   });

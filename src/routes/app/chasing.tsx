@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -7,13 +7,9 @@ import { AppButton } from "@/components/app/AppButton";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { formatINR } from "@/lib/format";
-import {
-  DashboardApiError,
-  dashboardQueryKeys,
-  getChaseQueue,
-  postChases,
-} from "@/lib/services/dashboard";
-import type { ChaseQueueItem } from "@/lib/schemas/dashboard";
+import { chasingQueueKey, useChasingQueue } from "@/hooks/use-chasing-queue";
+import { DashboardApiError, dashboardQueryKeys, postChases } from "@/lib/services/dashboard";
+import type { ChaseQueueItem, ChaseResponse } from "@/lib/schemas/dashboard";
 import { ChasingContext } from "@/lib/contexts/chasing-context";
 
 export const Route = createFileRoute("/app/chasing")({
@@ -21,8 +17,8 @@ export const Route = createFileRoute("/app/chasing")({
   component: ChasingLayout,
 });
 
-const CHASING_QUEUE_LIMIT = 50;
-const chasingQueueKey = ["dashboard", "chase-queue", "full"] as const;
+/** `POST /api/v1/chases` accepts at most 200 invoice ids per request. */
+const CHASE_BATCH = 200;
 
 /** Extracts user-facing error message from API error or returns fallback. */
 function userFacingMessage(error: unknown, fallback: string): string {
@@ -57,13 +53,7 @@ function ChasingLayout() {
   const [skippedIds, setSkippedIds] = useState<ReadonlySet<string>>(new Set());
   const [bulkError, setBulkError] = useState<string | null>(null);
 
-  const queueQuery = useQuery({
-    queryKey: chasingQueueKey,
-    queryFn: () => getChaseQueue(CHASING_QUEUE_LIMIT),
-    retry: false,
-  });
-
-  const allItems = queueQuery.data?.items ?? [];
+  const { query: queueQuery, items: allItems } = useChasingQueue();
   const items = allItems;
 
   async function invalidateQueues() {
@@ -74,7 +64,16 @@ function ChasingLayout() {
   }
 
   const approveMutation = useMutation({
-    mutationFn: (invoiceIds: readonly string[]) => postChases(invoiceIds),
+    mutationFn: async (invoiceIds: readonly string[]) => {
+      // POST /chases takes at most 200 ids, and "Load more" can show more than that.
+      const result = { queued: 0, skipped: [] as ChaseResponse["skipped"] };
+      for (let i = 0; i < invoiceIds.length; i += CHASE_BATCH) {
+        const part = await postChases(invoiceIds.slice(i, i + CHASE_BATCH));
+        result.queued += part.queued;
+        result.skipped.push(...part.skipped);
+      }
+      return result;
+    },
     mutationKey: ["chasing", "approve-all"],
     onSuccess: async (result) => {
       setPendingIds(new Set());

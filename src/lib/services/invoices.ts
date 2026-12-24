@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import { importInvoicesSchema } from "@/lib/schemas/invoices";
+import { fetchAllPages } from "@/lib/services/api.server";
 import { getUserSupabase } from "@/lib/supabase/user-client.server";
 
 export const invoicesQueryKeys = {
@@ -110,18 +111,24 @@ export const getInvoices = createServerFn({ method: "GET" })
   .validator(importInvoicesSchema.pick({ org_id: true }))
   .handler(async ({ data }): Promise<InvoiceRow[]> => {
     const supabase = getUserSupabase();
-    const { data: invoices, error } = await supabase
-      .from("invoices")
-      .select(
-        "id, account_id, invoice_number, amount, issue_date, due_date, currency, status, " +
-          "disputed_at, promised_date, promised_at, promise_broken_count, last_promise_broken_at",
-      )
-      .eq("org_id", data.org_id)
-      .order("created_at", { ascending: false });
-    if (error) throw new Error("Couldn't load invoices.");
+    // Paged: one query stops at PostgREST's max_rows (1000). `id` breaks ties
+    // between invoices imported together, so pages neither skip nor repeat rows.
+    const invoiceList = (await fetchAllPages((from, to) =>
+      supabase
+        .from("invoices")
+        .select(
+          "id, account_id, invoice_number, amount, issue_date, due_date, currency, status, " +
+            "disputed_at, promised_date, promised_at, promise_broken_count, last_promise_broken_at",
+        )
+        .eq("org_id", data.org_id)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to),
+    ).catch(() => {
+      throw new Error("Couldn't load invoices.");
+    })) as unknown as InvoiceQueryRow[];
 
     // Build invoice IDs for targeted payment lookup
-    const invoiceList = invoices ? (invoices as unknown as InvoiceQueryRow[]) : [];
     const invoiceIds = invoiceList.map((inv) => inv.id);
 
     // Fetch payment totals with pagination to avoid truncation at 1000 rows
