@@ -105,3 +105,29 @@ export function getTallyGatewayUrl(): string {
 export function getTallyGatewaySecret(): string {
   return requireServerEnv("TALLY_GATEWAY_SECRET");
 }
+
+/** The Zoho API console's client id for our server-based app (multi-DC enabled). */
+export function getZohoClientId(): string {
+  return requireServerEnv("ZOHO_CLIENT_ID");
+}
+
+/** The matching client secret. */
+export function getZohoClientSecret(): string {
+  return requireServerEnv("ZOHO_CLIENT_SECRET");
+}
+
+/**
+ * Exactly as registered in the Zoho API console, e.g.
+ * `https://settleswiftly.com/api/v1/integrations/zoho/callback`.
+ */
+export function getZohoRedirectUri(): string {
+  return requireServerEnv("ZOHO_REDIRECT_URI");
+}
+
+/**
+ * Encrypts Zoho tokens at rest: 32 random bytes, base64. `openssl rand -base64 32`.
+ * Rotating it disconnects every org (their tokens can no longer be read).
+ */
+export function getZohoTokenKey(): string {
+  return requireServerEnv("ZOHO_TOKEN_KEY");
+}
