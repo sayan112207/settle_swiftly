@@ -115,16 +115,21 @@ export function SiteNav({ current, hero = false }: { current: string; hero?: boo
   // Scroll (solid bar, hide on the way down), resize (reset at the breakpoint), outside click and Escape.
   useEffect(() => {
     let lastY = window.scrollY;
+    let run = 0; // Scroll distance in the current direction (+ down, - up).
     const onScroll = () => {
       const y = window.scrollY;
+      const d = y - lastY;
+      lastY = y;
       setSolid(y > 40);
       if (y <= 64) {
         setHidden(false);
-        lastY = y;
-      } else if (Math.abs(y - lastY) >= 8) {
+        run = 0;
+        return;
+      }
+      run = d * run > 0 ? run + d : d;
+      if (Math.abs(run) >= 8) {
         // Keep the bar while keyboard focus is inside it.
-        setHidden(y > lastY && !rootRef.current?.contains(document.activeElement));
-        lastY = y;
+        setHidden(run > 0 && !rootRef.current?.contains(document.activeElement));
       }
     };
     let rt: ReturnType<typeof setTimeout>;

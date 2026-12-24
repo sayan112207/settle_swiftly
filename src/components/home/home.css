@@ -396,6 +396,11 @@ html:has(.ss) body {
     transform: translateY(-100%);
     clip-path: inset(100% 0 0 0);
   }
+  /* Explicit end: inset() to the element's clip-path none would flip at 50%, not interpolate. */
+  to {
+    transform: none;
+    clip-path: inset(0);
+  }
 }
 @keyframes kPrint {
   from {
