@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -7,13 +7,9 @@ import { AppButton } from "@/components/app/AppButton";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { formatINR } from "@/lib/format";
-import {
-  DashboardApiError,
-  dashboardQueryKeys,
-  getChaseQueue,
-  postChases,
-} from "@/lib/services/dashboard";
-import type { ChaseQueueItem } from "@/lib/schemas/dashboard";
+import { chasingQueueKey, useChasingQueue } from "@/hooks/use-chasing-queue";
+import { DashboardApiError, dashboardQueryKeys, postChases } from "@/lib/services/dashboard";
+import type { ChaseQueueItem, ChaseResponse } from "@/lib/schemas/dashboard";
 import { ChasingContext } from "@/lib/contexts/chasing-context";
 
 export const Route = createFileRoute("/app/chasing")({
@@ -21,8 +17,20 @@ export const Route = createFileRoute("/app/chasing")({
   component: ChasingLayout,
 });
 
-const CHASING_QUEUE_LIMIT = 50;
-const chasingQueueKey = ["dashboard", "chase-queue", "full"] as const;
+/** `POST /api/v1/chases` accepts at most 200 invoice ids per request. */
+const CHASE_BATCH = 200;
+
+/** A later batch failed after earlier ones were queued; `unsent` still needs sending. */
+class PartialChaseError extends Error {
+  constructor(
+    readonly queued: number,
+    readonly skipped: ChaseResponse["skipped"],
+    readonly unsent: readonly string[],
+    readonly reason: unknown,
+  ) {
+    super("Some chases were not queued.");
+  }
+}
 
 /** Extracts user-facing error message from API error or returns fallback. */
 function userFacingMessage(error: unknown, fallback: string): string {
@@ -56,14 +64,10 @@ function ChasingLayout() {
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
   const [skippedIds, setSkippedIds] = useState<ReadonlySet<string>>(new Set());
   const [bulkError, setBulkError] = useState<string | null>(null);
+  // Ids a partly failed "Approve all" never sent; Retry sends only these.
+  const [unsentIds, setUnsentIds] = useState<readonly string[]>([]);
 
-  const queueQuery = useQuery({
-    queryKey: chasingQueueKey,
-    queryFn: () => getChaseQueue(CHASING_QUEUE_LIMIT),
-    retry: false,
-  });
-
-  const allItems = queueQuery.data?.items ?? [];
+  const { query: queueQuery, items: allItems } = useChasingQueue();
   const items = allItems;
 
   async function invalidateQueues() {
@@ -74,11 +78,27 @@ function ChasingLayout() {
   }
 
   const approveMutation = useMutation({
-    mutationFn: (invoiceIds: readonly string[]) => postChases(invoiceIds),
+    mutationFn: async (invoiceIds: readonly string[]) => {
+      // POST /chases takes at most 200 ids, and "Load more" can show more than that.
+      const result = { queued: 0, skipped: [] as ChaseResponse["skipped"] };
+      for (let i = 0; i < invoiceIds.length; i += CHASE_BATCH) {
+        let part: ChaseResponse;
+        try {
+          part = await postChases(invoiceIds.slice(i, i + CHASE_BATCH));
+        } catch (error) {
+          if (i === 0) throw error;
+          throw new PartialChaseError(result.queued, result.skipped, invoiceIds.slice(i), error);
+        }
+        result.queued += part.queued;
+        result.skipped.push(...part.skipped);
+      }
+      return result;
+    },
     mutationKey: ["chasing", "approve-all"],
     onSuccess: async (result) => {
       setPendingIds(new Set());
       setBulkError(null);
+      setUnsentIds([]);
       await invalidateQueues();
       if (result.skipped.length === 0) {
         const word = result.queued === 1 ? "invoice" : "invoices";
@@ -87,19 +107,44 @@ function ChasingLayout() {
       }
       toast(`${result.queued} queued. Skipped ${skippedLabelForHeader(result.skipped, allItems)}.`);
     },
-    onError: (error) => {
+    onError: (error, invoiceIds) => {
       setPendingIds(new Set());
       const fallback = "Couldn't queue those chases.";
-      const message = userFacingMessage(error, fallback);
-      setBulkError(message);
+      if (error instanceof PartialChaseError) {
+        // The earlier batches went through: refresh, and keep only the rest for Retry.
+        void invalidateQueues();
+        setUnsentIds(error.unsent);
+        // The server's skip decisions for the queued batches, as the success toast shows them.
+        const skipped = error.skipped.length
+          ? ` Skipped ${skippedLabelForHeader(error.skipped, allItems)}.`
+          : "";
+        setBulkError(
+          `${error.queued} queued.${skipped} Couldn't queue the other ${error.unsent.length}: ` +
+            userFacingMessage(error.reason, fallback),
+        );
+        return;
+      }
+      // Nothing was queued, so every id is safe to send again.
+      setUnsentIds(invoiceIds);
+      setBulkError(userFacingMessage(error, fallback));
     },
   });
+
+  // Honours skips made since the failure, as a fresh Approve all would.
+  const retryIds = unsentIds.filter((id) => !skippedIds.has(id));
+
+  function retryUnsent() {
+    setBulkError(null);
+    setPendingIds(new Set(retryIds));
+    approveMutation.mutate(retryIds);
+  }
 
   function approveAll() {
     setApproveAllOpen(false);
     const validItems = items.filter((item) => !skippedIds.has(item.invoice_id));
     const invoiceIds = validItems.map((item) => item.invoice_id);
     setBulkError(null);
+    setUnsentIds([]);
     setPendingIds(new Set([...invoiceIds]));
     approveMutation.mutate(invoiceIds);
   }
@@ -189,6 +234,15 @@ function ChasingLayout() {
             className="flex items-center justify-between gap-3 rounded-card border border-danger-edge bg-danger-tint px-4 py-3"
           >
             <p className="text-body font-semibold text-danger">{bulkError}</p>
+            {retryIds.length > 0 ? (
+              <AppButton
+                variant="secondary"
+                disabled={approveMutation.isPending}
+                onClick={retryUnsent}
+              >
+                Retry {retryIds.length}
+              </AppButton>
+            ) : null}
           </div>
         ) : null}
 
