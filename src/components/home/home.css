@@ -390,6 +390,13 @@ html:has(.ss) body {
     clip-path: inset(0 100% 0 0);
   }
 }
+/* Paper feeding out of a slot: slides down while the part still above the slot stays hidden. */
+@keyframes kFeed {
+  from {
+    transform: translateY(-100%);
+    clip-path: inset(100% 0 0 0);
+  }
+}
 @keyframes kPrint {
   from {
     clip-path: inset(0 0 100% 0);
@@ -517,6 +524,9 @@ html:has(.ss) body {
 }
 .k-print {
   animation: kPrint var(--du, 0.8s) linear var(--dl, 0s) both;
+}
+.k-feed {
+  animation: kFeed var(--du, 0.8s) var(--e) var(--dl, 0s) both;
 }
 .k-grow {
   transform-origin: left center;
@@ -1572,6 +1582,13 @@ html:has(.ss) body {
   border: 1.5px dashed #2c5141;
   border-radius: 4px;
 }
+.apill {
+  display: inline-grid;
+  justify-items: end;
+}
+.apill > * {
+  grid-area: 1 / 1;
+}
 .asent {
   position: absolute;
   left: 72px;
@@ -1808,11 +1825,12 @@ html:has(.ss) body {
   top: 0;
   color: var(--mint);
   white-space: nowrap;
-  clip-path: inset(0 100% 0 0);
+  /* Negative insets: the "p" descender and side bearing overhang the span's box. */
+  clip-path: inset(-0.3em 100% -0.3em -0.15em);
   transition: clip-path 0.7s var(--e);
 }
 .ss .hero h1[data-paid="true"] .pwm {
-  clip-path: inset(0 0 0 0);
+  clip-path: inset(-0.3em -0.15em -0.3em -0.15em);
 }
 .ss .hero .lead {
   max-width: 540px;
@@ -2300,6 +2318,16 @@ html[data-ss-seen] .ldr {
   left: 0;
   right: 0;
   z-index: 50;
+  transition: transform 0.25s var(--e);
+}
+/* Only set while hidden: a transform on .snb would re-anchor the fixed mobile menu inside it. */
+.sn[data-hide="true"] .snb {
+  transform: translateY(-100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .snb {
+    transition: none;
+  }
 }
 .snb::before {
   content: "";
@@ -3538,10 +3566,17 @@ html[data-ss-seen] .ldr {
   background: #111111;
   margin: 0 -8px;
 }
+.f10 > :first-child {
+  padding-bottom: 48px;
+}
+/* Lands below the books label, scaled to sit inside the dashed box. */
 .f10mv {
   position: relative;
   z-index: 1;
   --tx: calc(100% + 44px);
+  --ty: 40px;
+  transform-origin: top center;
+  transform: translate(var(--tx), var(--ty)) scale(var(--sc, 0.92));
 }
 .f10n {
   padding: 14px 16px 16px;
@@ -3558,9 +3593,13 @@ html[data-ss-seen] .ldr {
 .f10bk {
   border: 1.5px dashed #ababa2;
   border-radius: 4px;
-  min-height: 200px;
   padding: 12px 14px;
   margin-top: 10px;
+  align-self: stretch;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
 }
 .f11 {
   max-width: 600px;
@@ -3719,9 +3758,11 @@ html[data-ss-seen] .ldr {
   }
   .fsx:not([data-mode="mini"]) .f10mv {
     --tx: 0px !important;
+    --ty: 0px;
+    --sc: 1;
   }
-  .fsx:not([data-mode="mini"]) .f10bk {
-    min-height: 0;
+  .fsx:not([data-mode="mini"]) .f10 > :first-child {
+    padding-bottom: 0;
   }
   .fsx:not([data-mode="mini"]) .f5s {
     right: 0;
