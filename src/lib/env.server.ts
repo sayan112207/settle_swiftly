@@ -89,19 +89,3 @@ export function getSmtp2goApiBase(): string {
 export function getReminderSenderEmail(): string {
   return requireServerEnv("SMTP2GO_SENDER_EMAIL");
 }
-
-/**
- * The Tally gateway Worker's base URL, `https://…` (workers/tally-gateway).
- * The app calls it over HTTPS; connectors are told the same host as `wss://`.
- */
-export function getTallyGatewayUrl(): string {
-  return requireServerEnv("TALLY_GATEWAY_URL").replace(/\/+$/, "");
-}
-
-/**
- * Shared between the app and the gateway Worker, in both directions. Set the
- * same value as the gateway's `APP_SECRET`. `openssl rand -hex 32`.
- */
-export function getTallyGatewaySecret(): string {
-  return requireServerEnv("TALLY_GATEWAY_SECRET");
-}
