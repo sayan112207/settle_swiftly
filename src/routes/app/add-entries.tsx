@@ -17,10 +17,6 @@ import { PRODUCT_NAME } from "@/lib/brand";
 import { formatINR } from "@/lib/format";
 import { parseDelimitedInvoices, type ParsedInvoiceRow } from "@/lib/parsers/invoice-import";
 import {
-  looksLikeTallyBillsReceivable,
-  parseTallyBillsReceivable,
-} from "@/lib/parsers/tally-bills-receivable";
-import {
   addEntriesSearchSchema,
   invoiceDraftPendingAccountSchema,
   invoiceDraftSchema,
@@ -100,7 +96,6 @@ function AddEntriesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [paste, setPaste] = useState("");
   const [parseError, setParseError] = useState<string | null>(null);
-  const [importNotice, setImportNotice] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ invoices: number; accounts: CreatedAccount[] } | null>(null);
   const accountsQuery = useQuery({
     queryKey: accountsQueryKeys.list({ sort: "name", dir: "asc" }),
@@ -295,42 +290,10 @@ function AddEntriesPage() {
     setSaved(null);
   }
 
-  /**
-   * Parses raw CSV/paste text with the given delimiter and adds the resulting
-   * rows as drafts, surfacing any parse error. A Tally Bills Receivable export
-   * is recognised by its header and read with the Tally parser; anything else
-   * goes through the generic importer.
-   */
+  /** Parses raw CSV/paste text with the given delimiter and adds the resulting rows as drafts, surfacing any parse error. */
   function parseInput(value: string, delimiter: "," | "\t") {
-    setImportNotice(null);
     try {
-      // A complete generic header wins: a sheet that also happens to have
-      // Party, Reference and Pending columns keeps its own Amount. Tally's
-      // own export opens with title rows, so it never parses as generic.
-      let generic: ReturnType<typeof parseDelimitedInvoices> | null = null;
-      let genericError: unknown = null;
-      try {
-        generic = parseDelimitedInvoices(value, delimiter);
-      } catch (error) {
-        genericError = error;
-      }
-      if (generic === null && looksLikeTallyBillsReceivable(value, delimiter)) {
-        const result = parseTallyBillsReceivable(value, delimiter);
-        if (result.rows.length === 0) {
-          // Say why: every row may have been skipped for a reason worth fixing.
-          setParseError(
-            result.skipped.length === 0
-              ? "This Tally export has no open bills to import."
-              : `This Tally export has no open bills to import. ${skippedSummary(result.skipped)}`,
-          );
-          return;
-        }
-        addParsedRows(result.rows);
-        setImportNotice(tallyImportNotice(result.rows.length, result.skipped));
-        return;
-      }
-      if (generic === null) throw genericError;
-      addParsedRows(generic);
+      addParsedRows(parseDelimitedInvoices(value, delimiter));
     } catch (error) {
       setParseError(error instanceof Error ? error.message : "The file couldn't be parsed.");
     }
@@ -459,14 +422,6 @@ function AddEntriesPage() {
       ) : null}
       {!accountsQuery.isPending && !accountsQuery.error && mode === "paste" ? (
         <PastePanel value={paste} onChange={setPaste} onParse={() => parseInput(paste, "\t")} />
-      ) : null}
-      {importNotice ? (
-        <p
-          role="status"
-          className="rounded-card border border-hairline bg-subtle p-4 text-body text-fg"
-        >
-          {importNotice}
-        </p>
       ) : null}
       {parseError ? (
         <p
@@ -657,10 +612,6 @@ function UploadPanel({
       <p className="mt-1 text-prose text-fg-soft">
         Up to 500 rows or 5 MB. Include account, invoice number, amount, invoice date, and due date.
         Customers you haven't billed before are added as you save.
-      </p>
-      <p className="mt-2 text-prose text-fg-soft">
-        From Tally: open Bills Receivable, press Export, and choose ASCII (Comma delimited). Upload
-        that file as it is.
       </p>
       <input
         ref={inputRef}
@@ -962,25 +913,4 @@ function validateDraft(
   if (key !== null && drafts.some((draft) => invoiceKey(draft) === key))
     errors.push("Duplicate invoice number in this import.");
   return [...new Set(errors)];
-}
-
-/**
- * The line shown after a Tally export is read: how many bills came in, and
- * how many were left out with the first few reasons, so nothing disappears
- * silently.
- */
-function tallyImportNotice(count: number, skipped: { line: number; reason: string }[]): string {
-  const read = `Read ${count} open ${count === 1 ? "bill" : "bills"} from a Tally Bills Receivable export. Amounts are what's still owed on each bill.`;
-  if (skipped.length === 0) return read;
-  return `${read} ${skippedSummary(skipped)}`;
-}
-
-/** "Skipped N: line 4: reason …", the first three in full. */
-function skippedSummary(skipped: { line: number; reason: string }[]): string {
-  const shown = skipped
-    .slice(0, 3)
-    .map((entry) => `line ${entry.line}: ${entry.reason}`)
-    .join(" ");
-  const more = skipped.length > 3 ? ` And ${skipped.length - 3} more.` : "";
-  return `Skipped ${skipped.length}: ${shown}${more}`;
 }

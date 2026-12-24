@@ -7,7 +7,7 @@
  * the whole of the authentication and is compared accordingly.
  */
 
-import { getCronSecret, getTallyGatewaySecret } from "@/lib/env.server";
+import { getCronSecret } from "@/lib/env.server";
 import { ApiError } from "@/lib/services/api.server";
 
 /**
@@ -23,19 +23,6 @@ import { ApiError } from "@/lib/services/api.server";
  */
 export async function requireCronSecret(request: Request): Promise<void> {
   const expected = getCronSecret();
-  const presented = bearerToken(request);
-  if (presented === null || !(await secretsMatch(presented, expected))) {
-    throw new ApiError(401, "unauthorized", "Missing or invalid credentials.");
-  }
-}
-
-/**
- * Throws a 401 unless the request carries the Tally gateway's shared secret.
- * The gateway Worker is the only caller of `/api/v1/internal/tally/*` other
- * than cron's sync job.
- */
-export async function requireGatewaySecret(request: Request): Promise<void> {
-  const expected = getTallyGatewaySecret();
   const presented = bearerToken(request);
   if (presented === null || !(await secretsMatch(presented, expected))) {
     throw new ApiError(401, "unauthorized", "Missing or invalid credentials.");
