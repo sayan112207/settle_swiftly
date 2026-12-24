@@ -64,7 +64,7 @@ export function parseDelimitedInvoices(input: string, delimiter: "," | "\t"): Pa
  * quotes) and both `\n` and `\r\n` line endings. Throws if a quoted value is
  * never closed.
  */
-function parseRows(input: string, delimiter: string): string[][] {
+export function parseRows(input: string, delimiter: string): string[][] {
   const rows: string[][] = [[]];
   let value = "";
   let quoted = false;
