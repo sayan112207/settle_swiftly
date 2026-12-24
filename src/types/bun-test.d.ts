@@ -11,6 +11,9 @@ declare module "bun:test" {
     toBeDefined(): void;
     toBeNull(): void;
     toEqual(expected: unknown): void;
+    toContain(expected: unknown): void;
+    toMatchObject(expected: object): void;
+    toBeInstanceOf(expected: abstract new (...args: never[]) => unknown): void;
     /** `actual` must be a thunk; the argument matches against the message. */
     toThrow(expected?: string | RegExp): void;
   };
