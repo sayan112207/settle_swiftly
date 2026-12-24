@@ -3758,11 +3758,15 @@ html[data-ss-seen] .ldr {
   }
   .fsx:not([data-mode="mini"]) .f10mv {
     --tx: 0px !important;
-    --ty: 0px;
-    --sc: 1;
+    /* Down past the 20px gap into the books box, below its label. */
+    --ty: calc(100% + 64px);
   }
   .fsx:not([data-mode="mini"]) .f10 > :first-child {
     padding-bottom: 0;
+  }
+  /* shortcut: fixed height fits the current note (~166px tall, scaled 0.92), raise it if the note grows. */
+  .fsx:not([data-mode="mini"]) .f10bk {
+    min-height: 220px;
   }
   .fsx:not([data-mode="mini"]) .f5s {
     right: 0;
