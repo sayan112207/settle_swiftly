@@ -24,6 +24,7 @@ const CHASE_BATCH = 200;
 class PartialChaseError extends Error {
   constructor(
     readonly queued: number,
+    readonly skipped: ChaseResponse["skipped"],
     readonly unsent: readonly string[],
     readonly reason: unknown,
   ) {
@@ -86,7 +87,7 @@ function ChasingLayout() {
           part = await postChases(invoiceIds.slice(i, i + CHASE_BATCH));
         } catch (error) {
           if (i === 0) throw error;
-          throw new PartialChaseError(result.queued, invoiceIds.slice(i), error);
+          throw new PartialChaseError(result.queued, result.skipped, invoiceIds.slice(i), error);
         }
         result.queued += part.queued;
         result.skipped.push(...part.skipped);
@@ -113,8 +114,12 @@ function ChasingLayout() {
         // The earlier batches went through: refresh, and keep only the rest for Retry.
         void invalidateQueues();
         setUnsentIds(error.unsent);
+        // The server's skip decisions for the queued batches, as the success toast shows them.
+        const skipped = error.skipped.length
+          ? ` Skipped ${skippedLabelForHeader(error.skipped, allItems)}.`
+          : "";
         setBulkError(
-          `${error.queued} queued. Couldn't queue the other ${error.unsent.length}: ` +
+          `${error.queued} queued.${skipped} Couldn't queue the other ${error.unsent.length}: ` +
             userFacingMessage(error.reason, fallback),
         );
         return;
@@ -125,10 +130,13 @@ function ChasingLayout() {
     },
   });
 
+  // Honours skips made since the failure, as a fresh Approve all would.
+  const retryIds = unsentIds.filter((id) => !skippedIds.has(id));
+
   function retryUnsent() {
     setBulkError(null);
-    setPendingIds(new Set(unsentIds));
-    approveMutation.mutate(unsentIds);
+    setPendingIds(new Set(retryIds));
+    approveMutation.mutate(retryIds);
   }
 
   function approveAll() {
@@ -226,13 +234,13 @@ function ChasingLayout() {
             className="flex items-center justify-between gap-3 rounded-card border border-danger-edge bg-danger-tint px-4 py-3"
           >
             <p className="text-body font-semibold text-danger">{bulkError}</p>
-            {unsentIds.length > 0 ? (
+            {retryIds.length > 0 ? (
               <AppButton
                 variant="secondary"
                 disabled={approveMutation.isPending}
                 onClick={retryUnsent}
               >
-                Retry {unsentIds.length}
+                Retry {retryIds.length}
               </AppButton>
             ) : null}
           </div>
