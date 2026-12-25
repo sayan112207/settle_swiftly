@@ -33,9 +33,8 @@ function ForgotPasswordPage() {
     }
     setPending(true);
     try {
-      const result = await requestPasswordReset({ data: parsed.data });
-      if (result.status === "error") setError(result.message);
-      else setSentTo(parsed.data.email);
+      await requestPasswordReset({ data: parsed.data });
+      setSentTo(parsed.data.email);
     } catch {
       setError("Couldn't reach the server. Please try again.");
     } finally {

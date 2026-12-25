@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestUrl } from "@tanstack/react-start/server";
+import { deleteCookie, getCookie, getRequestUrl, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { retryOnJwtSkew } from "@/lib/supabase/jwt-skew-retry";
@@ -220,13 +220,14 @@ export const signInWithGoogle = createServerFn({ method: "POST" })
 /**
  * Emails a password-reset link that lands on `/reset-password`.
  *
- * Says "sent" whether or not the address has an account, so the form can't be
- * used to find out who has one. The redirect is built from the request origin;
+ * Always says "sent". Supabase answers an unknown address with success but can
+ * fail for a real one (per-user cooldown, delivery), so passing errors on would
+ * tell the form who has an account. Failures go to the server log only. The redirect is built from the request origin;
  * Supabase only follows it if that origin is on the project's Redirect URLs.
  */
 export const requestPasswordReset = createServerFn({ method: "POST" })
   .validator(forgotPasswordSchema)
-  .handler(async ({ data }): Promise<{ status: "sent" } | { status: "error"; message: string }> => {
+  .handler(async ({ data }): Promise<{ status: "sent" }> => {
     const supabase = getUserSupabase();
     const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
       redirectTo: `${getRequestUrl().origin}/reset-password`,
@@ -237,20 +238,28 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
         code: error.code,
         message: error.message,
       });
-      if (error.code === "over_email_send_rate_limit") {
-        return {
-          status: "error",
-          message: "Too many reset emails just now. Please try again in a little while.",
-        };
-      }
-      return { status: "error", message: "Couldn't send the reset email. Please try again." };
     }
     return { status: "sent" };
   });
 
 /**
+ * Marks the session a reset link opened, so the form only serves that user and
+ * not whoever else happens to be signed in. Holds the user id; httpOnly.
+ */
+const RESET_COOKIE = "ss_pw_reset";
+const RESET_WINDOW_SECONDS = 15 * 60;
+
+/** True when the signed-in user is the one the reset link was opened for. */
+async function isResetSession(supabase: ReturnType<typeof getUserSupabase>): Promise<boolean> {
+  const marked = getCookie(RESET_COOKIE);
+  if (!marked) return false;
+  const { data } = await supabase.auth.getUser();
+  return data.user?.id === marked;
+}
+
+/**
  * Opens the reset form: trades the emailed `code` for a session, or, with no
- * code (the URL was already cleaned), accepts the session that trade left.
+ * code (the URL was already cleaned), accepts only the session that trade left.
  *
  * shortcut: the PKCE code only works in the browser that asked for the email;
  * switch the email template to a `token_hash` link if people reset across devices.
@@ -260,7 +269,7 @@ export const startPasswordReset = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ status: "ready" | "expired" }> => {
     const supabase = getUserSupabase();
     if (data.code) {
-      const { error } = await supabase.auth.exchangeCodeForSession(data.code);
+      const { data: exchanged, error } = await supabase.auth.exchangeCodeForSession(data.code);
       if (error) {
         console.error("[auth] password reset link refused", {
           code: error.code,
@@ -268,10 +277,16 @@ export const startPasswordReset = createServerFn({ method: "POST" })
         });
         return { status: "expired" };
       }
+      setCookie(RESET_COOKIE, exchanged.user.id, {
+        httpOnly: true,
+        secure: getRequestUrl().protocol === "https:",
+        sameSite: "lax",
+        path: "/",
+        maxAge: RESET_WINDOW_SECONDS,
+      });
       return { status: "ready" };
     }
-    const { data: userData } = await supabase.auth.getUser();
-    return { status: userData.user ? "ready" : "expired" };
+    return { status: (await isResetSession(supabase)) ? "ready" : "expired" };
   });
 
 /** Sets a new password for the session the reset link opened. */
@@ -279,6 +294,9 @@ export const updatePassword = createServerFn({ method: "POST" })
   .validator(resetPasswordSchema)
   .handler(async ({ data }): Promise<AuthResult> => {
     const supabase = getUserSupabase();
+    if (!(await isResetSession(supabase))) {
+      return { status: "error", message: "This reset link has expired. Request a new one." };
+    }
     const { error } = await supabase.auth.updateUser({ password: data.password });
 
     if (error) {
@@ -289,13 +307,8 @@ export const updatePassword = createServerFn({ method: "POST" })
       if (error.code === "weak_password") {
         return { status: "error", message: "Choose a stronger password." };
       }
-      if (error.code === "session_not_found" || error.code === "no_authorization") {
-        return {
-          status: "error",
-          message: "This reset link has expired. Request a new one.",
-        };
-      }
       return { status: "error", message: "Couldn't update your password. Please try again." };
     }
+    deleteCookie(RESET_COOKIE, { path: "/" });
     return { status: "signed-in" };
   });
