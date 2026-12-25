@@ -96,8 +96,7 @@ which looks like a bug in the app and is not. Two ways out:
 confirmation, invite, magic link, email change, password reset,
 reauthentication) live in `supabase/templates/` and are wired in `supabase/config.toml`.
 Local Supabase uses them as is. The hosted projects need them pasted into
-_Authentication → Emails → Templates_ with the subject from `config.toml`: dev
-(`pseztq…`) has them since 2026-12-25; `settle-swiftly-prod` does not yet. After
+_Authentication → Emails → Templates_ with the subject from `config.toml`: dev (`pseztq…`) and `settle-swiftly-prod` both have them since 2026-12-25. After
 editing a file, paste it into both again. Supabase only allows editing
 templates once custom SMTP is set up (SMTP2GO, username `settleswiftly.com`). Don't run
 `supabase config push`: it would also push this file's local-only auth settings.
