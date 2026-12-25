@@ -18,7 +18,8 @@ export const Route = createFileRoute("/reset-password")({
 
 /** Lands from the emailed link and sets a new password for that account. */
 function ResetPasswordPage() {
-  const { status } = Route.useLoaderData();
+  const reset = Route.useLoaderData();
+  const { status } = reset;
   const { code } = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -37,7 +38,8 @@ function ResetPasswordPage() {
     e.preventDefault();
     if (pending) return;
     setError(null);
-    const parsed = resetPasswordSchema.safeParse({ password });
+    if (reset.status !== "ready") return;
+    const parsed = resetPasswordSchema.safeParse({ password, account: reset.account });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Check your password and try again.");
       return;
@@ -72,7 +74,10 @@ function ResetPasswordPage() {
   }
 
   return (
-    <AuthShell title="Choose a new password" subtitle="You'll be signed in once it's saved.">
+    <AuthShell
+      title="Choose a new password"
+      subtitle="This link has signed you in. Save a new password to finish."
+    >
       <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
         <div>
           <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-ink">

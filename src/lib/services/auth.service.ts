@@ -249,17 +249,20 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
 const RESET_COOKIE = "ss_pw_reset";
 const RESET_WINDOW_SECONDS = 15 * 60;
 
-/** True when the signed-in user is the one the reset link was opened for. */
-async function isResetSession(supabase: ReturnType<typeof getUserSupabase>): Promise<boolean> {
+/** The signed-in user's id when a reset link opened this session, otherwise null. */
+async function resetAccount(supabase: ReturnType<typeof getUserSupabase>): Promise<string | null> {
   const marked = getCookie(RESET_COOKIE);
-  if (!marked) return false;
+  if (!marked) return null;
   const { data } = await supabase.auth.getUser();
-  return data.user?.id === marked;
+  return data.user?.id === marked ? marked : null;
 }
+
+export type ResetStart = { status: "ready"; account: string } | { status: "expired" };
 
 /**
  * Opens the reset form: trades the emailed `code` for a session, or, with no
  * code (the URL was already cleaned), accepts only the session that trade left.
+ * A replayed code (reload before the URL was cleaned) falls back the same way.
  *
  * PKCE on purpose: the link only works in the browser that asked for it, and
  * only the newest request's link (each request replaces the verifier cookie).
@@ -267,7 +270,7 @@ async function isResetSession(supabase: ReturnType<typeof getUserSupabase>): Pro
  */
 export const startPasswordReset = createServerFn({ method: "POST" })
   .validator(z.object({ code: z.string().min(1).optional() }))
-  .handler(async ({ data }): Promise<{ status: "ready" | "expired" }> => {
+  .handler(async ({ data }): Promise<ResetStart> => {
     const supabase = getUserSupabase();
     if (data.code) {
       const { data: exchanged, error } = await supabase.auth.exchangeCodeForSession(data.code);
@@ -276,7 +279,8 @@ export const startPasswordReset = createServerFn({ method: "POST" })
           code: error.code,
           message: error.message,
         });
-        return { status: "expired" };
+        const account = await resetAccount(supabase);
+        return account ? { status: "ready", account } : { status: "expired" };
       }
       setCookie(RESET_COOKIE, exchanged.user.id, {
         httpOnly: true,
@@ -285,18 +289,29 @@ export const startPasswordReset = createServerFn({ method: "POST" })
         path: "/",
         maxAge: RESET_WINDOW_SECONDS,
       });
-      return { status: "ready" };
+      return { status: "ready", account: exchanged.user.id };
     }
-    return { status: (await isResetSession(supabase)) ? "ready" : "expired" };
+    const account = await resetAccount(supabase);
+    return account ? { status: "ready", account } : { status: "expired" };
   });
 
-/** Sets a new password for the session the reset link opened. */
+/**
+ * Sets a new password for the account the reset page was opened for. Refused
+ * when a later reset link in this browser switched the session to someone else.
+ */
 export const updatePassword = createServerFn({ method: "POST" })
   .validator(resetPasswordSchema)
   .handler(async ({ data }): Promise<AuthResult> => {
     const supabase = getUserSupabase();
-    if (!(await isResetSession(supabase))) {
+    const account = await resetAccount(supabase);
+    if (!account) {
       return { status: "error", message: "This reset link has expired. Request a new one." };
+    }
+    if (account !== data.account) {
+      return {
+        status: "error",
+        message: "Another reset link was opened in this browser. Use that page instead.",
+      };
     }
     const { error } = await supabase.auth.updateUser({ password: data.password });
 

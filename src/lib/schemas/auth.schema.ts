@@ -28,7 +28,8 @@ export const signInSchema = z.object({
 });
 
 export const forgotPasswordSchema = z.object({ email });
-export const resetPasswordSchema = z.object({ password });
+/** `account` is the user id the reset page was opened for, so the save can't land on another one. */
+export const resetPasswordSchema = z.object({ password, account: z.string().uuid() });
 
 export const createOrgSchema = z.object({
   name: z.string().trim().min(2, "Give your business a name.").max(120, "That name is too long."),
