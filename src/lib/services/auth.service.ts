@@ -261,8 +261,9 @@ async function isResetSession(supabase: ReturnType<typeof getUserSupabase>): Pro
  * Opens the reset form: trades the emailed `code` for a session, or, with no
  * code (the URL was already cleaned), accepts only the session that trade left.
  *
- * shortcut: the PKCE code only works in the browser that asked for the email;
- * switch the email template to a `token_hash` link if people reset across devices.
+ * PKCE on purpose: the link only works in the browser that asked for it, and
+ * only the newest request's link (each request replaces the verifier cookie).
+ * A `token_hash` link would work anywhere; we chose the extra binding.
  */
 export const startPasswordReset = createServerFn({ method: "POST" })
   .validator(z.object({ code: z.string().min(1).optional() }))

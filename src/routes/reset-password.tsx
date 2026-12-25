@@ -62,7 +62,7 @@ function ResetPasswordPage() {
     return (
       <AuthShell
         title="This link has expired"
-        subtitle="Reset links work once, for a short time, in the browser that asked for them."
+        subtitle="Reset links work once, for an hour. Use the newest email, in the browser that asked for it."
       >
         <Link to="/forgot-password" className={`mt-6 block text-center ${authSubmitClass}`}>
           Send a new link
