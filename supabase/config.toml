@@ -243,7 +243,7 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# Branded copies of the emails the app actually triggers. Local Supabase reads
+# Branded copies of every Supabase Auth email. Local Supabase reads
 # these; production gets them from the dashboard or `supabase config push`.
 [auth.email.template.recovery]
 subject = "Reset your Settle Swiftly password"
@@ -252,6 +252,22 @@ content_path = "./supabase/templates/recovery.html"
 [auth.email.template.confirmation]
 subject = "Confirm your email for Settle Swiftly"
 content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.invite]
+subject = "You're invited to Settle Swiftly"
+content_path = "./supabase/templates/invite.html"
+
+[auth.email.template.magic_link]
+subject = "Your Settle Swiftly sign-in link"
+content_path = "./supabase/templates/magic_link.html"
+
+[auth.email.template.email_change]
+subject = "Confirm your new email for Settle Swiftly"
+content_path = "./supabase/templates/email_change.html"
+
+[auth.email.template.reauthentication]
+subject = "Your Settle Swiftly verification code"
+content_path = "./supabase/templates/reauthentication.html"
 
 # Uncomment to customize email template
 # [auth.email.template.invite]

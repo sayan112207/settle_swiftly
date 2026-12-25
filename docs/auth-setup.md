@@ -92,12 +92,14 @@ which looks like a bug in the app and is not. Two ways out:
   configure your own provider. Supabase's built-in sender is explicitly not
   intended for production traffic.
 
-**Email templates.** Branded versions of the sign-up confirmation and password
-reset emails live in `supabase/templates/` and are wired in `supabase/config.toml`.
-Local Supabase uses them as is. For production, paste each file into
-_Authentication → Emails → Templates_ (with the subject from `config.toml`), or
-run `supabase config push`. The sender name and the "powered by Supabase" footer
-only change once custom SMTP is set up.
+**Email templates.** Branded versions of all six Supabase Auth emails (sign-up
+confirmation, invite, magic link, email change, password reset,
+reauthentication) live in `supabase/templates/` and are wired in `supabase/config.toml`.
+Local Supabase uses them as is. Production has them already (pasted into
+_Authentication → Emails → Templates_ on 2026-12-25); after editing a file, paste
+it there again with the subject from `config.toml`. Supabase only allows editing
+templates once custom SMTP is set up (it is, through SMTP2GO). Don't run
+`supabase config push`: it would also push this file's local-only auth settings.
 
 Note also that Supabase validates the email domain — addresses at reserved TLDs
 like `example.test` are rejected with `Email address … is invalid`.
