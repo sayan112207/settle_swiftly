@@ -63,6 +63,8 @@ that can only be created in the Google Cloud and Supabase dashboards.
 
    - **Redirect URLs** (allow-list) — add `http://localhost:8080/**`, plus your
      production origin. Supabase refuses to redirect anywhere not on this list.
+     Password reset links redirect to `{origin}/reset-password`, so that path
+     must be covered too (`/**` does it).
 
 That's all the wiring. The app already:
 
@@ -121,12 +123,14 @@ local part rather than an empty name.
 
 ## 4. Routes and guards
 
-| Route         | Behaviour                                                       |
-| ------------- | --------------------------------------------------------------- |
-| `/login`      | email + password, and _Continue with Google_                    |
-| `/signup`     | same, plus the confirm-email notice                             |
-| `/onboarding` | asks for a business name, creates the org, makes the user owner |
-| `/app`        | signed-in home                                                  |
+| Route              | Behaviour                                                                      |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `/login`           | email + password, and _Continue with Google_                                   |
+| `/signup`          | same, plus the confirm-email notice                                            |
+| `/onboarding`      | asks for a business name, creates the org, makes the user owner                |
+| `/forgot-password` | emails a reset link; the same answer whether or not the address has an account |
+| `/reset-password`  | opens from that link, sets the new password, signs the user in                 |
+| `/app`             | signed-in home                                                                 |
 
 The gate order on `/app` is: **no session → `/login`**, **session but no org →
 `/onboarding`**. The second check matters because every RLS policy in the schema

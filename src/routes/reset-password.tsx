@@ -1,0 +1,108 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+
+import { AuthShell, authInputClass, authSubmitClass } from "@/components/auth/AuthShell";
+import { startPasswordReset, updatePassword } from "@/lib/services/auth.service";
+import { resetPasswordSchema } from "@/lib/schemas/auth.schema";
+
+export const Route = createFileRoute("/reset-password")({
+  // `code` is what Supabase appends to the emailed link.
+  validateSearch: (search: Record<string, unknown>): { code?: string } =>
+    typeof search["code"] === "string" && search["code"] ? { code: search["code"] } : {},
+  loaderDeps: ({ search }) => ({ code: search.code }),
+  loader: ({ deps }) => startPasswordReset({ data: deps.code ? { code: deps.code } : {} }),
+  component: ResetPasswordPage,
+  head: () => ({ meta: [{ title: "Choose a new password — Settle Swiftly" }] }),
+});
+
+/** Lands from the emailed link and sets a new password for that account. */
+function ResetPasswordPage() {
+  const { status } = Route.useLoaderData();
+  const { code } = Route.useSearch();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  // The code is single-use: drop it from the URL so a reload doesn't spend it again.
+  useEffect(() => {
+    if (status === "ready" && code) {
+      void navigate({ to: "/reset-password", search: {}, replace: true });
+    }
+  }, [status, code, navigate]);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (pending) return;
+    setError(null);
+    const parsed = resetPasswordSchema.safeParse({ password });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Check your password and try again.");
+      return;
+    }
+    setPending(true);
+    try {
+      const result = await updatePassword({ data: parsed.data });
+      if (result.status === "error") {
+        setError(result.message);
+        return;
+      }
+      queryClient.clear();
+      await navigate({ to: "/app" });
+    } catch {
+      setError("Couldn't reach the server. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (status === "expired") {
+    return (
+      <AuthShell
+        title="This link has expired"
+        subtitle="Reset links work once, for a short time, in the browser that asked for them."
+      >
+        <Link to="/forgot-password" className={`mt-6 block text-center ${authSubmitClass}`}>
+          Send a new link
+        </Link>
+      </AuthShell>
+    );
+  }
+
+  return (
+    <AuthShell title="Choose a new password" subtitle="You'll be signed in once it's saved.">
+      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+        <div>
+          <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-ink">
+            New password
+          </label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            disabled={pending}
+            aria-invalid={!!error}
+            aria-describedby={error ? "reset-error" : "reset-hint"}
+            className={authInputClass}
+          />
+          <p id="reset-hint" className="mt-1.5 text-xs text-ink-muted">
+            At least 8 characters.
+          </p>
+        </div>
+        {error && (
+          <p id="reset-error" role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={pending} className={authSubmitClass}>
+          {pending ? "Saving…" : "Save password"}
+        </button>
+      </form>
+    </AuthShell>
+  );
+}

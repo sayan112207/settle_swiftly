@@ -27,6 +27,9 @@ export const signInSchema = z.object({
   password: z.string().min(1, "Enter your password."),
 });
 
+export const forgotPasswordSchema = z.object({ email });
+export const resetPasswordSchema = z.object({ password });
+
 export const createOrgSchema = z.object({
   name: z.string().trim().min(2, "Give your business a name.").max(120, "That name is too long."),
 });

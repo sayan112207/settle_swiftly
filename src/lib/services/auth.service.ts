@@ -1,9 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestUrl } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { retryOnJwtSkew } from "@/lib/supabase/jwt-skew-retry";
 import { getUserSupabase } from "@/lib/supabase/user-client.server";
-import { signInSchema, signUpSchema } from "@/lib/schemas/auth.schema";
+import {
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  signInSchema,
+  signUpSchema,
+} from "@/lib/schemas/auth.schema";
 
 export type AuthedUser = {
   id: string;
@@ -207,6 +213,89 @@ export const signInWithGoogle = createServerFn({ method: "POST" })
         status: "error",
         message: "We couldn't finish signing you in with Google. Please try again.",
       };
+    }
+    return { status: "signed-in" };
+  });
+
+/**
+ * Emails a password-reset link that lands on `/reset-password`.
+ *
+ * Says "sent" whether or not the address has an account, so the form can't be
+ * used to find out who has one. The redirect is built from the request origin;
+ * Supabase only follows it if that origin is on the project's Redirect URLs.
+ */
+export const requestPasswordReset = createServerFn({ method: "POST" })
+  .validator(forgotPasswordSchema)
+  .handler(async ({ data }): Promise<{ status: "sent" } | { status: "error"; message: string }> => {
+    const supabase = getUserSupabase();
+    const { error } = await supabase.auth.resetPasswordForEmail(data.email, {
+      redirectTo: `${getRequestUrl().origin}/reset-password`,
+    });
+
+    if (error) {
+      console.error("[auth] password reset request failed", {
+        code: error.code,
+        message: error.message,
+      });
+      if (error.code === "over_email_send_rate_limit") {
+        return {
+          status: "error",
+          message: "Too many reset emails just now. Please try again in a little while.",
+        };
+      }
+      return { status: "error", message: "Couldn't send the reset email. Please try again." };
+    }
+    return { status: "sent" };
+  });
+
+/**
+ * Opens the reset form: trades the emailed `code` for a session, or, with no
+ * code (the URL was already cleaned), accepts the session that trade left.
+ *
+ * shortcut: the PKCE code only works in the browser that asked for the email;
+ * switch the email template to a `token_hash` link if people reset across devices.
+ */
+export const startPasswordReset = createServerFn({ method: "POST" })
+  .validator(z.object({ code: z.string().min(1).optional() }))
+  .handler(async ({ data }): Promise<{ status: "ready" | "expired" }> => {
+    const supabase = getUserSupabase();
+    if (data.code) {
+      const { error } = await supabase.auth.exchangeCodeForSession(data.code);
+      if (error) {
+        console.error("[auth] password reset link refused", {
+          code: error.code,
+          message: error.message,
+        });
+        return { status: "expired" };
+      }
+      return { status: "ready" };
+    }
+    const { data: userData } = await supabase.auth.getUser();
+    return { status: userData.user ? "ready" : "expired" };
+  });
+
+/** Sets a new password for the session the reset link opened. */
+export const updatePassword = createServerFn({ method: "POST" })
+  .validator(resetPasswordSchema)
+  .handler(async ({ data }): Promise<AuthResult> => {
+    const supabase = getUserSupabase();
+    const { error } = await supabase.auth.updateUser({ password: data.password });
+
+    if (error) {
+      console.error("[auth] password update failed", { code: error.code, message: error.message });
+      if (error.code === "same_password") {
+        return { status: "error", message: "Choose a password you haven't used here before." };
+      }
+      if (error.code === "weak_password") {
+        return { status: "error", message: "Choose a stronger password." };
+      }
+      if (error.code === "session_not_found" || error.code === "no_authorization") {
+        return {
+          status: "error",
+          message: "This reset link has expired. Request a new one.",
+        };
+      }
+      return { status: "error", message: "Couldn't update your password. Please try again." };
     }
     return { status: "signed-in" };
   });

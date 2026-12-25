@@ -261,9 +261,19 @@ export function AuthForm({ mode, onSubmit, notice, invite }: Props) {
                 </div>
 
                 <div>
-                  <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-ink">
-                    Password
-                  </label>
+                  <div className="mb-1.5 flex items-baseline justify-between">
+                    <label htmlFor="password" className="block text-sm font-medium text-ink">
+                      Password
+                    </label>
+                    {mode === "sign-in" && (
+                      <Link
+                        to="/forgot-password"
+                        className="text-sm font-medium text-brand-deep hover:underline"
+                      >
+                        Forgot password?
+                      </Link>
+                    )}
+                  </div>
                   <div className="relative">
                     <input
                       id="password"
