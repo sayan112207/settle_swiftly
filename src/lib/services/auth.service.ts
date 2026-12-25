@@ -244,15 +244,29 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
 
 /**
  * Marks the session a reset link opened, so the form only serves that user and
- * not whoever else happens to be signed in. Holds the user id; httpOnly.
+ * not whoever else happens to be signed in. Holds `<user id>.<sha256 of the
+ * code>`; httpOnly. The hash ties a replayed code to the reset it opened.
  */
 const RESET_COOKIE = "ss_pw_reset";
 const RESET_WINDOW_SECONDS = 15 * 60;
 
-/** The signed-in user's id when a reset link opened this session, otherwise null. */
-async function resetAccount(supabase: ReturnType<typeof getUserSupabase>): Promise<string | null> {
-  const marked = getCookie(RESET_COOKIE);
-  if (!marked) return null;
+/** Hex SHA-256, so the cookie never holds the code itself. */
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * The signed-in user's id when a reset link opened this session, otherwise
+ * null. With `code`, only if that code is the one that opened it.
+ */
+async function resetAccount(
+  supabase: ReturnType<typeof getUserSupabase>,
+  code?: string,
+): Promise<string | null> {
+  const [marked, codeHash] = (getCookie(RESET_COOKIE) ?? "").split(".");
+  if (!marked || !codeHash) return null;
+  if (code !== undefined && (await sha256Hex(code)) !== codeHash) return null;
   const { data } = await supabase.auth.getUser();
   return data.user?.id === marked ? marked : null;
 }
@@ -262,7 +276,8 @@ export type ResetStart = { status: "ready"; account: string } | { status: "expir
 /**
  * Opens the reset form: trades the emailed `code` for a session, or, with no
  * code (the URL was already cleaned), accepts only the session that trade left.
- * A replayed code (reload before the URL was cleaned) falls back the same way.
+ * A replayed code (reload before the URL was cleaned) falls back the same way,
+ * but only to the reset that same code opened.
  *
  * PKCE on purpose: the link only works in the browser that asked for it, and
  * only the newest request's link (each request replaces the verifier cookie).
@@ -279,10 +294,10 @@ export const startPasswordReset = createServerFn({ method: "POST" })
           code: error.code,
           message: error.message,
         });
-        const account = await resetAccount(supabase);
+        const account = await resetAccount(supabase, data.code);
         return account ? { status: "ready", account } : { status: "expired" };
       }
-      setCookie(RESET_COOKIE, exchanged.user.id, {
+      setCookie(RESET_COOKIE, `${exchanged.user.id}.${await sha256Hex(data.code)}`, {
         httpOnly: true,
         secure: getRequestUrl().protocol === "https:",
         sameSite: "lax",
