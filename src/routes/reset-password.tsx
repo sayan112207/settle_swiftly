@@ -20,6 +20,9 @@ export const Route = createFileRoute("/reset-password")({
 function ResetPasswordPage() {
   const reset = Route.useLoaderData();
   const { status } = reset;
+  // The account this page opened for. The loader reruns after the URL cleanup
+  // and could return a later reset's account; the save must not follow it.
+  const [openedAccount] = useState(() => (reset.status === "ready" ? reset.account : null));
   const { code } = Route.useSearch();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -38,8 +41,8 @@ function ResetPasswordPage() {
     e.preventDefault();
     if (pending) return;
     setError(null);
-    if (reset.status !== "ready") return;
-    const parsed = resetPasswordSchema.safeParse({ password, account: reset.account });
+    if (!openedAccount) return;
+    const parsed = resetPasswordSchema.safeParse({ password, account: openedAccount });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Check your password and try again.");
       return;
