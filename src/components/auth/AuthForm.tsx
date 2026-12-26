@@ -268,6 +268,7 @@ export function AuthForm({ mode, onSubmit, notice, invite }: Props) {
                     {mode === "sign-in" && (
                       <Link
                         to="/forgot-password"
+                        search={invite ? { invite } : {}}
                         className="text-sm font-medium text-brand-deep hover:underline"
                       >
                         Forgot password?

@@ -7,16 +7,23 @@ import {
   authNoticeClass,
   authSubmitClass,
 } from "@/components/auth/AuthShell";
+import { isInviteToken, RESET_INVITE_KEY } from "@/lib/services/advocate-invite-token";
 import { requestPasswordReset } from "@/lib/services/auth.service";
 import { forgotPasswordSchema } from "@/lib/schemas/auth.schema";
 
 export const Route = createFileRoute("/forgot-password")({
+  // An advocate invite from /login, kept so recovery can end back on it.
+  validateSearch: (search: Record<string, unknown>): { invite?: string } =>
+    typeof search["invite"] === "string" && isInviteToken(search["invite"])
+      ? { invite: search["invite"] }
+      : {},
   component: ForgotPasswordPage,
   head: () => ({ meta: [{ title: "Reset your password — Settle Swiftly" }] }),
 });
 
 /** Asks for an email and sends a reset link, without saying whether the account exists. */
 function ForgotPasswordPage() {
+  const { invite } = Route.useSearch();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -34,6 +41,9 @@ function ForgotPasswordPage() {
     setPending(true);
     try {
       await requestPasswordReset({ data: parsed.data });
+      // Replaced on every request, so an old invite never outlives a new reset.
+      if (invite) localStorage.setItem(RESET_INVITE_KEY, invite);
+      else localStorage.removeItem(RESET_INVITE_KEY);
       setSentTo(parsed.data.email);
     } catch {
       setError("Couldn't reach the server. Please try again.");
@@ -49,7 +59,11 @@ function ForgotPasswordPage() {
       footer={
         <>
           Remembered it?{" "}
-          <Link to="/login" className="font-medium text-brand-deep hover:underline">
+          <Link
+            to="/login"
+            search={invite ? { invite } : {}}
+            className="font-medium text-brand-deep hover:underline"
+          >
             Sign in
           </Link>
         </>
