@@ -23,6 +23,8 @@
 
 drop policy if exists payments_rw_member on public.payments;
 
+drop policy if exists payments_select_member on public.payments;
+
 create policy payments_select_member on public.payments
   for select to authenticated
   using (app.is_org_member(org_id));
