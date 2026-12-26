@@ -165,7 +165,7 @@ function DashboardPage() {
 function TileRow({ summary }: { summary: DashboardSummary | null }) {
   const dash = summary === null;
   return (
-    <div className="grid grid-cols-4 gap-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <MetricTile
         to="/app/accounts"
         eyebrow="Total outstanding"
@@ -246,7 +246,7 @@ function SummarySkeletons() {
   return (
     <>
       <span className="sr-only">Loading totals</span>
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <TileSkeleton />
         <TileSkeleton />
         <TileSkeleton />
@@ -289,7 +289,7 @@ function AgingBarSkeleton() {
   return (
     <div>
       <AppSkeleton className="h-2.5 w-full rounded-pill" />
-      <div className="mt-3 grid grid-cols-5 gap-4">
+      <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-5">
         {AGING_SKELETON_KEYS.map((key) => (
           <div key={key}>
             <AppSkeleton className="h-3 w-16" />
