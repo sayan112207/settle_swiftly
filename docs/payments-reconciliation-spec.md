@@ -286,7 +286,12 @@ Two independent layers, because gateways can send **different events for the sam
 Handler flow, all inside one SQL function `money_event_ingest(connection, event_id, facts)` called
 once, so PostgREST's per-call transaction does not split it:
 
-1. Insert the delivery row. On conflict, return `duplicate` and respond **200**.
+1. Insert the delivery row. On conflict, look at the stored `outcome`. If it is `stored` or `invalid`,
+   return `duplicate` and respond **200**. If it is `ignored` and the event type is **supported now**
+   (it was not when the row was stored), do not return `duplicate`: in the same statement set the
+   outcome to `stored` and continue to step 2, so a replay or a poll (2.6) can still create the money
+   row. `body_sha256` alone cannot rebuild the facts, so this works only while the replay carries the
+   body.
 2. Upsert the money row from the allow-listed facts.
 3. Commit, respond **200**.
 4. Matching and applying happen **after** the response, in a second step (`match_money_event`),
@@ -333,7 +338,13 @@ We match on **our** reference (and, later, the client's virtual account), so non
 - **Sweeper** (`pg_cron`, every 5 min, same pattern as `tally-sync`): re-run matching for
   `money_events` still `pending` after 1 minute, and re-try `parent_missing` refunds.
 - **Poll** (daily, and on demand): for each active connection, list recent provider events since a
-  cursor with an overlap window, feed them through the same `money_event_ingest`. The unique indexes
+  cursor with an overlap window, feed them through the same `money_event_ingest`. **Each event is
+  fed only to the connection that owns it.** Ownership is decided before ingestion, from a
+  connection reference we put on the object when we create it (for example the connection id in the
+  provider's metadata), or from `account_ref` when each connection has its own provider account. An
+  event whose owner we cannot identify is not ingested for any connection and is logged for a person
+  to look at. This matters in the build, where every connection lists the same developer account:
+  without it, each organisation would receive every event as Unmatched. The unique indexes
   throw repeats away, exactly like `email_callbacks`. This catches webhooks that never arrived (our
   downtime, provider outage, retry window exhausted). **Verify in docs (S9):** the list endpoint, how
   far back it reaches, pagination and rate limits. The same sweep fills missing fees (`fetchFees`).
@@ -359,6 +370,12 @@ the account model needs one; S2); `status` (`active|revoked`); `created_by`; `cr
    **Cloudflare secrets** (names to be fixed in phase 3, for example a test secret key and a test
    webhook secret) and are read by the server only. In the build a single developer test account
    stands in for every organisation's account, so one set of secrets serves all test connections.
+   **That shared secret cannot prove which connection a delivery belongs to**: a body signed for
+   connection A also verifies at connection B's URL. In the build the connection is therefore bound a
+   second way: the handler reads the connection reference we put on the object (see 2.6) and
+   rejects with the same 401 when it differs from the connection in the URL. With per-organisation
+   secrets (live), the signature itself carries the binding. The cross-tenant webhook test below
+   must pass in both set-ups.
    Per-organisation secrets (Vault or other) are **not designed here**: that is the live key storage
    decision, taken with #63 (Q4).
 3. The server **refuses a key that is not a test key** (by the prefix the docs give, S8) at startup
@@ -559,9 +576,14 @@ event's allocations; `status = applied` requires `applied_paise = amount_paise`,
 event stays `needs_review` for the rest.
 
 Allocations the human edits are validated server-side in `payment_apply_event`: each invoice in the
-same org and currency, `sum(allocated) ≤ amount - applied`, each allocation ≤ that invoice's
-outstanding unless the human explicitly allows over-allocation (rejected by default), and the event
-row locked `for update`.
+same org and currency, `sum(allocated cash) ≤ amount - applied` (the event side counts **cash only**; TDS
+never comes out of the event), each allocation's `amount + tds_amount` ≤ that invoice's outstanding
+(the invoice side counts **cash plus TDS**, the same unit as `outstanding` above) unless the human
+explicitly allows over-allocation, and the event row locked `for update`. An allocation over either
+cap without that allowance is **rejected as a whole**: nothing is applied. Each invoice row is also
+locked `for update`, in ascending id order to avoid deadlocks, and outstanding is re-read under that
+lock. The event lock stops one event being applied twice, but two different events for one invoice
+would otherwise both read the same outstanding and each apply it.
 
 Apply, dismiss and reverse are **owner/admin only** (Q6); members can read the tabs. Bulk actions
 state the count ("Apply 12 payments"), per the UI rules. Every apply and reverse is audit-logged by
@@ -591,10 +613,17 @@ webhook never calls `tally_queue_receipt`.
    bank credit and enters the receipt in Tally by hand produces a receipt **without** our marker, so
    the next sync would add a second payment next to the gateway one. Rule, to be implemented in
    `tally_apply_batch` in phase 7 (it mirrors the existing marker-link branch): before inserting a
-   Tally-sourced payment, look for an **unlinked gateway payment** on the same invoice with the same
-   `amount + tds_amount` (in paise) and `paid_on` within 3 days. If exactly one exists, **link**
-   it (set `source = 'tally'`, `source_ref`) instead of inserting. If several exist, insert the
-   Tally payment and mark the pair `possible_duplicate` for review. Until phase 7 ships, a
+   Tally-sourced payment, look for an **unlinked gateway payment** on the same invoice whose **cash**
+   `amount` (in paise) equals the receipt's amount and whose `paid_on` is within 3 days. Compare
+   cash, not `amount + tds_amount`: a Tally receipt records the money received, so TDS is handled
+   separately. Amount and date alone do not prove it is the same payment, because a customer can pay
+   the same amount twice in three days. So a candidate is **never linked automatically** on that
+   evidence. The link happens only when the receipt carries a reliable shared identifier (our
+   marker, or a bank reference equal to the gateway payment's). Otherwise, with one candidate or
+   several, the Tally receipt is **held**: stored as pending, **not added to the invoice balance**,
+   and the pair is marked `possible_duplicate` in Needs review. A person then picks the matching
+   gateway payment (link) or confirms it is a separate payment (insert). Holding delays the balance
+   briefly; inserting first would double-count it before anyone looks. Until phase 7 ships, a
    `possible_duplicate` banner (rule D) is the only protection, so phase 7 must not slip far behind
    phase 3 for orgs that connect both.
 5. **Tally voids the invoice** (cancelled or deleted in Tally): payments stay (FK is `restrict`),
