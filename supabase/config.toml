@@ -244,7 +244,9 @@ otp_expiry = 3600
 # sender_name = "Admin"
 
 # Branded copies of every Supabase Auth email. Local Supabase reads
-# these; production gets them from the dashboard or `supabase config push`.
+# these. Hosted projects get them only by pasting into the dashboard
+# (Authentication → Emails → Templates); never `supabase config push`, which
+# would also push this file's localhost URLs and local-only auth settings.
 [auth.email.template.recovery]
 subject = "Reset your Settle Swiftly password"
 content_path = "./supabase/templates/recovery.html"
