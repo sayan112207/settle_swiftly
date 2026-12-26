@@ -8,6 +8,7 @@ import {
   type FormEvent,
   type ReactNode,
   type RefObject,
+  useMemo,
 } from "react";
 import { toast } from "sonner";
 
@@ -23,7 +24,8 @@ import {
   type AddEntriesSearch,
 } from "@/lib/schemas/invoices";
 import { accountsQueryKeys, ensureAccounts, getAccounts } from "@/lib/services/accounts";
-import { importInvoices, invoicesQueryKeys } from "@/lib/services/invoices";
+import { invoiceKey, normalizeAccount } from "@/lib/invoice-keys";
+import { getInvoices, importInvoices, invoicesQueryKeys } from "@/lib/services/invoices";
 
 export const Route = createFileRoute("/app/add-entries")({
   validateSearch: addEntriesSearchSchema,
@@ -103,6 +105,30 @@ function AddEntriesPage() {
     retry: false,
   });
   const accounts = accountsQuery.data?.items ?? [];
+  // Shares the Invoices page's cache. If it has not loaded, or fails, the
+  // preview simply skips the saved-invoice check and the server still rejects.
+  const invoicesQuery = useQuery({
+    queryKey: invoicesQueryKeys.list(orgId),
+    queryFn: () => getInvoices({ data: { org_id: orgId } }),
+    retry: false,
+  });
+  const existingKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const invoice of invoicesQuery.data ?? []) {
+      const key = invoiceKey({
+        account_id: invoice.account_id,
+        account_name: "",
+        invoice_number: invoice.invoice_number,
+      });
+      if (key !== null) keys.add(key);
+    }
+    return keys;
+  }, [invoicesQuery.data]);
+
+  /** Validates one draft against the others in the batch and against invoices already saved. */
+  function check(input: Omit<Draft, "id" | "errors">, others: readonly Draft[]) {
+    return validateDraft(input, others, existingKeys);
+  }
 
   /** The mode lives in the URL, so "upload a file" can be linked to from the Accounts empty state. */
   function setMode(value: Mode) {
@@ -125,7 +151,7 @@ function AddEntriesPage() {
       // the two rows in front of them.
       const checked = resolved.drafts.map((draft, _, all) => ({
         ...draft,
-        errors: validateDraft(
+        errors: check(
           draft,
           all.filter((entry) => entry.id !== draft.id),
         ),
@@ -212,7 +238,7 @@ function AddEntriesPage() {
 
   /** Appends a single validated draft (manual entry) to the draft list and clears any prior success state. */
   function addDraft(input: Omit<Draft, "id" | "errors">) {
-    const errors = validateDraft(input, drafts);
+    const errors = check(input, drafts);
     setDrafts((current) => [...current, { ...input, id: crypto.randomUUID(), errors }]);
     setSaved(null);
   }
@@ -243,7 +269,7 @@ function AddEntriesPage() {
         );
         return updated.map((draft) => ({
           ...draft,
-          errors: validateDraft(
+          errors: check(
             draft,
             updated.filter((entry) => entry.id !== draft.id),
           ),
@@ -270,9 +296,11 @@ function AddEntriesPage() {
     const names = new Map(
       accounts.map((account) => [normalizeAccount(account.name), account.account_id]),
     );
-    setDrafts((current) => [
-      ...current,
-      ...rows.map((row) => {
+    setDrafts((current) => {
+      // Each row is checked against everything before it, so a duplicate inside
+      // the paste is flagged now, alongside its other errors.
+      const next = [...current];
+      for (const row of rows) {
         const input = {
           invoice_number: row.invoice_number,
           amount: row.amount,
@@ -283,9 +311,10 @@ function AddEntriesPage() {
           account_name: row.account.trim(),
           source: "Import" as const,
         };
-        return { ...input, id: crypto.randomUUID(), errors: validateDraft(input, current) };
-      }),
-    ]);
+        next.push({ ...input, id: crypto.randomUUID(), errors: check(input, next) });
+      }
+      return next;
+    });
     setParseError(null);
     setSaved(null);
   }
@@ -330,7 +359,7 @@ function AddEntriesPage() {
   function save() {
     const next = drafts.map((draft, _, all) => ({
       ...draft,
-      errors: validateDraft(
+      errors: check(
         draft,
         all.filter((entry) => entry.id !== draft.id),
       ),
@@ -453,7 +482,7 @@ function AddEntriesPage() {
               const remaining = current.filter((draft) => draft.id !== id);
               return remaining.map((draft) => ({
                 ...draft,
-                errors: validateDraft(
+                errors: check(
                   draft,
                   remaining.filter((entry) => entry.id !== draft.id),
                 ),
@@ -861,39 +890,11 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** Lowercases, trims, and collapses whitespace in an account name so imported names can be matched against loaded accounts regardless of casing/spacing. */
-function normalizeAccount(value: string) {
-  return value.trim().toLowerCase().replace(/\s+/g, " ");
-}
-
-/**
- * The key used to detect duplicate drafts: the account plus the invoice number
- * normalized for whitespace, punctuation, and case.
- *
- * A draft whose account does not exist yet keys on its normalized name rather
- * than an id. Two rows naming the same new customer with the same invoice
- * number are still duplicates, and catching that before the save means the
- * batch fails without having created accounts for it first.
- *
- * `null` when there is not enough to compare — an incomplete draft has its own
- * errors and must not collide with every other incomplete one.
- */
-function invoiceKey(
-  input: Pick<Draft, "account_id" | "account_name" | "invoice_number">,
-): string | null {
-  const account = input.account_id || normalizeAccount(input.account_name);
-  if (!account || !input.invoice_number.trim()) return null;
-  return `${account}:${input.invoice_number
-    .trim()
-    .replace(/\s+/g, " ")
-    .replace(/^\W+|\W+$/g, "")
-    .toUpperCase()}`;
-}
-
 /**
  * Validates a single draft and checks it for a duplicate invoice number
- * against the other given drafts. Returns the combined, deduplicated list of
- * error messages (empty when the draft is valid).
+ * against the other given drafts. Also flags an invoice number already saved for the
+ * same account (`existing`, keyed like `invoiceKey`). Returns the combined,
+ * deduplicated list of error messages (empty when the draft is valid).
  *
  * Which schema applies depends on whether the account exists yet: a draft
  * still waiting for its account to be created has no id to validate, so it is
@@ -903,6 +904,7 @@ function invoiceKey(
 function validateDraft(
   input: Omit<Draft, "id" | "errors">,
   drafts: readonly Pick<Draft, "account_id" | "account_name" | "invoice_number">[],
+  existing: ReadonlySet<string> = new Set(),
 ): string[] {
   const parsed =
     input.account_id === ""
@@ -912,5 +914,7 @@ function validateDraft(
   const key = invoiceKey(input);
   if (key !== null && drafts.some((draft) => invoiceKey(draft) === key))
     errors.push("Duplicate invoice number in this import.");
+  if (key !== null && existing.has(key))
+    errors.push("An invoice with this number already exists for this account.");
   return [...new Set(errors)];
 }
