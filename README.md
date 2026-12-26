@@ -100,8 +100,6 @@ SMTP2GO's SMTP.
 Do not force-push, rebase pushed commits, or commit secrets. Lovable replays
 this repo's history, and rewriting it loses the editor's project history.
 
-This project was built with [Lovable](https://lovable.dev).
-
 ## Build with Lovable
 
 Continue developing this project in the [Lovable editor](https://lovable.dev/projects/047e873b-3c1b-400c-87c4-ce54dc278cf5).
