@@ -325,7 +325,7 @@ export function ChasingDefaultsPanel() {
         <Link to="/app/chasing" className="font-semibold text-accent hover:text-accent-hover">
           Chasing → Cadence tab
         </Link>
-        .
+        . Editing it is coming soon; for now you can set a cadence for a single account there.
       </p>
     </div>
   );
