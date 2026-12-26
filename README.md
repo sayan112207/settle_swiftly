@@ -97,17 +97,7 @@ SMTP2GO's SMTP.
    (see [Who can merge](#who-can-merge)). Releases go out as a PR from `develop`
    into `main`, merged with a merge commit.
 
-Do not force-push, rebase pushed commits, or commit secrets. Lovable replays
-this repo's history, and rewriting it loses the editor's project history.
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/047e873b-3c1b-400c-87c4-ce54dc278cf5).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Changes sync back into Lovable from whichever branch the project is connected to — point that at `develop` (Lovable project → GitHub settings) so editor changes land where the rest of the work is integrated. An editor change arrives as a push, so it runs the four push gates; `docstrings` runs on pull requests only.
-- **Merge rule caveat**: the admin-only ruleset on `develop` and `main` (see [Who can merge](#who-can-merge)) also rejects pushes from the Lovable GitHub app. If editor changes stop syncing, add the app to the ruleset's bypass list.
+Do not force-push, rebase pushed commits, or commit secrets.
 
 ## Development
 
@@ -221,16 +211,14 @@ gh pr create --base main --head develop --title "release: <what is in it>"
 **Merge that PR with a merge commit — never squash, never rebase.** Squashing
 rewrites the batch into a single new commit on `main`, so `main` and `develop`
 stop sharing ancestry and every later release PR shows conflicts against changes
-that are already in both branches. A merge commit keeps the two histories joined,
-and it is also what keeps Lovable's project history intact.
+that are already in both branches. A merge commit keeps the two histories joined.
 
 ### Rules that are not optional
 
 - **Never rewrite published history.** No force-push, no rebase of anything
-  already pushed. Lovable replays this repo's history into the editor and the
-  project's history is lost when it is rewritten — see `AGENTS.md`.
-- **Keep `develop` working.** Lovable syncs from the connected branch and opens
-  the editor on whatever is there. A broken commit is a broken editor.
+  already pushed. Everyone else's clone is built on it — see `AGENTS.md`.
+- **Keep `develop` working.** Every branch is cut from it; a broken commit
+  there breaks everyone's next branch.
 - **One branch per change.** `feat/…`, `fix/…`, `chore/…`, `docs/…`.
 - **Open a PR, do not merge locally.** `git merge` into `develop` from your
   machine skips the review, and skips `docstrings` with it. CI still runs — the
