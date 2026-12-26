@@ -215,6 +215,7 @@ export function AccountPaymentsPanel({ accountId, accountName }: AccountPayments
   );
 }
 
+/** The three payment totals; they stack on phones and sit in a row from `sm`. */
 function StatRow({
   received,
   unapplied,
@@ -225,7 +226,7 @@ function StatRow({
   averageDelay: number | null;
 }) {
   return (
-    <dl className="grid grid-cols-3 gap-4">
+    <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
       <Stat label="received in 90 days" value={formatINR(received)} tone="fg" />
       <Stat label="unapplied credit" value={formatINR(unapplied)} tone="warn" />
       <Stat

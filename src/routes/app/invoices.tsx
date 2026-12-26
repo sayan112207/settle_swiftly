@@ -615,7 +615,7 @@ function InvoicesPage() {
       {!loader.status && !isLoading && !loadFailed && !isEmpty && (
         <>
           {/* Metrics */}
-          <div className="flex gap-8 border-b border-gray-200 pb-4 items-baseline">
+          <div className="flex flex-wrap gap-x-8 gap-y-3 border-b border-gray-200 pb-4 items-baseline">
             <div className="text-left">
               <div className="text-2xl font-bold text-gray-900">
                 {formatINR(String(metrics.outstanding))}
@@ -1222,7 +1222,7 @@ function InvoicesPage() {
             className="fixed inset-0 bg-black/35 z-40"
             onClick={() => setSelectedInvoice(null)}
           />
-          <div className="fixed top-0 right-0 bottom-0 w-96 bg-white border-l border-gray-200 z-50 overflow-y-auto flex flex-col">
+          <div className="fixed top-0 right-0 bottom-0 w-96 max-w-full bg-white border-l border-gray-200 z-50 overflow-y-auto flex flex-col">
             <div className="p-6 border-b border-gray-200">
               <div className="flex items-start justify-between">
                 <div>

@@ -47,7 +47,7 @@ export function AgingBar({ segments }: { segments: readonly AgingSegment[] }) {
        * 61–90 bucket is 9.8% of the bar and cannot hold "₹1,80,000" at any
        * legible size, so aligning labels to segments would clip real figures.
        */}
-      <div className="mt-3 grid grid-cols-5 gap-4" aria-hidden="true">
+      <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-5" aria-hidden="true">
         {segments.map((segment) => (
           <div key={segment.bucket}>
             <div className="text-eyebrow font-semibold tracking-widest text-fg-muted uppercase">
