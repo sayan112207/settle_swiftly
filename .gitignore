@@ -39,9 +39,7 @@ supabase/.env
 # The specs that used to live in .cursor/rules are preserved, and tracked, in
 # docs/project-conventions.md — that content is project documentation, not
 # editor config.
-#
-# .lovable/ is deliberately NOT ignored: project.json identifies this repo to
-# Lovable, which syncs from the connected branch (see AGENTS.md).
+
 .claude/
 .cursor/
 
