@@ -344,7 +344,12 @@ We match on **our** reference (and, later, the client's virtual account), so non
   provider's metadata), or from `account_ref` when each connection has its own provider account. An
   event whose owner we cannot identify is not ingested for any connection and is logged for a person
   to look at. This matters in the build, where every connection lists the same developer account:
-  without it, each organisation would receive every event as Unmatched. The unique indexes
+  without it, each organisation would receive every event as Unmatched. A refund made in the
+  provider's dashboard carries no connection reference, so its owner is the owner of its **parent
+  payment**, looked up from the refund's payment reference. A refund whose parent we do not hold yet
+  is kept as ownerless and retried by the poll on its next run (the sweeper only retries refunds that
+  already have an owner); once the parent arrives, the cross-connection check above still applies.
+  The unique indexes
   throw repeats away, exactly like `email_callbacks`. This catches webhooks that never arrived (our
   downtime, provider outage, retry window exhausted). **Verify in docs (S9):** the list endpoint, how
   far back it reaches, pagination and rate limits. The same sweep fills missing fees (`fetchFees`).
@@ -579,8 +584,10 @@ Allocations the human edits are validated server-side in `payment_apply_event`: 
 same org and currency, `sum(allocated cash) ≤ amount - applied` (the event side counts **cash only**; TDS
 never comes out of the event), each allocation's `amount + tds_amount` ≤ that invoice's outstanding
 (the invoice side counts **cash plus TDS**, the same unit as `outstanding` above) unless the human
-explicitly allows over-allocation, and the event row locked `for update`. An allocation over either
-cap without that allowance is **rejected as a whole**: nothing is applied. Each invoice row is also
+explicitly allows over-allocation **of the invoice**, and the event row locked `for update`. The
+event cash cap is never overridable, because `applied_paise` may not exceed `amount_paise`. An
+allocation over a cap without the allowance that applies to it is **rejected as a whole**: nothing is
+applied. Each invoice row is also
 locked `for update`, in ascending id order to avoid deadlocks, and outstanding is re-read under that
 lock. The event lock stops one event being applied twice, but two different events for one invoice
 would otherwise both read the same outstanding and each apply it.
