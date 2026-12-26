@@ -5,6 +5,8 @@ import {
   hashInviteToken,
   inviteUrl,
   isInviteToken,
+  storeResetInvite,
+  takeResetInvite,
 } from "@/lib/services/advocate-invite-token";
 
 describe("advocate invite tokens", () => {
@@ -30,5 +32,39 @@ describe("advocate invite tokens", () => {
 
   test("builds the share link without a double slash", () => {
     expect(inviteUrl("https://settleswiftly.com/", "t")).toBe("https://settleswiftly.com/invite/t");
+  });
+});
+
+describe("reset invite storage", () => {
+  const token = "A".repeat(43);
+
+  test("round-trips a valid invite once, then clears it", () => {
+    const store = new Map<string, string>();
+    globalThis.localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    } as Storage;
+    storeResetInvite(token);
+    expect(takeResetInvite()).toBe(token);
+    expect(takeResetInvite()).toBe(null);
+    storeResetInvite("not-a-token");
+    expect(takeResetInvite()).toBe(null);
+  });
+
+  test("never throws when storage is blocked", () => {
+    globalThis.localStorage = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+      removeItem: () => {
+        throw new Error("SecurityError");
+      },
+    } as unknown as Storage;
+    storeResetInvite(token); // throwing here fails the test
+    expect(takeResetInvite()).toBe(null);
   });
 });
