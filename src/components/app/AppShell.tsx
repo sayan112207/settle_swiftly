@@ -1,9 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { LogOut } from "lucide-react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { LogOut, Menu } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { RouteLoader } from "@/components/app/RouteLoader";
+import { SHELL_RESET } from "@/components/app/SidePanel";
 import { Toaster } from "@/components/ui/sonner";
 import { WORDMARK } from "@/lib/brand";
 import { signOut } from "@/lib/services/auth.service";
@@ -62,6 +64,7 @@ export function AppShell({ user, orgName, children }: AppShellProps) {
   const queryClient = useQueryClient();
   const [signingOut, setSigningOut] = useState(false);
   const [loaderVisible, setLoaderVisible] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
 
   // After a slow page change, move focus to the new page's heading so keyboard
@@ -106,76 +109,115 @@ export function AppShell({ user, orgName, children }: AppShellProps) {
     }
   }
 
-  return (
-    <div className="app-theme app-shell flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-hairline bg-subtle px-4 py-5">
-        {/* Spec asks for 17px; the type scale stops at 16px (text-section) and
+  // The same sidebar content serves the fixed desktop column and the mobile
+  // drawer, so the two cannot drift apart.
+  const sidebarBody = (
+    <>
+      {/* Spec asks for 17px; the type scale stops at 16px (text-section) and
             an arbitrary size is not permitted. */}
-        <div className="px-2 pt-1.5 pb-6">
-          <span className="text-section font-bold tracking-tight text-fg">{WORDMARK}</span>
-        </div>
+      <div className="px-2 pt-1.5 pb-6">
+        <span className="text-section font-bold tracking-tight text-fg">{WORDMARK}</span>
+      </div>
 
-        <nav aria-label="Primary" className="flex flex-col gap-0.5">
-          {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              // Left padding lives in the active/inactive props rather than
-              // here: two competing pl-* classes on one element resolve by
-              // stylesheet order, not by the order they are written.
-              className="rounded-r-nav border-l-2 py-2 pr-2 text-body font-semibold transition-colors duration-150 hover:bg-hovered"
-              activeProps={{
-                // pl-[10px] is the one arbitrary value permitted in this
-                // codebase: 10px + the 2px accent edge lands the label on the
-                // same 12px inset as an inactive item, and the spacing scale
-                // has no 10px step. Do not copy this pattern elsewhere.
-                className: "border-accent-line pl-[10px] text-fg",
-                "aria-current": "page",
-              }}
-              inactiveProps={{
-                // Transparent rather than absent, so the 2px edge is always in
-                // the box and activation does not reflow the item.
-                className: "border-transparent pl-3 text-fg-soft",
-              }}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-
-        <div className="mt-auto flex items-center gap-2.5 border-t border-hairline px-2 pt-2.5">
-          {user.avatarUrl ? (
-            <img
-              src={user.avatarUrl}
-              alt=""
-              className="size-8 shrink-0 rounded-pill"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-pill bg-accent-tint text-pill font-semibold text-accent">
-              {(label || "?").slice(0, 1).toUpperCase()}
-            </span>
-          )}
-          {/* min-w-0 lets the truncation actually engage inside a flex row. */}
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-prose font-semibold text-fg">{label}</p>
-            <p className="truncate text-eyebrow font-normal text-fg-muted" title={orgName}>
-              {orgName}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            disabled={signingOut}
-            // An icon keeps the name readable in the reference's narrower
-            // card; the label stays available to screen readers and on hover.
-            aria-label={signingOut ? "Signing out…" : "Sign out"}
-            title="Sign out"
-            className="shrink-0 rounded-nav p-1.5 text-fg-muted transition-colors hover:bg-hovered hover:text-fg disabled:opacity-60"
+      <nav aria-label="Primary" className="flex flex-col gap-0.5">
+        {NAV_ITEMS.map((item) => (
+          <Link
+            key={item.to}
+            to={item.to}
+            onClick={() => setMenuOpen(false)}
+            // Left padding lives in the active/inactive props rather than
+            // here: two competing pl-* classes on one element resolve by
+            // stylesheet order, not by the order they are written.
+            className="rounded-r-nav border-l-2 py-2 pr-2 text-body font-semibold transition-colors duration-150 hover:bg-hovered"
+            activeProps={{
+              // pl-[10px] is the one arbitrary value permitted in this
+              // codebase: 10px + the 2px accent edge lands the label on the
+              // same 12px inset as an inactive item, and the spacing scale
+              // has no 10px step. Do not copy this pattern elsewhere.
+              className: "border-accent-line pl-[10px] text-fg",
+              "aria-current": "page",
+            }}
+            inactiveProps={{
+              // Transparent rather than absent, so the 2px edge is always in
+              // the box and activation does not reflow the item.
+              className: "border-transparent pl-3 text-fg-soft",
+            }}
           >
-            <LogOut aria-hidden className="size-4" />
-          </button>
+            {item.label}
+          </Link>
+        ))}
+      </nav>
+
+      <div className="mt-auto flex items-center gap-2.5 border-t border-hairline px-2 pt-2.5">
+        {user.avatarUrl ? (
+          <img
+            src={user.avatarUrl}
+            alt=""
+            className="size-8 shrink-0 rounded-pill"
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-pill bg-accent-tint text-pill font-semibold text-accent">
+            {(label || "?").slice(0, 1).toUpperCase()}
+          </span>
+        )}
+        {/* min-w-0 lets the truncation actually engage inside a flex row. */}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-prose font-semibold text-fg">{label}</p>
+          <p className="truncate text-eyebrow font-normal text-fg-muted" title={orgName}>
+            {orgName}
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={handleSignOut}
+          disabled={signingOut}
+          // An icon keeps the name readable in the reference's narrower
+          // card; the label stays available to screen readers and on hover.
+          aria-label={signingOut ? "Signing out…" : "Sign out"}
+          title="Sign out"
+          className="shrink-0 rounded-nav p-1.5 text-fg-muted transition-colors hover:bg-hovered hover:text-fg disabled:opacity-60"
+        >
+          <LogOut aria-hidden className="size-4" />
+        </button>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="app-theme app-shell flex min-h-screen flex-col md:flex-row">
+      {/* Below md the sidebar is a drawer, opened from this bar. */}
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-hairline bg-subtle px-4 py-3 md:hidden">
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open menu"
+          className="rounded-nav p-1.5 text-fg-soft transition-colors hover:bg-hovered hover:text-fg"
+        >
+          <Menu aria-hidden className="size-5" />
+        </button>
+        <span className="text-section font-bold tracking-tight text-fg">{WORDMARK}</span>
+      </header>
+
+      <DialogPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-fg/30 md:hidden" />
+          {/* Radix portals to <body>, outside .app-theme, so the drawer
+              re-establishes the theme and shell as SidePanel does. */}
+          <DialogPrimitive.Content
+            aria-describedby={undefined}
+            className="app-theme fixed inset-y-0 left-0 z-50 w-60 max-w-[85vw] border-r border-hairline bg-subtle md:hidden"
+          >
+            <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
+            <div className="app-shell flex h-full flex-col px-4 py-5" style={SHELL_RESET}>
+              {sidebarBody}
+            </div>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-hairline bg-subtle px-4 py-5 md:flex">
+        {sidebarBody}
       </aside>
 
       {/* Spec asks for a 1400px cap and 28px of top padding; neither exists on
@@ -183,7 +225,10 @@ export function AppShell({ user, orgName, children }: AppShellProps) {
           min-w-0 is what lets the chase table's overflow-auto engage: a flex
           child defaults to min-width:auto, which would grow the page to the
           table's min-width instead of scrolling the table. */}
-      <main ref={mainRef} className="relative max-w-7xl min-w-0 flex-1 bg-page px-8 pt-6 pb-10">
+      <main
+        ref={mainRef}
+        className="relative max-w-7xl min-w-0 flex-1 bg-page px-4 pt-4 pb-10 md:px-8 md:pt-6"
+      >
         {/* The page content, not <main>, is what is busy and inert while the
             overlay covers it: the overlay's role="status" region must not sit
             inside an aria-busy ancestor or its announcements can be held back,
