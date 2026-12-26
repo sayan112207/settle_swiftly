@@ -16,14 +16,14 @@ describe("invoiceKey", () => {
   });
 
   test("differs between accounts", () => {
-    expect(invoiceKey({ ...base, account_id: "acc-2" })).not.toBe(invoiceKey(base));
+    expect(invoiceKey({ ...base, account_id: "acc-2" }) === invoiceKey(base)).toBe(false);
   });
 
   test("keys a not-yet-created account on its normalised name", () => {
     const a = invoiceKey({ account_id: "", account_name: "New  Co", invoice_number: "1" });
     const b = invoiceKey({ account_id: "", account_name: "new co", invoice_number: "1" });
     expect(a).toBe(b);
-    expect(a).not.toBeNull();
+    expect(a === null).toBe(false);
   });
 
   test("is null when there is nothing to compare", () => {
