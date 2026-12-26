@@ -1,188 +1,103 @@
-# Collect Smart
-
-Lovable Prompt — Settle Swiftly Landing Page
-
-Paste everything below the line into Lovable as a single prompt. Swap Settle Swiftly for your final name with find-and-replace.
-
-Build a marketing landing page for Settle Swiftly, a lightweight invoicing tool that automatically chases unpaid invoices so small businesses get paid faster.
-
-Positioning
-
-The core insight: small businesses don't have an invoicing problem, they have a getting-paid problem. Creating an invoice takes two minutes. Chasing it for six weeks is the actual pain. Every competitor (Zoho Invoice, Wave, FreshBooks, spreadsheets) treats invoicing as a document-creation task. Settle Swiftly treats it as a collections task.
-
-The entire page must sell the chase engine, not the invoice builder. The invoice builder is table stakes and should be presented as such.
-
-Audience
-
-Solo founders, freelancers, agencies, and business owners with 1–20 employees and no finance staff. They are not accountants and don't want to become one. Two markets served from day one: India (GST, Razorpay, INR) and US/global (Stripe, PayPal, USD). The page must feel native to both — not an Indian product with a global afterthought, or vice versa.
-
-Tone
-
-Direct, confident, slightly irreverent. Short sentences. No corporate SaaS filler, no "empower," no "seamless," no "revolutionize." Write like a founder talking to another founder who's tired of sending "just following up on this!" emails. Occasional dry humor is welcome. Never cutesy.
-
-Visual direction
-
-Clean and minimal with real editorial confidence — think Linear, Ramp, Mercury. Specifics:
-
-Off-white or very light warm-grey background (#FAFAF8-ish), near-black text. One single bold accent color used sparingly — a deep saffron/amber (#E8890C-ish) works with the Indian root of the name without being a flag reference. Avoid tricolour styling entirely.
-
-Typography: a clean geometric or grotesque sans (Inter, Geist, or similar). Large, tight-tracked headlines. Generous line-height on body copy.
-
-Generous whitespace. Wide max-width container (~1200px), lots of vertical padding between sections.
-
-No gradient mesh backgrounds, no glassmorphism, no floating 3D blobs. Flat surfaces, hairline borders, one soft shadow layer maximum.
-
-Subtle scroll-triggered fade-and-rise animations. Nothing bouncy.
-
-Fully responsive, mobile-first. On mobile, the hero must be legible without zooming and the CTA must be reachable with a thumb.
-
-Page structure
-
-1. Navigation
-
-Sticky, transparent-to-solid on scroll. Left: wordmark "Settle Swiftly". Right: How it works, Product, Pricing, FAQ, then a "Sign in" link to /login and a primary button "Get started" linking to /signup.
-
-2. Hero
-
-Eyebrow: Invoicing + collections for people who hate both
-
-Headline: Stop chasing. Start collecting.
-
-Subhead: Settle Swiftly sends the invoice, then follows up on it — over email, WhatsApp, and SMS — until the money lands. You do nothing.
-
-Primary CTA: button "Get started" linking to /signup, beside a secondary "See how it works" link.
-
-Micro-copy under the buttons: Free during beta. India and global. No card required.
-
-Right side (or below on mobile): a product visual — a clean invoice card labelled "Invoice #0042 · ₹48,000 · 12 days overdue" with a vertical timeline beside it showing automated touchpoints: Day 1 Invoice sent → Day 7 Gentle reminder → Day 14 WhatsApp nudge → Day 21 Firm follow-up → PAID in the accent color. Build this in HTML/CSS, not an image.
-
-3. Problem strip
-
-Three stat cards on a subtle contrast band:
-
-Small businesses spend 14+ hours a month chasing payments.
-
-A typical invoice is paid 21 days late.
-
-Most owners give up after the second reminder. Mark these as placeholders in a code comment so they can be swapped for cited figures later.
-
-4. How it works — three steps
-
-Send it. Create an invoice in under a minute. Templates, your logo, GST or sales tax handled automatically.
-
-Forget it. Settle Swiftly takes over. Reminders go out on a schedule you set, in a tone you choose, across email, WhatsApp, and SMS.
-
-Get paid. Client clicks, pays through Razorpay or Stripe, and the invoice reconciles itself. You get a notification, not a spreadsheet.
-
-5. The chase engine — the hero feature section
-
-Full-width section, visually the most prominent block on the page after the hero. Headline: Politeness that escalates. Body: Set the cadence once. Settle Swiftly starts friendly and gets firmer on a schedule you control — and stops the instant the invoice is paid. No awkward emails from you. No relationship damage. Include an interactive-looking (can be static) tone selector showing three modes: Gentle, Standard, Firm — each displaying a sample message preview. Clicking a mode swaps the preview text. Write real sample copy for all three.
-
-6. Feature grid
-
-Six cards, icon + title + one line each:
-
-Invoices in a minute — Templates, logo, line items, done.
-
-Auto-reconciliation — Payments match themselves to invoices.
-
-Client memory — Every invoice, payment, and reminder per client in one view.
-
-Cash flow at a glance — What's in, what's out, what's overdue.
-
-Tax that behaves — GST for India, sales tax for the US. Correct by default.
-
-Pay-now links — Razorpay, Stripe, PayPal. Client pays in two clicks.
-
-7. Two markets, one product
-
-Split section. Left column headed India: GST-compliant invoices, Razorpay and UPI, WhatsApp reminders, INR. Right column headed Global: Stripe and PayPal, sales tax and VAT handling, email and SMS reminders, multi-currency. Small payment-provider logo row beneath.
-
-8. Comparison table
-
-Columns: Settle Swiftly · Zoho Invoice · Wave · Spreadsheets. Rows: Automated escalating reminders, WhatsApp follow-ups, Auto-reconciliation, Setup time, Accountant required, Price. Settle Swiftly column highlighted in the accent color. Keep it honest — don't mark competitors down on things they genuinely do well.
-
-9. Social proof
-
-Three testimonial cards with name, role, and company. Clearly mark these as placeholder content in a code comment so they're easy to find and replace with real quotes post-launch.
-
-10. Pricing
-
-Three tiers with a working INR / USD toggle at the top that switches all displayed prices.
-
-Free — ₹0 / $0. Up to 5 invoices a month, email reminders, one payment gateway.
-
-Pro — ₹799 / $19 a month. Unlimited invoices, WhatsApp + SMS chasing, auto-reconciliation, all gateways. Marked "Most popular."
-
-Business — ₹1,999 / $49 a month. Multi-user, multi-currency, custom reminder rules, priority support. All tiers: "Free during beta" badge.
-
-11. FAQ
-
-Accordion, six questions:
-
-Do I need to know accounting to use this?
-
-Will the reminders annoy my clients?
-
-Does it handle GST?
-
-Which payment gateways are supported?
-
-Can I import invoices from Zoho or Excel?
-
-What happens to my data if I leave? Write substantive two-to-three sentence answers for each — these need to be genuinely readable, not filler.
-
-12. Final CTA
-
-Full-width band in the accent color. Headline: Your money is sitting in someone else's account. Subhead: Let's go get it. Primary button "Create your account" linking to /signup, and a secondary "Sign in" linking to /login.
-
-13. Footer
-
-Wordmark, one-line description, link columns (Product / Company / Legal), and placeholder links for Privacy Policy, Terms, and Security. Copyright line.
-
-Technical requirements
-
-React with Tailwind CSS. Component-per-section, clean file structure.
-
-Sign-up: every CTA routes to /signup (sign-in to /login). There is no waitlist or email-capture form; users create an account directly.
-
-Currency toggle must actually work and drive the pricing display.
-
-FAQ accordion and the tone selector in section 5 must be functional.
-
-Fully responsive across mobile, tablet, and desktop. Test the hero at 375px width.
-
-Accessible: semantic HTML5 landmarks, proper heading hierarchy (one h1), alt text, keyboard-navigable accordion and toggle, visible focus states, AA contrast minimum.
-
-SEO and AI-search requirements
-
-This matters as much as the design — the page needs to be citable by AI search engines, not just crawlable by Google.
-
-Semantic HTML throughout: <header>, <nav>, <main>, <section>, <article>, <footer>. No div soup.
-
-Title tag: Settle Swiftly — Invoicing that chases your unpaid invoices for you
-
-Meta description under 155 characters, written to be quoted.
-
-Open Graph and Twitter card tags with placeholder image paths.
-
-JSON-LD structured data for Organization, SoftwareApplication (include offers with both currencies), and FAQPage mapped to the real FAQ content.
-
-Every factual claim on the page should be stated as a self-contained sentence that reads correctly when extracted out of context — no "as mentioned above," no pronouns pointing at earlier sections.
-
-Include a robots.txt and sitemap.xml.
-
-Lazy-load below-the-fold imagery, preload the primary font, keep the initial bundle lean.
-
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/047e873b-3c1b-400c-87c4-ce54dc278cf5).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Changes sync back into Lovable from whichever branch the project is connected to — point that at `develop` (Lovable project → GitHub settings) so editor changes land where the rest of the work is integrated. An editor change arrives as a push, so it runs the four push gates; `docstrings` runs on pull requests only.
+# Settle Swiftly
+
+Invoicing and collections for small businesses: import invoices, and Settle
+Swiftly chases the unpaid ones by email on a cadence you set, escalating in
+tone, until they are paid. Live at https://settleswiftly.com.
+
+## How the product works
+
+1. **Sign up and create a workspace.** Email and password, or Google. The
+   first screen asks for the business name; every row of data belongs to that
+   workspace, and Postgres row-level security keeps workspaces apart.
+2. **Add customers (accounts) and their contacts.** Each account has an
+   escalation ladder: **P0** is the day-to-day contact (accounts payable),
+   **P1** joins at day 21 overdue, **P2** (a director) at day 45. Both days are
+   editable per account.
+3. **Bring in invoices.** Type them in, upload a CSV, or paste from a
+   spreadsheet on _Add entries_. They stay drafts until saved.
+4. **Turn chasing on, per account.** New accounts start on _Don't chase_.
+   Picking the default cadence (or a custom one) in the account's Settings tab
+   switches it on. The default runs six steps, from 3 days before the due date
+   to 45 days after, getting firmer as it goes: Gentle, then Standard, then
+   Firm.
+5. **Reminders go out on their own.** Every morning at 08:00 IST a job works
+   out which step is due for each invoice and who should get it, and writes
+   today's queue. From 09:00 to 19:00 IST the sender mails that queue through
+   SMTP2GO, inside each account's send window. Nothing is sent for an account
+   with no reachable P0, a paused account, a disputed invoice, or an active
+   promise to pay. The **Outbox** shows today's queue (cancel any row until it
+   sends), what was sent and delivered, and anything that needs attention,
+   such as a bounced contact. Only email goes out today; WhatsApp steps in a
+   cadence are not sent yet. The chase jobs ship switched off: see
+   [Turning on the chase jobs](#turning-on-the-chase-jobs).
+6. **Watch the money.** The dashboard shows what is outstanding, how old it
+   is, DSO, and the invoices worth chasing now; _Approve_ on the Chasing queue
+   records a manual chase request.
+7. **Escalate to a lawyer when reminders fail.** Overdue invoices can be sent
+   to an advocate from _Legal_. The advocate accepts an emailed invite, works
+   the matter in their own portal, and talks to the business in a matter chat
+   that is encrypted at rest and purged after a retention period.
+
+Not built yet: payment collection and auto-matching, the weekly report API,
+team invites and roles, and the accounting integrations.
+
+## What is in the app
+
+| Area            | Route                                                                     | What it does                                                                       |
+| --------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Landing page    | `/`                                                                       | Marketing site, pricing, legal pages (`/terms`, `/privacy`, `/refund`)             |
+| Auth            | `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/onboarding` | Email + password or Google; password reset by email; first workspace               |
+| Dashboard       | `/app/dashboard`                                                          | Outstanding, aging, DSO, today's chase queue                                       |
+| Accounts        | `/app/accounts`                                                           | Customers, their contacts (escalation tiers), invoices, payments, chasing settings |
+| Invoices        | `/app/invoices`, `/app/add-entries`                                       | Invoice list; manual entry, CSV upload or paste                                    |
+| Chasing         | `/app/chasing`                                                            | Queue to approve, cadences, per-account overrides, outbox                          |
+| Payments        | `/app/payments`                                                           | Payments and allocation                                                            |
+| Reports         | `/app/reports`                                                            | Weekly report (API not built yet: shows "coming soon")                             |
+| Legal           | `/app/legal`                                                              | Escalate overdue invoices to an advocate; encrypted matter chat                    |
+| Advocate portal | `/advocate`, `/invite/$token`                                             | Where an invited advocate works their matters                                      |
+| Settings        | `/app/settings`                                                           | Organisation, team, send window (mostly read-only for now)                         |
+
+**Stack:** TanStack Start (React, file routes, server functions) on Cloudflare,
+Supabase (Postgres, Auth, RLS, Cron, Vault), Tailwind, React Query, zod.
+Reminders go out through SMTP2GO's API; Supabase Auth emails go through
+SMTP2GO's SMTP.
+
+## Docs
+
+| File                                                                                                       | Covers                                                                          |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| [`docs/environments.md`](docs/environments.md)                                                             | Dev vs production Supabase projects, branch flow, secrets                       |
+| [`docs/auth-setup.md`](docs/auth-setup.md)                                                                 | Google sign-in, email + password, password reset, auth email templates and SMTP |
+| [`docs/api-contract.md`](docs/api-contract.md)                                                             | `/api/v1` dashboard and chase endpoints                                         |
+| [`docs/accounts-contract.md`](docs/accounts-contract.md), [`docs/accounts-spec.md`](docs/accounts-spec.md) | Accounts API and screens                                                        |
+| [`docs/chasing-scheduler-spec.md`](docs/chasing-scheduler-spec.md)                                         | How reminders are planned and sent                                              |
+| [`docs/dashboard-spec.md`](docs/dashboard-spec.md)                                                         | Dashboard figures                                                               |
+| [`docs/legal-contract.md`](docs/legal-contract.md)                                                         | Legal escalation, matters, encryption                                           |
+| [`docs/project-conventions.md`](docs/project-conventions.md)                                               | Code conventions and lint rules                                                 |
+| [`docs/landing-page-prompt.md`](docs/landing-page-prompt.md)                                               | The original Lovable prompt, historical                                         |
+
+## How to contribute
+
+1. **Get access.** Ask the repo admin to add you as a collaborator. You need
+   [Bun](https://bun.sh) and access to the **dev** Supabase project; never point
+   local work at production (see [`docs/environments.md`](docs/environments.md)).
+2. **Set up locally.** Follow [Development](#development): clone, `bun install`,
+   copy `.env.example` to `.env`, `bun run dev`.
+3. **Branch from `develop`.** One branch per change, named `feat/…`, `fix/…`,
+   `chore/…` or `docs/…`. Never branch from `main`.
+4. **Make the change.** Follow
+   [`docs/project-conventions.md`](docs/project-conventions.md). A schema change
+   is a new migration in `supabase/migrations`, applied to dev first. Update the
+   matching doc in `docs/` when behaviour changes.
+5. **Run the gates** before pushing:
+   `bun run typecheck && bun run lint && bun test && bun run build && bun run docstrings`.
+6. **Open a PR into `develop`.** CI runs on it and CodeRabbit reviews it. Answer
+   every review thread: fix it, or reply with why not.
+7. **An admin merges.** Only `sayan112207` can merge into `develop` or `main`
+   (see [Who can merge](#who-can-merge)). Releases go out as a PR from `develop`
+   into `main`, merged with a merge commit.
+
+Do not force-push, rebase pushed commits, or commit secrets.
 
 ## Development
 
@@ -257,6 +172,15 @@ Branches:
 A fork or a fresh clone has none of this until someone sets it. It is configured
 on this repository.
 
+### Who can merge
+
+A repository ruleset, _Admin-only merge to develop and main_, restricts updates
+to both branches. Repository admins (only `sayan112207`) are exempt, so their
+merge button works normally. Everyone else, including collaborators with write
+access, can push branches and open PRs but cannot merge them or push to
+`develop` or `main`. The ruleset also blocks deleting or force-pushing either
+branch. It lives under Settings → Rules → Rulesets.
+
 ### Day to day
 
 Branch from `develop`, never from `main`:
@@ -287,16 +211,14 @@ gh pr create --base main --head develop --title "release: <what is in it>"
 **Merge that PR with a merge commit — never squash, never rebase.** Squashing
 rewrites the batch into a single new commit on `main`, so `main` and `develop`
 stop sharing ancestry and every later release PR shows conflicts against changes
-that are already in both branches. A merge commit keeps the two histories joined,
-and it is also what keeps Lovable's project history intact.
+that are already in both branches. A merge commit keeps the two histories joined.
 
 ### Rules that are not optional
 
 - **Never rewrite published history.** No force-push, no rebase of anything
-  already pushed. Lovable replays this repo's history into the editor and the
-  project's history is lost when it is rewritten — see `AGENTS.md`.
-- **Keep `develop` working.** Lovable syncs from the connected branch and opens
-  the editor on whatever is there. A broken commit is a broken editor.
+  already pushed. Everyone else's clone is built on it — see `AGENTS.md`.
+- **Keep `develop` working.** Every branch is cut from it; a broken commit
+  there breaks everyone's next branch.
 - **One branch per change.** `feat/…`, `fix/…`, `chore/…`, `docs/…`.
 - **Open a PR, do not merge locally.** `git merge` into `develop` from your
   machine skips the review, and skips `docstrings` with it. CI still runs — the
@@ -311,9 +233,10 @@ two branches. The push trigger is what lets a `develop` → `main` PR show a
 status earned by the merge commit itself, rather than inferring it from the PRs
 that fed into it.
 
-Make the `verify` job a required status check on both branches (Settings →
-Branches → Add rule) so a red run blocks the merge instead of merely reporting
-it. Protection is free on public repositories.
+On `main`, the `source branch` and `typecheck · lint · test · build` checks are
+required, so a red run blocks the merge instead of merely reporting it. On
+`develop` they report but do not block; the admin-only ruleset is what guards
+it. CodeRabbit also reviews every PR; its check is not required.
 
 ## Scheduled jobs
 
