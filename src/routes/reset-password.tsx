@@ -8,11 +8,20 @@ import { startPasswordReset, updatePassword } from "@/lib/services/auth.service"
 import { resetPasswordSchema } from "@/lib/schemas/auth.schema";
 
 export const Route = createFileRoute("/reset-password")({
-  // `code` is what Supabase appends to the emailed link.
-  validateSearch: (search: Record<string, unknown>): { code?: string } =>
-    typeof search["code"] === "string" && search["code"] ? { code: search["code"] } : {},
-  loaderDeps: ({ search }) => ({ code: search.code }),
-  loader: ({ deps }) => startPasswordReset({ data: deps.code ? { code: deps.code } : {} }),
+  // `code` is what Supabase appends to the emailed link; `error` is what it
+  // appends instead when the link is expired or used.
+  validateSearch: (search: Record<string, unknown>): { code?: string; error?: string } => ({
+    ...(typeof search["code"] === "string" && search["code"] ? { code: search["code"] } : {}),
+    ...(typeof search["error"] === "string" || typeof search["error_code"] === "string"
+      ? { error: String(search["error_code"] ?? search["error"]) }
+      : {}),
+  }),
+  loaderDeps: ({ search }) => ({ code: search.code, error: search.error }),
+  // A refused link must never fall back to a reset already open in this browser.
+  loader: ({ deps }) =>
+    deps.error
+      ? { status: "expired" as const }
+      : startPasswordReset({ data: deps.code ? { code: deps.code } : {} }),
   component: ResetPasswordPage,
   head: () => ({ meta: [{ title: "Choose a new password — Settle Swiftly" }] }),
 });
@@ -30,6 +39,12 @@ function ResetPasswordPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // Supabase can also report a refused link in the URL fragment, which only the
+  // browser sees. Null until checked; the form stays unusable until then.
+  const [fragmentError, setFragmentError] = useState<boolean | null>(null);
+  useEffect(() => {
+    setFragmentError(new URLSearchParams(window.location.hash.slice(1)).has("error"));
+  }, []);
 
   // The code is single-use: drop it from the URL so a reload doesn't spend it again.
   useEffect(() => {
@@ -40,7 +55,7 @@ function ResetPasswordPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (pending) return;
+    if (pending || fragmentError !== false) return;
     setError(null);
     if (!openedAccount) return;
     const parsed = resetPasswordSchema.safeParse({ password, account: openedAccount });
@@ -71,7 +86,7 @@ function ResetPasswordPage() {
     }
   }
 
-  if (status === "expired") {
+  if (status === "expired" || fragmentError) {
     return (
       <AuthShell
         title="This link has expired"
@@ -115,7 +130,11 @@ function ResetPasswordPage() {
             {error}
           </p>
         )}
-        <button type="submit" disabled={pending} className={authSubmitClass}>
+        <button
+          type="submit"
+          disabled={pending || fragmentError !== false}
+          className={authSubmitClass}
+        >
           {pending ? "Saving…" : "Save password"}
         </button>
       </form>
