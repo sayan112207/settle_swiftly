@@ -215,6 +215,7 @@ export function AccountPaymentsPanel({ accountId, accountName }: AccountPayments
   );
 }
 
+/** The three payment totals; they stack on phones and sit in a row from `sm`. */
 function StatRow({
   received,
   unapplied,

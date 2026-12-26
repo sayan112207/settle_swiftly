@@ -162,6 +162,7 @@ function DashboardPage() {
   );
 }
 
+/** The four headline tiles: one column on phones, two from `sm`, four from `lg`. */
 function TileRow({ summary }: { summary: DashboardSummary | null }) {
   const dash = summary === null;
   return (
@@ -285,6 +286,7 @@ function TileSkeleton({ eyebrow = true }: { eyebrow?: boolean }) {
   );
 }
 
+/** Loading placeholder for the aging bar and its five bucket labels. */
 function AgingBarSkeleton() {
   return (
     <div>
