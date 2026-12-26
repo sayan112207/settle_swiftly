@@ -649,7 +649,7 @@ function PastePanel({
         id="spreadsheet-paste"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Account\tInvoice #\tAmount\tInvoice date\tDue date"
+        placeholder={"Account\tInvoice #\tAmount\tInvoice date\tDue date"}
         className="field mt-2 min-h-40"
       />
       <div className="mt-4 flex justify-end">
