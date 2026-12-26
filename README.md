@@ -4,6 +4,43 @@ Invoicing and collections for small businesses: import invoices, and Settle
 Swiftly chases the unpaid ones by email on a cadence you set, escalating in
 tone, until they are paid. Live at https://settleswiftly.com.
 
+## How the product works
+
+1. **Sign up and create a workspace.** Email and password, or Google. The
+   first screen asks for the business name; every row of data belongs to that
+   workspace, and Postgres row-level security keeps workspaces apart.
+2. **Add customers (accounts) and their contacts.** Each account has an
+   escalation ladder: **P0** is the day-to-day contact (accounts payable),
+   **P1** joins at day 21 overdue, **P2** (a director) at day 45. Both days are
+   editable per account.
+3. **Bring in invoices.** Type them in, upload a CSV, or paste from a
+   spreadsheet on _Add entries_. They stay drafts until saved.
+4. **Turn chasing on, per account.** New accounts start on _Don't chase_.
+   Picking the default cadence (or a custom one) in the account's Settings tab
+   switches it on. The default runs six steps, from 3 days before the due date
+   to 45 days after, getting firmer as it goes: Gentle, then Standard, then
+   Firm.
+5. **Reminders go out on their own.** Every morning at 08:00 IST a job works
+   out which step is due for each invoice and who should get it, and writes
+   today's queue. From 09:00 to 19:00 IST the sender mails that queue through
+   SMTP2GO, inside each account's send window. Nothing is sent for an account
+   with no reachable P0, a paused account, a disputed invoice, or an active
+   promise to pay. The **Outbox** shows today's queue (cancel any row until it
+   sends), what was sent and delivered, and anything that needs attention,
+   such as a bounced contact. Only email goes out today; WhatsApp steps in a
+   cadence are not sent yet. The chase jobs ship switched off: see
+   [Turning on the chase jobs](#turning-on-the-chase-jobs).
+6. **Watch the money.** The dashboard shows what is outstanding, how old it
+   is, DSO, and the invoices worth chasing now; _Approve_ on the Chasing queue
+   records a manual chase request.
+7. **Escalate to a lawyer when reminders fail.** Overdue invoices can be sent
+   to an advocate from _Legal_. The advocate accepts an emailed invite, works
+   the matter in their own portal, and talks to the business in a matter chat
+   that is encrypted at rest and purged after a retention period.
+
+Not built yet: payment collection and auto-matching, the weekly report API,
+team invites and roles, and the accounting integrations.
+
 ## What is in the app
 
 | Area            | Route                                                                     | What it does                                                                       |
@@ -38,6 +75,30 @@ SMTP2GO's SMTP.
 | [`docs/legal-contract.md`](docs/legal-contract.md)                                                         | Legal escalation, matters, encryption                                           |
 | [`docs/project-conventions.md`](docs/project-conventions.md)                                               | Code conventions and lint rules                                                 |
 | [`docs/landing-page-prompt.md`](docs/landing-page-prompt.md)                                               | The original Lovable prompt, historical                                         |
+
+## How to contribute
+
+1. **Get access.** Ask the repo admin to add you as a collaborator. You need
+   [Bun](https://bun.sh) and access to the **dev** Supabase project; never point
+   local work at production (see [`docs/environments.md`](docs/environments.md)).
+2. **Set up locally.** Follow [Development](#development): clone, `bun install`,
+   copy `.env.example` to `.env`, `bun run dev`.
+3. **Branch from `develop`.** One branch per change, named `feat/…`, `fix/…`,
+   `chore/…` or `docs/…`. Never branch from `main`.
+4. **Make the change.** Follow
+   [`docs/project-conventions.md`](docs/project-conventions.md). A schema change
+   is a new migration in `supabase/migrations`, applied to dev first. Update the
+   matching doc in `docs/` when behaviour changes.
+5. **Run the gates** before pushing:
+   `bun run typecheck && bun run lint && bun test && bun run build && bun run docstrings`.
+6. **Open a PR into `develop`.** CI runs on it and CodeRabbit reviews it. Answer
+   every review thread: fix it, or reply with why not.
+7. **An admin merges.** Only `sayan112207` can merge into `develop` or `main`
+   (see [Who can merge](#who-can-merge)). Releases go out as a PR from `develop`
+   into `main`, merged with a merge commit.
+
+Do not force-push, rebase pushed commits, or commit secrets. Lovable replays
+this repo's history, and rewriting it loses the editor's project history.
 
 This project was built with [Lovable](https://lovable.dev).
 
