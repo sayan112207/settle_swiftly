@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 
 import { AuthShell, authInputClass, authSubmitClass } from "@/components/auth/AuthShell";
-import { isInviteToken, RESET_INVITE_KEY } from "@/lib/services/advocate-invite-token";
+import { takeResetInvite } from "@/lib/services/advocate-invite-token";
 import { startPasswordReset, updatePassword } from "@/lib/services/auth.service";
 import { resetPasswordSchema } from "@/lib/schemas/auth.schema";
 
@@ -72,9 +72,8 @@ function ResetPasswordPage() {
       }
       queryClient.clear();
       // An advocate who started from an invite goes back to it, as sign-in does.
-      const invite = localStorage.getItem(RESET_INVITE_KEY);
-      localStorage.removeItem(RESET_INVITE_KEY);
-      if (invite && isInviteToken(invite)) {
+      const invite = takeResetInvite();
+      if (invite) {
         await navigate({ to: "/invite/$token", params: { token: invite } });
       } else {
         await navigate({ to: "/app" });

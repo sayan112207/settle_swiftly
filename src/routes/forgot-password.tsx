@@ -7,7 +7,7 @@ import {
   authNoticeClass,
   authSubmitClass,
 } from "@/components/auth/AuthShell";
-import { isInviteToken, RESET_INVITE_KEY } from "@/lib/services/advocate-invite-token";
+import { isInviteToken, storeResetInvite } from "@/lib/services/advocate-invite-token";
 import { requestPasswordReset } from "@/lib/services/auth.service";
 import { forgotPasswordSchema } from "@/lib/schemas/auth.schema";
 
@@ -42,8 +42,7 @@ function ForgotPasswordPage() {
     try {
       await requestPasswordReset({ data: parsed.data });
       // Replaced on every request, so an old invite never outlives a new reset.
-      if (invite) localStorage.setItem(RESET_INVITE_KEY, invite);
-      else localStorage.removeItem(RESET_INVITE_KEY);
+      storeResetInvite(invite);
       setSentTo(parsed.data.email);
     } catch {
       setError("Couldn't reach the server. Please try again.");
