@@ -67,6 +67,17 @@ export function AppShell({ user, orgName, children }: AppShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
 
+  // Widening to md hides the drawer with CSS but would leave it open, still
+  // holding the focus trap and scroll lock, so close it.
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMenuOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
+
   // After a slow page change, move focus to the new page's heading so keyboard
   // and screen-reader users land on the content rather than the nav link they
   // pressed. Skipped when focus is already somewhere deliberate inside the page
@@ -186,20 +197,19 @@ export function AppShell({ user, orgName, children }: AppShellProps) {
 
   return (
     <div className="app-theme app-shell flex min-h-screen flex-col md:flex-row">
-      {/* Below md the sidebar is a drawer, opened from this bar. */}
-      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-hairline bg-subtle px-4 py-3 md:hidden">
-        <button
-          type="button"
-          onClick={() => setMenuOpen(true)}
-          aria-label="Open menu"
-          className="rounded-nav p-1.5 text-fg-soft transition-colors hover:bg-hovered hover:text-fg"
-        >
-          <Menu aria-hidden className="size-5" />
-        </button>
-        <span className="text-section font-bold tracking-tight text-fg">{WORDMARK}</span>
-      </header>
-
       <DialogPrimitive.Root open={menuOpen} onOpenChange={setMenuOpen}>
+        {/* Below md the sidebar is a drawer, opened from this bar. */}
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-hairline bg-subtle px-4 py-3 md:hidden">
+          {/* A Dialog trigger, so closing the drawer returns focus here. */}
+          <DialogPrimitive.Trigger
+            aria-label="Open menu"
+            className="rounded-nav p-1.5 text-fg-soft transition-colors hover:bg-hovered hover:text-fg"
+          >
+            <Menu aria-hidden className="size-5" />
+          </DialogPrimitive.Trigger>
+          <span className="text-section font-bold tracking-tight text-fg">{WORDMARK}</span>
+        </header>
+
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-fg/30 md:hidden" />
           {/* Radix portals to <body>, outside .app-theme, so the drawer
@@ -209,7 +219,10 @@ export function AppShell({ user, orgName, children }: AppShellProps) {
             className="app-theme fixed inset-y-0 left-0 z-50 w-60 max-w-[85vw] border-r border-hairline bg-subtle md:hidden"
           >
             <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
-            <div className="app-shell flex h-full flex-col px-4 py-5" style={SHELL_RESET}>
+            <div
+              className="app-shell flex h-full flex-col overflow-y-auto px-4 py-5"
+              style={SHELL_RESET}
+            >
               {sidebarBody}
             </div>
           </DialogPrimitive.Content>
