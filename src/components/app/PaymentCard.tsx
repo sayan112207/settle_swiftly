@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppButton } from "@/components/app/AppButton";
 import { ComingSoonNotification } from "@/components/app/ComingSoonNotification";
 import type { AccountPayment } from "@/lib/schemas/accounts";
@@ -12,6 +12,8 @@ interface PaymentCardProps {
   onAdjust?: () => void;
   onDismiss?: () => void;
   onViewSplit?: () => void;
+  /** Extra strip under the actions, such as write-back to the books. */
+  footer?: ReactNode;
 }
 
 const CONFIDENCE_BADGES = {
@@ -29,6 +31,7 @@ export function PaymentCard({
   onAdjust,
   onDismiss,
   onViewSplit,
+  footer,
 }: PaymentCardProps) {
   const [comingSoonAction, setComingSoonAction] = useState<string | null>(null);
   const comingSoonTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -190,6 +193,15 @@ export function PaymentCard({
           />
         </div>
       )}
+      {/* Clicks and keys here must not select or allocate the card. */}
+      {footer ? (
+        <div
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          {footer}
+        </div>
+      ) : null}
     </div>
   );
 }
