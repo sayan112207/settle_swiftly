@@ -50,6 +50,8 @@ import { Route as ApiV1InternalAdvocateInvitesRouteImport } from './routes/api/v
 import { Route as ApiV1LegalAdvocatesRouteImport } from './routes/api/v1/legal/advocates'
 import { Route as ApiV1LegalEligibleRouteImport } from './routes/api/v1/legal/eligible'
 import { Route as ApiV1OutboxIndexRouteImport } from './routes/api/v1/outbox/index'
+import { Route as ApiV1PayerGradesIndexRouteImport } from './routes/api/v1/payer-grades/index'
+import { Route as ApiV1PayerGradesSettingsRouteImport } from './routes/api/v1/payer-grades/settings'
 import { Route as AppLegalMattersIndexRouteImport } from './routes/app/legal.matters.index'
 import { Route as AppLegalMattersMatterIdRouteImport } from './routes/app/legal.matters.$matterId'
 import { Route as ApiV1AccountsAccountIdIndexRouteImport } from './routes/api/v1/accounts/$accountId/index'
@@ -57,6 +59,7 @@ import { Route as ApiV1AccountsAccountIdActivityRouteImport } from './routes/api
 import { Route as ApiV1AccountsAccountIdArchiveRouteImport } from './routes/api/v1/accounts/$accountId/archive'
 import { Route as ApiV1AccountsAccountIdChasingSettingsRouteImport } from './routes/api/v1/accounts/$accountId/chasing-settings'
 import { Route as ApiV1AccountsAccountIdEscalationRouteImport } from './routes/api/v1/accounts/$accountId/escalation'
+import { Route as ApiV1AccountsAccountIdGradeOverrideRouteImport } from './routes/api/v1/accounts/$accountId/grade-override'
 import { Route as ApiV1AccountsAccountIdInvoicesRouteImport } from './routes/api/v1/accounts/$accountId/invoices'
 import { Route as ApiV1AccountsAccountIdPauseRouteImport } from './routes/api/v1/accounts/$accountId/pause'
 import { Route as ApiV1AccountsAccountIdPaymentsRouteImport } from './routes/api/v1/accounts/$accountId/payments'
@@ -68,6 +71,7 @@ import { Route as ApiV1AdvocateMattersIndexRouteImport } from './routes/api/v1/a
 import { Route as ApiV1InternalChasePlanRouteImport } from './routes/api/v1/internal/chase/plan'
 import { Route as ApiV1InternalChaseSendRouteImport } from './routes/api/v1/internal/chase/send'
 import { Route as ApiV1InternalEmailPollRouteImport } from './routes/api/v1/internal/email/poll'
+import { Route as ApiV1InternalGradesRecalculateRouteImport } from './routes/api/v1/internal/grades/recalculate'
 import { Route as ApiV1InternalLegalPurgeRouteImport } from './routes/api/v1/internal/legal/purge'
 import { Route as ApiV1LegalMattersIndexRouteImport } from './routes/api/v1/legal/matters/index'
 import { Route as ApiV1AccountsAccountIdContactsIndexRouteImport } from './routes/api/v1/accounts/$accountId/contacts/index'
@@ -293,6 +297,17 @@ const ApiV1OutboxIndexRoute = ApiV1OutboxIndexRouteImport.update({
   path: '/api/v1/outbox/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1PayerGradesIndexRoute = ApiV1PayerGradesIndexRouteImport.update({
+  id: '/api/v1/payer-grades/',
+  path: '/api/v1/payer-grades/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1PayerGradesSettingsRoute =
+  ApiV1PayerGradesSettingsRouteImport.update({
+    id: '/api/v1/payer-grades/settings',
+    path: '/api/v1/payer-grades/settings',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppLegalMattersIndexRoute = AppLegalMattersIndexRouteImport.update({
   id: '/matters/',
   path: '/matters/',
@@ -331,6 +346,12 @@ const ApiV1AccountsAccountIdEscalationRoute =
   ApiV1AccountsAccountIdEscalationRouteImport.update({
     id: '/api/v1/accounts/$accountId/escalation',
     path: '/api/v1/accounts/$accountId/escalation',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1AccountsAccountIdGradeOverrideRoute =
+  ApiV1AccountsAccountIdGradeOverrideRouteImport.update({
+    id: '/api/v1/accounts/$accountId/grade-override',
+    path: '/api/v1/accounts/$accountId/grade-override',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiV1AccountsAccountIdInvoicesRoute =
@@ -396,6 +417,12 @@ const ApiV1InternalEmailPollRoute = ApiV1InternalEmailPollRouteImport.update({
   path: '/api/v1/internal/email/poll',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1InternalGradesRecalculateRoute =
+  ApiV1InternalGradesRecalculateRouteImport.update({
+    id: '/api/v1/internal/grades/recalculate',
+    path: '/api/v1/internal/grades/recalculate',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1InternalLegalPurgeRoute = ApiV1InternalLegalPurgeRouteImport.update({
   id: '/api/v1/internal/legal/purge',
   path: '/api/v1/internal/legal/purge',
@@ -537,14 +564,17 @@ export interface FileRoutesByFullPath {
   '/api/v1/internal/advocate-invites': typeof ApiV1InternalAdvocateInvitesRoute
   '/api/v1/legal/advocates': typeof ApiV1LegalAdvocatesRoute
   '/api/v1/legal/eligible': typeof ApiV1LegalEligibleRoute
+  '/api/v1/payer-grades/settings': typeof ApiV1PayerGradesSettingsRoute
   '/app/legal/matters/$matterId': typeof AppLegalMattersMatterIdRoute
   '/api/v1/accounts/': typeof ApiV1AccountsIndexRoute
   '/api/v1/outbox/': typeof ApiV1OutboxIndexRoute
+  '/api/v1/payer-grades/': typeof ApiV1PayerGradesIndexRoute
   '/app/legal/matters/': typeof AppLegalMattersIndexRoute
   '/api/v1/accounts/$accountId/activity': typeof ApiV1AccountsAccountIdActivityRoute
   '/api/v1/accounts/$accountId/archive': typeof ApiV1AccountsAccountIdArchiveRoute
   '/api/v1/accounts/$accountId/chasing-settings': typeof ApiV1AccountsAccountIdChasingSettingsRoute
   '/api/v1/accounts/$accountId/escalation': typeof ApiV1AccountsAccountIdEscalationRoute
+  '/api/v1/accounts/$accountId/grade-override': typeof ApiV1AccountsAccountIdGradeOverrideRoute
   '/api/v1/accounts/$accountId/invoices': typeof ApiV1AccountsAccountIdInvoicesRoute
   '/api/v1/accounts/$accountId/pause': typeof ApiV1AccountsAccountIdPauseRoute
   '/api/v1/accounts/$accountId/payments': typeof ApiV1AccountsAccountIdPaymentsRoute
@@ -554,6 +584,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/internal/chase/plan': typeof ApiV1InternalChasePlanRoute
   '/api/v1/internal/chase/send': typeof ApiV1InternalChaseSendRoute
   '/api/v1/internal/email/poll': typeof ApiV1InternalEmailPollRoute
+  '/api/v1/internal/grades/recalculate': typeof ApiV1InternalGradesRecalculateRoute
   '/api/v1/internal/legal/purge': typeof ApiV1InternalLegalPurgeRoute
   '/api/v1/accounts/$accountId/': typeof ApiV1AccountsAccountIdIndexRoute
   '/api/v1/advocate-invites/$token/': typeof ApiV1AdvocateInvitesTokenIndexRoute
@@ -611,14 +642,17 @@ export interface FileRoutesByTo {
   '/api/v1/internal/advocate-invites': typeof ApiV1InternalAdvocateInvitesRoute
   '/api/v1/legal/advocates': typeof ApiV1LegalAdvocatesRoute
   '/api/v1/legal/eligible': typeof ApiV1LegalEligibleRoute
+  '/api/v1/payer-grades/settings': typeof ApiV1PayerGradesSettingsRoute
   '/app/legal/matters/$matterId': typeof AppLegalMattersMatterIdRoute
   '/api/v1/accounts': typeof ApiV1AccountsIndexRoute
   '/api/v1/outbox': typeof ApiV1OutboxIndexRoute
+  '/api/v1/payer-grades': typeof ApiV1PayerGradesIndexRoute
   '/app/legal/matters': typeof AppLegalMattersIndexRoute
   '/api/v1/accounts/$accountId/activity': typeof ApiV1AccountsAccountIdActivityRoute
   '/api/v1/accounts/$accountId/archive': typeof ApiV1AccountsAccountIdArchiveRoute
   '/api/v1/accounts/$accountId/chasing-settings': typeof ApiV1AccountsAccountIdChasingSettingsRoute
   '/api/v1/accounts/$accountId/escalation': typeof ApiV1AccountsAccountIdEscalationRoute
+  '/api/v1/accounts/$accountId/grade-override': typeof ApiV1AccountsAccountIdGradeOverrideRoute
   '/api/v1/accounts/$accountId/invoices': typeof ApiV1AccountsAccountIdInvoicesRoute
   '/api/v1/accounts/$accountId/pause': typeof ApiV1AccountsAccountIdPauseRoute
   '/api/v1/accounts/$accountId/payments': typeof ApiV1AccountsAccountIdPaymentsRoute
@@ -628,6 +662,7 @@ export interface FileRoutesByTo {
   '/api/v1/internal/chase/plan': typeof ApiV1InternalChasePlanRoute
   '/api/v1/internal/chase/send': typeof ApiV1InternalChaseSendRoute
   '/api/v1/internal/email/poll': typeof ApiV1InternalEmailPollRoute
+  '/api/v1/internal/grades/recalculate': typeof ApiV1InternalGradesRecalculateRoute
   '/api/v1/internal/legal/purge': typeof ApiV1InternalLegalPurgeRoute
   '/api/v1/accounts/$accountId': typeof ApiV1AccountsAccountIdIndexRoute
   '/api/v1/advocate-invites/$token': typeof ApiV1AdvocateInvitesTokenIndexRoute
@@ -690,14 +725,17 @@ export interface FileRoutesById {
   '/api/v1/internal/advocate-invites': typeof ApiV1InternalAdvocateInvitesRoute
   '/api/v1/legal/advocates': typeof ApiV1LegalAdvocatesRoute
   '/api/v1/legal/eligible': typeof ApiV1LegalEligibleRoute
+  '/api/v1/payer-grades/settings': typeof ApiV1PayerGradesSettingsRoute
   '/app/legal/matters/$matterId': typeof AppLegalMattersMatterIdRoute
   '/api/v1/accounts/': typeof ApiV1AccountsIndexRoute
   '/api/v1/outbox/': typeof ApiV1OutboxIndexRoute
+  '/api/v1/payer-grades/': typeof ApiV1PayerGradesIndexRoute
   '/app/legal/matters/': typeof AppLegalMattersIndexRoute
   '/api/v1/accounts/$accountId/activity': typeof ApiV1AccountsAccountIdActivityRoute
   '/api/v1/accounts/$accountId/archive': typeof ApiV1AccountsAccountIdArchiveRoute
   '/api/v1/accounts/$accountId/chasing-settings': typeof ApiV1AccountsAccountIdChasingSettingsRoute
   '/api/v1/accounts/$accountId/escalation': typeof ApiV1AccountsAccountIdEscalationRoute
+  '/api/v1/accounts/$accountId/grade-override': typeof ApiV1AccountsAccountIdGradeOverrideRoute
   '/api/v1/accounts/$accountId/invoices': typeof ApiV1AccountsAccountIdInvoicesRoute
   '/api/v1/accounts/$accountId/pause': typeof ApiV1AccountsAccountIdPauseRoute
   '/api/v1/accounts/$accountId/payments': typeof ApiV1AccountsAccountIdPaymentsRoute
@@ -707,6 +745,7 @@ export interface FileRoutesById {
   '/api/v1/internal/chase/plan': typeof ApiV1InternalChasePlanRoute
   '/api/v1/internal/chase/send': typeof ApiV1InternalChaseSendRoute
   '/api/v1/internal/email/poll': typeof ApiV1InternalEmailPollRoute
+  '/api/v1/internal/grades/recalculate': typeof ApiV1InternalGradesRecalculateRoute
   '/api/v1/internal/legal/purge': typeof ApiV1InternalLegalPurgeRoute
   '/api/v1/accounts/$accountId/': typeof ApiV1AccountsAccountIdIndexRoute
   '/api/v1/advocate-invites/$token/': typeof ApiV1AdvocateInvitesTokenIndexRoute
@@ -770,14 +809,17 @@ export interface FileRouteTypes {
     | '/api/v1/internal/advocate-invites'
     | '/api/v1/legal/advocates'
     | '/api/v1/legal/eligible'
+    | '/api/v1/payer-grades/settings'
     | '/app/legal/matters/$matterId'
     | '/api/v1/accounts/'
     | '/api/v1/outbox/'
+    | '/api/v1/payer-grades/'
     | '/app/legal/matters/'
     | '/api/v1/accounts/$accountId/activity'
     | '/api/v1/accounts/$accountId/archive'
     | '/api/v1/accounts/$accountId/chasing-settings'
     | '/api/v1/accounts/$accountId/escalation'
+    | '/api/v1/accounts/$accountId/grade-override'
     | '/api/v1/accounts/$accountId/invoices'
     | '/api/v1/accounts/$accountId/pause'
     | '/api/v1/accounts/$accountId/payments'
@@ -787,6 +829,7 @@ export interface FileRouteTypes {
     | '/api/v1/internal/chase/plan'
     | '/api/v1/internal/chase/send'
     | '/api/v1/internal/email/poll'
+    | '/api/v1/internal/grades/recalculate'
     | '/api/v1/internal/legal/purge'
     | '/api/v1/accounts/$accountId/'
     | '/api/v1/advocate-invites/$token/'
@@ -844,14 +887,17 @@ export interface FileRouteTypes {
     | '/api/v1/internal/advocate-invites'
     | '/api/v1/legal/advocates'
     | '/api/v1/legal/eligible'
+    | '/api/v1/payer-grades/settings'
     | '/app/legal/matters/$matterId'
     | '/api/v1/accounts'
     | '/api/v1/outbox'
+    | '/api/v1/payer-grades'
     | '/app/legal/matters'
     | '/api/v1/accounts/$accountId/activity'
     | '/api/v1/accounts/$accountId/archive'
     | '/api/v1/accounts/$accountId/chasing-settings'
     | '/api/v1/accounts/$accountId/escalation'
+    | '/api/v1/accounts/$accountId/grade-override'
     | '/api/v1/accounts/$accountId/invoices'
     | '/api/v1/accounts/$accountId/pause'
     | '/api/v1/accounts/$accountId/payments'
@@ -861,6 +907,7 @@ export interface FileRouteTypes {
     | '/api/v1/internal/chase/plan'
     | '/api/v1/internal/chase/send'
     | '/api/v1/internal/email/poll'
+    | '/api/v1/internal/grades/recalculate'
     | '/api/v1/internal/legal/purge'
     | '/api/v1/accounts/$accountId'
     | '/api/v1/advocate-invites/$token'
@@ -922,14 +969,17 @@ export interface FileRouteTypes {
     | '/api/v1/internal/advocate-invites'
     | '/api/v1/legal/advocates'
     | '/api/v1/legal/eligible'
+    | '/api/v1/payer-grades/settings'
     | '/app/legal/matters/$matterId'
     | '/api/v1/accounts/'
     | '/api/v1/outbox/'
+    | '/api/v1/payer-grades/'
     | '/app/legal/matters/'
     | '/api/v1/accounts/$accountId/activity'
     | '/api/v1/accounts/$accountId/archive'
     | '/api/v1/accounts/$accountId/chasing-settings'
     | '/api/v1/accounts/$accountId/escalation'
+    | '/api/v1/accounts/$accountId/grade-override'
     | '/api/v1/accounts/$accountId/invoices'
     | '/api/v1/accounts/$accountId/pause'
     | '/api/v1/accounts/$accountId/payments'
@@ -939,6 +989,7 @@ export interface FileRouteTypes {
     | '/api/v1/internal/chase/plan'
     | '/api/v1/internal/chase/send'
     | '/api/v1/internal/email/poll'
+    | '/api/v1/internal/grades/recalculate'
     | '/api/v1/internal/legal/purge'
     | '/api/v1/accounts/$accountId/'
     | '/api/v1/advocate-invites/$token/'
@@ -980,12 +1031,15 @@ export interface RootRouteChildren {
   ApiV1InternalAdvocateInvitesRoute: typeof ApiV1InternalAdvocateInvitesRoute
   ApiV1LegalAdvocatesRoute: typeof ApiV1LegalAdvocatesRoute
   ApiV1LegalEligibleRoute: typeof ApiV1LegalEligibleRoute
+  ApiV1PayerGradesSettingsRoute: typeof ApiV1PayerGradesSettingsRoute
   ApiV1AccountsIndexRoute: typeof ApiV1AccountsIndexRoute
   ApiV1OutboxIndexRoute: typeof ApiV1OutboxIndexRoute
+  ApiV1PayerGradesIndexRoute: typeof ApiV1PayerGradesIndexRoute
   ApiV1AccountsAccountIdActivityRoute: typeof ApiV1AccountsAccountIdActivityRoute
   ApiV1AccountsAccountIdArchiveRoute: typeof ApiV1AccountsAccountIdArchiveRoute
   ApiV1AccountsAccountIdChasingSettingsRoute: typeof ApiV1AccountsAccountIdChasingSettingsRoute
   ApiV1AccountsAccountIdEscalationRoute: typeof ApiV1AccountsAccountIdEscalationRoute
+  ApiV1AccountsAccountIdGradeOverrideRoute: typeof ApiV1AccountsAccountIdGradeOverrideRoute
   ApiV1AccountsAccountIdInvoicesRoute: typeof ApiV1AccountsAccountIdInvoicesRoute
   ApiV1AccountsAccountIdPauseRoute: typeof ApiV1AccountsAccountIdPauseRoute
   ApiV1AccountsAccountIdPaymentsRoute: typeof ApiV1AccountsAccountIdPaymentsRoute
@@ -995,6 +1049,7 @@ export interface RootRouteChildren {
   ApiV1InternalChasePlanRoute: typeof ApiV1InternalChasePlanRoute
   ApiV1InternalChaseSendRoute: typeof ApiV1InternalChaseSendRoute
   ApiV1InternalEmailPollRoute: typeof ApiV1InternalEmailPollRoute
+  ApiV1InternalGradesRecalculateRoute: typeof ApiV1InternalGradesRecalculateRoute
   ApiV1InternalLegalPurgeRoute: typeof ApiV1InternalLegalPurgeRoute
   ApiV1AccountsAccountIdIndexRoute: typeof ApiV1AccountsAccountIdIndexRoute
   ApiV1AdvocateInvitesTokenIndexRoute: typeof ApiV1AdvocateInvitesTokenIndexRoute
@@ -1306,6 +1361,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1OutboxIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/payer-grades/': {
+      id: '/api/v1/payer-grades/'
+      path: '/api/v1/payer-grades'
+      fullPath: '/api/v1/payer-grades/'
+      preLoaderRoute: typeof ApiV1PayerGradesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/payer-grades/settings': {
+      id: '/api/v1/payer-grades/settings'
+      path: '/api/v1/payer-grades/settings'
+      fullPath: '/api/v1/payer-grades/settings'
+      preLoaderRoute: typeof ApiV1PayerGradesSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/legal/matters/': {
       id: '/app/legal/matters/'
       path: '/matters'
@@ -1353,6 +1422,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/accounts/$accountId/escalation'
       fullPath: '/api/v1/accounts/$accountId/escalation'
       preLoaderRoute: typeof ApiV1AccountsAccountIdEscalationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/accounts/$accountId/grade-override': {
+      id: '/api/v1/accounts/$accountId/grade-override'
+      path: '/api/v1/accounts/$accountId/grade-override'
+      fullPath: '/api/v1/accounts/$accountId/grade-override'
+      preLoaderRoute: typeof ApiV1AccountsAccountIdGradeOverrideRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/accounts/$accountId/invoices': {
@@ -1430,6 +1506,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/internal/email/poll'
       fullPath: '/api/v1/internal/email/poll'
       preLoaderRoute: typeof ApiV1InternalEmailPollRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/internal/grades/recalculate': {
+      id: '/api/v1/internal/grades/recalculate'
+      path: '/api/v1/internal/grades/recalculate'
+      fullPath: '/api/v1/internal/grades/recalculate'
+      preLoaderRoute: typeof ApiV1InternalGradesRecalculateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/internal/legal/purge': {
@@ -1657,13 +1740,17 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1InternalAdvocateInvitesRoute: ApiV1InternalAdvocateInvitesRoute,
   ApiV1LegalAdvocatesRoute: ApiV1LegalAdvocatesRoute,
   ApiV1LegalEligibleRoute: ApiV1LegalEligibleRoute,
+  ApiV1PayerGradesSettingsRoute: ApiV1PayerGradesSettingsRoute,
   ApiV1AccountsIndexRoute: ApiV1AccountsIndexRoute,
   ApiV1OutboxIndexRoute: ApiV1OutboxIndexRoute,
+  ApiV1PayerGradesIndexRoute: ApiV1PayerGradesIndexRoute,
   ApiV1AccountsAccountIdActivityRoute: ApiV1AccountsAccountIdActivityRoute,
   ApiV1AccountsAccountIdArchiveRoute: ApiV1AccountsAccountIdArchiveRoute,
   ApiV1AccountsAccountIdChasingSettingsRoute:
     ApiV1AccountsAccountIdChasingSettingsRoute,
   ApiV1AccountsAccountIdEscalationRoute: ApiV1AccountsAccountIdEscalationRoute,
+  ApiV1AccountsAccountIdGradeOverrideRoute:
+    ApiV1AccountsAccountIdGradeOverrideRoute,
   ApiV1AccountsAccountIdInvoicesRoute: ApiV1AccountsAccountIdInvoicesRoute,
   ApiV1AccountsAccountIdPauseRoute: ApiV1AccountsAccountIdPauseRoute,
   ApiV1AccountsAccountIdPaymentsRoute: ApiV1AccountsAccountIdPaymentsRoute,
@@ -1673,6 +1760,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1InternalChasePlanRoute: ApiV1InternalChasePlanRoute,
   ApiV1InternalChaseSendRoute: ApiV1InternalChaseSendRoute,
   ApiV1InternalEmailPollRoute: ApiV1InternalEmailPollRoute,
+  ApiV1InternalGradesRecalculateRoute: ApiV1InternalGradesRecalculateRoute,
   ApiV1InternalLegalPurgeRoute: ApiV1InternalLegalPurgeRoute,
   ApiV1AccountsAccountIdIndexRoute: ApiV1AccountsAccountIdIndexRoute,
   ApiV1AdvocateInvitesTokenIndexRoute: ApiV1AdvocateInvitesTokenIndexRoute,

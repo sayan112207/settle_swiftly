@@ -9,6 +9,7 @@ import { AccountInvoicesPanel } from "@/components/app/AccountInvoicesPanel";
 import { AccountPaymentsPanel } from "@/components/app/AccountPaymentsPanel";
 import { AccountRecommendationStrip } from "@/components/app/AccountRecommendationStrip";
 import { AccountSettingsPanel } from "@/components/app/AccountSettingsPanel";
+import { GradePopover } from "@/components/app/grades/GradePopover";
 import { AppButton } from "@/components/app/AppButton";
 import { AppSkeleton } from "@/components/app/AppSkeleton";
 import { PauseChaseControls } from "@/components/app/PauseChaseControls";
@@ -35,6 +36,7 @@ import {
   getAccount,
   getAccountInvoices,
 } from "@/lib/services/accounts";
+import { getPayerGrades, payerGradesKey } from "@/lib/services/payer-grades";
 
 const TABS: { id: AccountDetailTab; label: string }[] = [
   { id: "invoices", label: "Invoices" },
@@ -185,7 +187,10 @@ function AccountHeaderCard({ accountId, detail }: { accountId: string; detail: A
     <section className="rounded-card border border-hairline bg-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="text-title font-bold tracking-tight text-fg">{detail.name}</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-title font-bold tracking-tight text-fg">{detail.name}</h1>
+            <HeaderGrade accountId={accountId} detail={detail} />
+          </div>
           <SyncLine
             headerStatus={detail.header_status}
             lastSyncedAt={detail.last_synced_at}
@@ -212,6 +217,21 @@ function AccountHeaderCard({ accountId, detail }: { accountId: string; detail: A
 
       <p className="mt-4 text-prose font-normal text-fg-muted">{metadataLine(detail)}</p>
     </section>
+  );
+}
+
+/** The letter beside the account name; nothing while grades are unavailable. */
+function HeaderGrade({ accountId, detail }: { accountId: string; detail: AccountDetail }) {
+  const grades = useQuery({ queryKey: payerGradesKey, queryFn: getPayerGrades, retry: false });
+  const account = grades.data?.accounts.find((a) => a.account_id === accountId);
+  if (!account || !grades.data) return null;
+  return (
+    <GradePopover
+      account={account}
+      accountName={detail.name}
+      data={grades.data}
+      canEdit={detail.settings.can_edit && detail.settings.archived_at === null}
+    />
   );
 }
 

@@ -1,12 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { AlertTriangle } from "lucide-react";
+import { useState } from "react";
 
 import { AccountStatusBadge } from "@/components/app/AccountStatusBadge";
 import { AppButton } from "@/components/app/AppButton";
 import { AppSkeleton } from "@/components/app/AppSkeleton";
 import { ContactPips } from "@/components/app/ContactPips";
 import { DataTable, type Column } from "@/components/app/DataTable";
+import { GradePopover } from "@/components/app/grades/GradePopover";
+import { graded } from "@/components/app/grades/graded";
+import { GradeStrip, type GradeFilter } from "@/components/app/grades/GradeStrip";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { formatDays, formatINR, isZeroMoney } from "@/lib/format";
 import {
@@ -18,6 +22,9 @@ import {
   type AccountsSortDir,
   type AccountsView,
 } from "@/lib/schemas/accounts";
+import { GRADES, type GradeOrNew } from "@/lib/payer-grades/rules";
+import { getPayerGrades, payerGradesKey } from "@/lib/services/payer-grades";
+import { canEditSettings } from "@/lib/settings-view";
 import { AccountsApiError, accountsQueryKeys, getAccounts } from "@/lib/services/accounts";
 
 /**
@@ -63,6 +70,24 @@ function AccountsPage() {
     queryFn: () => getAccounts(listParams),
     retry: false,
   });
+
+  // Absent (no API yet) means the list looks exactly as it did before.
+  const grades = useQuery({ queryKey: payerGradesKey, queryFn: getPayerGrades, retry: false });
+  const [gradeFilter, setGradeFilter] = useState<GradeFilter>(null);
+  const [gradeSort, setGradeSort] = useState<"asc" | "desc" | null>(null);
+  const { orgs } = Route.useRouteContext();
+  const canEditGrades = canEditSettings(orgs[0]?.role ?? "");
+  const showGrades = grades.data !== undefined && !archivedView;
+  const byAccount = new Map(
+    (grades.data?.accounts ?? []).map((a) => [
+      a.account_id,
+      { ...graded(a, grades.data!), account: a },
+    ]),
+  );
+  const rank = (id: string) => {
+    const grade = byAccount.get(id)?.grade;
+    return grade && grade !== "New" ? GRADES.indexOf(grade) : GRADES.length;
+  };
 
   function setSearch(patch: {
     view?: AccountsView;
@@ -209,6 +234,59 @@ function AccountsPage() {
     },
   ];
 
+  const gradeColumn: Column<AccountListItem> = {
+    id: "grade",
+    header: "Grade",
+    ariaSort: gradeSort === null ? "none" : gradeSort === "asc" ? "ascending" : "descending",
+    onHeaderClick: () => setGradeSort(gradeSort === "desc" ? "asc" : "desc"),
+    cell: (row) => {
+      const g = byAccount.get(row.account_id);
+      if (!g) return "—";
+      return (
+        <span className="flex items-center gap-2">
+          <GradePopover
+            account={g.account}
+            accountName={row.name}
+            data={grades.data!}
+            canEdit={canEditGrades}
+          />
+          {g.moved ? (
+            <span
+              title={`${g.moved === "down" ? "Down" : "Up"} from ${g.previous} this month`}
+              aria-label={`${g.moved === "down" ? "Down" : "Up"} from ${g.previous} this month`}
+              className={`text-body font-bold ${g.moved === "down" ? "text-danger" : "text-accent"}`}
+            >
+              {g.moved === "down" ? "↓" : "↑"}
+            </span>
+          ) : null}
+        </span>
+      );
+    },
+  };
+  // Second column: the letter reads as part of the client's name.
+  const shown = showGrades ? [columns[0]!, gradeColumn, ...columns.slice(1)] : columns;
+
+  const items = listQuery.data?.items ?? [];
+  const totals = (["A", "B", "C", "D", "New"] as const).map((grade: GradeOrNew) => {
+    const rows = items.filter((row) => byAccount.get(row.account_id)?.grade === grade);
+    return {
+      grade,
+      count: rows.length,
+      outstanding: rows.reduce((sum, row) => sum + Number(row.outstanding), 0),
+    };
+  });
+  const narrow = (rows: AccountListItem[]) => {
+    if (!showGrades) return rows;
+    const kept = rows.filter((row) => {
+      const g = byAccount.get(row.account_id);
+      if (gradeFilter === null) return true;
+      return gradeFilter === "dropped" ? g?.moved === "down" : g?.grade === gradeFilter;
+    });
+    if (gradeSort === null) return kept;
+    const way = gradeSort === "asc" ? 1 : -1;
+    return [...kept].sort((a, b) => way * (rank(a.account_id) - rank(b.account_id)));
+  };
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -236,6 +314,15 @@ function AccountsPage() {
         </div>
       </div>
 
+      {showGrades && items.length > 0 ? (
+        <GradeStrip
+          totals={totals}
+          dropped={items.filter((row) => byAccount.get(row.account_id)?.moved === "down").length}
+          selected={gradeFilter}
+          onSelect={setGradeFilter}
+        />
+      ) : null}
+
       <div className="space-y-4">
         <ViewSwitch view={search.view} onChange={(view) => setSearch({ view })} />
 
@@ -259,7 +346,8 @@ function AccountsPage() {
           query={listQuery}
           archivedView={archivedView}
           filters={filters}
-          columns={columns}
+          columns={shown}
+          narrow={narrow}
           onClearFilters={clearFilters}
           onRetry={() => {
             void listQuery.refetch();
@@ -456,6 +544,7 @@ function AccountsBody({
   archivedView,
   filters,
   columns,
+  narrow,
   onClearFilters,
   onRetry,
   onAddEntries,
@@ -465,6 +554,8 @@ function AccountsBody({
   archivedView: boolean;
   filters: AccountsListFilter[];
   columns: Column<AccountListItem>[];
+  /** The grade filter and sort, applied to whatever the server returned. */
+  narrow: (rows: AccountListItem[]) => AccountListItem[];
   onClearFilters: () => void;
   onRetry: () => void;
   onAddEntries: () => void;
@@ -539,7 +630,11 @@ function AccountsBody({
     );
   }
 
-  return <DataTable columns={columns} rows={data.items} rowKey={(row) => row.account_id} />;
+  const rows = narrow(data.items);
+  if (rows.length === 0) {
+    return <p className="py-10 text-body font-semibold text-fg">No accounts in this grade.</p>;
+  }
+  return <DataTable columns={columns} rows={rows} rowKey={(row) => row.account_id} />;
 }
 
 function AccountsLoading() {

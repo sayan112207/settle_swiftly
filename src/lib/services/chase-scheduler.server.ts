@@ -38,6 +38,7 @@ import {
   recipientOutcome,
   schedulerToday,
   statusAfterSend,
+  STEP_OFFSET_DAYS,
   toCadenceTone,
   toReminderTone,
   type PlanAction,
@@ -53,6 +54,8 @@ import {
   type IsoDate,
 } from "@/lib/services/dashboard-rules";
 import { classifyEvent } from "@/lib/services/email-rules";
+import { toneForGrade } from "@/lib/payer-grades/rules";
+import { loadGradeEffects } from "@/lib/services/payer-grades.server";
 import { sendReminder } from "@/lib/services/reminder-send.server";
 import { emailQuotaRemaining } from "@/lib/services/smtp2go.server";
 import type { CadenceChannel, CadenceRecipients, CadenceTone } from "@/lib/schemas/accounts";
@@ -418,10 +421,16 @@ async function planOrg(
 
   const ids = [...book.keys()];
   const reminders = new Map<string, ReminderFacts[]>();
+  const effects = await loadGradeEffects(supabase, orgId, today);
+  // The tone of each invoice's latest step: a grade change must not go below it.
+  const lastTones = new Map<string, { step: number; tone: ReminderTone }>();
   for (let i = 0; i < ids.length; i += IN_CHUNK) {
     const chunk = ids.slice(i, i + IN_CHUNK);
     for (const { row, facts } of await loadReminders(supabase, { invoiceIds: chunk })) {
       reminders.set(row.invoice_id, [...(reminders.get(row.invoice_id) ?? []), facts]);
+      if (row.step > (lastTones.get(row.invoice_id)?.step ?? 0)) {
+        lastTones.set(row.invoice_id, { step: row.step, tone: row.tone });
+      }
     }
   }
 
@@ -439,7 +448,7 @@ async function planOrg(
       steps:
         account.row.chase_mode === "custom"
           ? mergeSteps(overrides.get(account.row.id) ?? [])
-          : defaultSteps(),
+          : gradedSteps(effects.get(account.row.id)?.tone, lastTones.get(entry.invoice.id)?.tone),
       hold: holdReason(account.status, entry.invoice, today),
       windowDay: isWindowDay(windowOf(account), today),
       reminders: reminders.get(entry.invoice.id) ?? [],
@@ -453,6 +462,23 @@ async function planOrg(
       );
     }
   }
+}
+
+/**
+ * The default cadence, toned for the client's payer grade. A custom cadence is
+ * the account's own setting and never comes through here.
+ */
+function gradedSteps(gradeTone: CadenceTone | undefined, last: ReminderTone | undefined) {
+  if (!gradeTone) return defaultSteps();
+  return defaultSteps().map((step) => ({
+    ...step,
+    tone: toneForGrade(
+      step.tone,
+      gradeTone,
+      (STEP_OFFSET_DAYS[step.key] ?? 0) < 0,
+      last ? toCadenceTone(last) : null,
+    ),
+  }));
 }
 
 /** Carries out one planner action. */

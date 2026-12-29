@@ -263,7 +263,12 @@ export function priorityReason(
  * with larger balance as the tiebreak and invoice id last so the order is
  * stable between requests.
  */
-export function scoreQueue(eligible: readonly BookInvoice[], today: IsoDate): ScoredInvoice[] {
+export function scoreQueue(
+  eligible: readonly BookInvoice[],
+  today: IsoDate,
+  /** Payer grade multiplier by account; empty unless the org turned it on. */
+  gradePriority: ReadonlyMap<string, { priority: number }> = new Map(),
+): ScoredInvoice[] {
   const scale = valueScale(eligible);
   const largest = eligible.reduce((max, invoice) => Math.max(max, invoice.outstandingPaise), 0);
 
@@ -277,6 +282,7 @@ export function scoreQueue(eligible: readonly BookInvoice[], today: IsoDate): Sc
     if (invoice.promiseBrokenCount >= 3) modifier *= 1.15;
     if (secondReminderUnanswered(invoice, today)) modifier *= 1.15;
     if (invoice.partiallyPaid) modifier *= 0.85;
+    modifier *= gradePriority.get(invoice.accountId)?.priority ?? 1;
 
     const score = (0.5 + urgencyNorm) * (0.5 + valueNorm) * modifier;
     return {

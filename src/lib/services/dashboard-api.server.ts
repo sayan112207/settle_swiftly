@@ -27,6 +27,7 @@ import {
   type BookInvoice,
   type IsoDate,
 } from "@/lib/services/dashboard-rules";
+import { loadGradeEffects } from "@/lib/services/payer-grades.server";
 import { resolveCaller, type Caller } from "@/lib/services/api.server";
 import { loadAccounts, loadBook, reconcileBrokenPromises } from "@/lib/services/book.server";
 import { countOpenAlerts } from "@/lib/services/outbox-api.server";
@@ -101,8 +102,9 @@ export const chaseQueueOffsetSchema = z.coerce.number().int().min(0).default(0);
 
 /** `GET /api/v1/dashboard/chase-queue?limit=&offset=` */
 export async function buildChaseQueue(limit: number, offset = 0): Promise<ChaseQueue> {
-  const { today, book } = await loadCurrentBook();
-  const ranked = scoreQueue(eligibleInvoices(book, today), today);
+  const { today, book, caller } = await loadCurrentBook();
+  const effects = await loadGradeEffects(caller.supabase, caller.orgId, today);
+  const ranked = scoreQueue(eligibleInvoices(book, today), today, effects);
 
   return {
     total_eligible: ranked.length,

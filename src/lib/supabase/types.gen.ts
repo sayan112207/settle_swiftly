@@ -63,6 +63,84 @@ export type Database = {
           },
         ]
       }
+      account_grade_overrides: {
+        Row: {
+          account_id: string
+          created_at: string
+          created_by: string | null
+          grade: string
+          id: string
+          org_id: string
+          reason: string
+          removed_at: string | null
+          until: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          created_by?: string | null
+          grade: string
+          id?: string
+          org_id: string
+          reason: string
+          removed_at?: string | null
+          until: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          created_by?: string | null
+          grade?: string
+          id?: string
+          org_id?: string
+          reason?: string
+          removed_at?: string | null
+          until?: string
+        }
+        Relationships: []
+      }
+      account_grades: {
+        Row: {
+          account_id: string
+          broken_promises: number
+          calculated_grade: string
+          computed_at: string
+          grade: string
+          id: string
+          invoices_counted: number
+          oldest_overdue_days: number
+          org_id: string
+          run_month: string
+          weighted_days_late: number
+        }
+        Insert: {
+          account_id: string
+          broken_promises: number
+          calculated_grade: string
+          computed_at?: string
+          grade: string
+          id?: string
+          invoices_counted: number
+          oldest_overdue_days: number
+          org_id: string
+          run_month: string
+          weighted_days_late: number
+        }
+        Update: {
+          account_id?: string
+          broken_promises?: number
+          calculated_grade?: string
+          computed_at?: string
+          grade?: string
+          id?: string
+          invoices_counted?: number
+          oldest_overdue_days?: number
+          org_id?: string
+          run_month?: string
+          weighted_days_late?: number
+        }
+        Relationships: []
+      }
       accounts: {
         Row: {
           archived_at: string | null
@@ -1533,6 +1611,36 @@ export type Database = {
           id?: string
           name?: string
           timezone?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      payer_grade_settings: {
+        Row: {
+          apply_effects: boolean
+          effects: Json
+          max_a: number
+          max_b: number
+          max_c: number
+          org_id: string
+          updated_at: string
+        }
+        Insert: {
+          apply_effects?: boolean
+          effects: Json
+          max_a?: number
+          max_b?: number
+          max_c?: number
+          org_id: string
+          updated_at?: string
+        }
+        Update: {
+          apply_effects?: boolean
+          effects?: Json
+          max_a?: number
+          max_b?: number
+          max_c?: number
+          org_id?: string
           updated_at?: string
         }
         Relationships: []
