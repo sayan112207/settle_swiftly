@@ -1225,8 +1225,8 @@ function InvoicesPage() {
           <div className="fixed top-0 right-0 bottom-0 w-96 max-w-full bg-white border-l border-gray-200 z-50 overflow-y-auto flex flex-col">
             <div className="p-6 border-b border-gray-200">
               <div className="flex items-start justify-between">
-                <div>
-                  <h2 className="text-lg font-bold text-gray-900">
+                <div className="min-w-0">
+                  <h2 className="text-lg font-bold text-gray-900 [overflow-wrap:anywhere]">
                     {selectedInvoice.invoice_number}
                   </h2>
                   <p className="text-sm text-gray-600 mt-1">
@@ -1235,7 +1235,7 @@ function InvoicesPage() {
                 </div>
                 <button
                   onClick={() => setSelectedInvoice(null)}
-                  className="text-gray-600 hover:text-gray-900"
+                  className="shrink-0 text-gray-600 hover:text-gray-900"
                 >
                   <X width="20" height="20" />
                 </button>
