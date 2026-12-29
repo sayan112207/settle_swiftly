@@ -1552,6 +1552,29 @@ export type Database = {
         }
         Relationships: []
       }
+      money_events: {
+        Row: {
+          amount_paise: number
+          applied_paise: number
+          bank_reference: string | null
+          created_at: string
+          currency: string
+          dismiss_reason: string | null
+          hint_account_id: string | null
+          id: string
+          method: string | null
+          org_id: string
+          paid_on: string
+          payer_note: string | null
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       payments: {
         Row: {
           amount: number
@@ -1565,6 +1588,8 @@ export type Database = {
           reference: string | null
           source: Database["public"]["Enums"]["record_source"]
           source_ref: string | null
+          tds_amount: number
+          money_event_id: string | null
         }
         Insert: {
           amount: number
@@ -1578,6 +1603,8 @@ export type Database = {
           reference?: string | null
           source?: Database["public"]["Enums"]["record_source"]
           source_ref?: string | null
+          tds_amount?: number
+          money_event_id?: string | null
         }
         Update: {
           amount?: number
@@ -1591,6 +1618,8 @@ export type Database = {
           reference?: string | null
           source?: Database["public"]["Enums"]["record_source"]
           source_ref?: string | null
+          tds_amount?: number
+          money_event_id?: string | null
         }
         Relationships: [
           {
@@ -2531,6 +2560,26 @@ export type Database = {
       }
     }
     Functions: {
+      payment_apply_event: {
+        Args: { p_account: string; p_allocations: Json; p_event: string; p_org: string }
+        Returns: string
+      }
+      payment_dismiss: {
+        Args: { p_event: string; p_org: string; p_reason: string }
+        Returns: undefined
+      }
+      payment_keep_on_account: {
+        Args: { p_event: string; p_org: string }
+        Returns: undefined
+      }
+      payment_record: {
+        Args: { p_account: string; p_amount_paise: number; p_org: string; p_received_on: string; p_reference: string }
+        Returns: string
+      }
+      payment_reverse: {
+        Args: { p_books_acknowledged: boolean; p_event: string; p_org: string }
+        Returns: undefined
+      }
       advocate_accept_invite: {
         Args: { p_profile: Json; p_token: string }
         Returns: string

@@ -89,6 +89,7 @@ export function ReviewDialog({
   onClose: () => void;
 }) {
   const [accountId, setAccountId] = useState(event.account_id ?? "");
+  const unapplied = event.amount_paise - event.applied_paise;
   const [inputs, setInputs] = useState<Inputs>(() =>
     Object.fromEntries(
       event.suggested.map((a) => [
@@ -107,10 +108,10 @@ export function ReviewDialog({
   const rows = parsed
     .map((r) => ({ ...r, amount_paise: r.amount_paise ?? 0, tds_paise: r.tds_paise ?? 0 }))
     .filter((r) => r.amount_paise > 0 || r.tds_paise > 0);
-  const sum = totals(event.amount_paise, rows);
+  const sum = totals(unapplied, rows);
   const problem = unreadable
     ? "Use numbers only, with up to two decimals."
-    : splitProblem(event.amount_paise, rows, invoices);
+    : splitProblem(unapplied, rows, invoices);
   const apply = useQueueMutation(
     () => applyPayment(event.id, accountId, rows),
     "Payment applied. Reminders for settled invoices stop.",
@@ -125,7 +126,7 @@ export function ReviewDialog({
 
   return (
     <Shell
-      title={`Apply ${rupees(event.amount_paise)}`}
+      title={`Apply ${rupees(unapplied)}`}
       description={`${event.method} · ${formatShortDate(event.received_on)} · UTR ${event.utr}`}
       onClose={onClose}
       onSubmit={() => (problem ? null : apply.mutate(undefined))}
@@ -163,7 +164,7 @@ export function ReviewDialog({
             onClick={() =>
               setInputs(
                 Object.fromEntries(
-                  oldestFirst(event.amount_paise, invoices).map((a) => [
+                  oldestFirst(unapplied, invoices).map((a) => [
                     a.invoice_id,
                     { cash: fromPaise(a.amount_paise), tds: "" },
                   ]),
@@ -244,7 +245,7 @@ export function ReverseDialog({ event, onClose }: { event: MoneyEvent; onClose: 
   );
   return (
     <Shell
-      title={`Reverse ${rupees(event.amount_paise)}?`}
+      title={`Reverse ${rupees(event.applied_paise)}?`}
       description="The invoices reopen with their old balances and reminders start again."
       onClose={onClose}
       onSubmit={() => reverse.mutate(undefined)}

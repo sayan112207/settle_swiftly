@@ -9,8 +9,8 @@ import { featureRequest, featureWrite, mockDelay } from "@/lib/services/feature-
 import { sampleQueue } from "@/lib/services/payment-queue.mocks";
 
 /**
- * Client access to the payment matching queue. The API does not exist yet, so
- * a live build reports "not available" and the Payments page keeps its old view.
+ * Client access to the payment matching queue. Where the API isn't deployed,
+ * the Payments page keeps its old view.
  */
 
 const SOON = "Payment matching is coming soon.";
@@ -55,6 +55,7 @@ export function applyPayment(eventId: string, accountId: string, allocations: Al
     event.account_id = accountId;
     event.account_name = mock().accounts.find((a) => a.account_id === accountId)?.name ?? null;
     event.status = "applied";
+    event.applied_paise = event.amount_paise;
     event.applied = allocations;
     event.suggested = [];
     const left = event.amount_paise - allocations.reduce((sum, a) => sum + a.amount_paise, 0);
@@ -73,6 +74,7 @@ export function reversePayment(eventId: string, booksAcknowledged: boolean) {
     }
     event.status = "review";
     event.applied = [];
+    event.applied_paise = 0;
     event.in_books = false;
     event.reason = "Reversed. Apply it again or keep it on account.";
   });
@@ -92,6 +94,16 @@ export type ManualPayment = {
   utr: string;
 };
 
+/** `POST /payments/{eventId}/keep` */
+export function keepPayment(eventId: string) {
+  return post(`/payments/${eventId}/keep`, {}, () => {
+    const event = find(eventId);
+    event.status = "on_account";
+    event.suggested = [];
+    event.reason = "Kept on account.";
+  });
+}
+
 /** `POST /payments` — money typed in from a bank statement. */
 export function addPayment(input: ManualPayment) {
   return post("/payments", input, () => {
@@ -99,6 +111,7 @@ export function addPayment(input: ManualPayment) {
     mock().events.unshift({
       ...input,
       id: `m${mock().events.length + 1}`,
+      applied_paise: 0,
       account_name: account?.name ?? null,
       method: "Added by hand",
       narration: "",

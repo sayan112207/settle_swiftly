@@ -51,6 +51,8 @@ import { Route as ApiV1InternalAdvocateInvitesRouteImport } from './routes/api/v
 import { Route as ApiV1LegalAdvocatesRouteImport } from './routes/api/v1/legal/advocates'
 import { Route as ApiV1LegalEligibleRouteImport } from './routes/api/v1/legal/eligible'
 import { Route as ApiV1OutboxIndexRouteImport } from './routes/api/v1/outbox/index'
+import { Route as ApiV1PaymentsIndexRouteImport } from './routes/api/v1/payments/index'
+import { Route as ApiV1PaymentsQueueRouteImport } from './routes/api/v1/payments/queue'
 import { Route as AppLegalMattersIndexRouteImport } from './routes/app/legal.matters.index'
 import { Route as AppLegalMattersMatterIdRouteImport } from './routes/app/legal.matters.$matterId'
 import { Route as ApiV1AccountsAccountIdIndexRouteImport } from './routes/api/v1/accounts/$accountId/index'
@@ -85,33 +87,37 @@ import { Route as ApiV1InternalChasePlanRouteImport } from './routes/api/v1/inte
 import { Route as ApiV1InternalChaseSendRouteImport } from './routes/api/v1/internal/chase/send'
 import { Route as ApiV1InternalEmailPollRouteImport } from './routes/api/v1/internal/email/poll'
 import { Route as ApiV1InternalLegalPurgeRouteImport } from './routes/api/v1/internal/legal/purge'
-import { Route as ApiV1LegalMattersIndexRouteImport } from './routes/api/v1/legal/matters/index'
 import { Route as ApiV1InternalQuickbooksSyncRouteImport } from './routes/api/v1/internal/quickbooks/sync'
 import { Route as ApiV1InternalTallyAuthenticateRouteImport } from './routes/api/v1/internal/tally/authenticate'
 import { Route as ApiV1InternalTallyStatusRouteImport } from './routes/api/v1/internal/tally/status'
 import { Route as ApiV1InternalTallySyncRouteImport } from './routes/api/v1/internal/tally/sync'
 import { Route as ApiV1InternalZohoSyncRouteImport } from './routes/api/v1/internal/zoho/sync'
+import { Route as ApiV1LegalMattersIndexRouteImport } from './routes/api/v1/legal/matters/index'
+import { Route as ApiV1PaymentsEventIdApplyRouteImport } from './routes/api/v1/payments/$eventId/apply'
+import { Route as ApiV1PaymentsEventIdDismissRouteImport } from './routes/api/v1/payments/$eventId/dismiss'
+import { Route as ApiV1PaymentsEventIdKeepRouteImport } from './routes/api/v1/payments/$eventId/keep'
+import { Route as ApiV1PaymentsEventIdReverseRouteImport } from './routes/api/v1/payments/$eventId/reverse'
 import { Route as ApiV1AccountsAccountIdContactsIndexRouteImport } from './routes/api/v1/accounts/$accountId/contacts/index'
 import { Route as ApiV1AccountsAccountIdContactsContactIdRouteImport } from './routes/api/v1/accounts/$accountId/contacts/$contactId'
 import { Route as ApiV1AdvocateMattersMatterIdIndexRouteImport } from './routes/api/v1/advocate/matters/$matterId/index'
 import { Route as ApiV1AdvocateMattersMatterIdExtendChatRouteImport } from './routes/api/v1/advocate/matters/$matterId/extend-chat'
-import { Route as ApiV1LegalMattersMatterIdIndexRouteImport } from './routes/api/v1/legal/matters/$matterId/index'
 import { Route as ApiV1IntegrationsQuickbooksWritesIndexRouteImport } from './routes/api/v1/integrations/quickbooks/writes/index'
 import { Route as ApiV1IntegrationsTallyWritesIndexRouteImport } from './routes/api/v1/integrations/tally/writes/index'
 import { Route as ApiV1IntegrationsZohoWritesIndexRouteImport } from './routes/api/v1/integrations/zoho/writes/index'
+import { Route as ApiV1LegalMattersMatterIdIndexRouteImport } from './routes/api/v1/legal/matters/$matterId/index'
 import { Route as ApiV1OutboxAlertsAlertIdDismissRouteImport } from './routes/api/v1/outbox/alerts/$alertId/dismiss'
 import { Route as ApiV1OutboxRemindersReminderIdCancelRouteImport } from './routes/api/v1/outbox/reminders/$reminderId/cancel'
 import { Route as ApiV1AdvocateMattersMatterIdAttachmentsIndexRouteImport } from './routes/api/v1/advocate/matters/$matterId/attachments/index'
 import { Route as ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRouteImport } from './routes/api/v1/advocate/matters/$matterId/attachments/$documentId'
 import { Route as ApiV1AdvocateMattersMatterIdMessagesIndexRouteImport } from './routes/api/v1/advocate/matters/$matterId/messages/index'
+import { Route as ApiV1IntegrationsQuickbooksWritesWriteIdApproveRouteImport } from './routes/api/v1/integrations/quickbooks/writes/$writeId/approve'
+import { Route as ApiV1IntegrationsTallyWritesWriteIdApproveRouteImport } from './routes/api/v1/integrations/tally/writes/$writeId/approve'
+import { Route as ApiV1IntegrationsZohoWritesWriteIdApproveRouteImport } from './routes/api/v1/integrations/zoho/writes/$writeId/approve'
 import { Route as ApiV1LegalMattersMatterIdAttachmentsIndexRouteImport } from './routes/api/v1/legal/matters/$matterId/attachments/index'
 import { Route as ApiV1LegalMattersMatterIdAttachmentsDocumentIdRouteImport } from './routes/api/v1/legal/matters/$matterId/attachments/$documentId'
 import { Route as ApiV1LegalMattersMatterIdMessagesIndexRouteImport } from './routes/api/v1/legal/matters/$matterId/messages/index'
 import { Route as ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRouteImport } from './routes/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw'
 import { Route as ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRouteImport } from './routes/api/v1/legal/matters/$matterId/messages/$entryId/withdraw'
-import { Route as ApiV1IntegrationsQuickbooksWritesWriteIdApproveRouteImport } from './routes/api/v1/integrations/quickbooks/writes/$writeId/approve'
-import { Route as ApiV1IntegrationsTallyWritesWriteIdApproveRouteImport } from './routes/api/v1/integrations/tally/writes/$writeId/approve'
-import { Route as ApiV1IntegrationsZohoWritesWriteIdApproveRouteImport } from './routes/api/v1/integrations/zoho/writes/$writeId/approve'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -325,6 +331,16 @@ const ApiV1OutboxIndexRoute = ApiV1OutboxIndexRouteImport.update({
   path: '/api/v1/outbox/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1PaymentsIndexRoute = ApiV1PaymentsIndexRouteImport.update({
+  id: '/api/v1/payments/',
+  path: '/api/v1/payments/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1PaymentsQueueRoute = ApiV1PaymentsQueueRouteImport.update({
+  id: '/api/v1/payments/queue',
+  path: '/api/v1/payments/queue',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppLegalMattersIndexRoute = AppLegalMattersIndexRouteImport.update({
   id: '/matters/',
   path: '/matters/',
@@ -523,11 +539,6 @@ const ApiV1InternalLegalPurgeRoute = ApiV1InternalLegalPurgeRouteImport.update({
   path: '/api/v1/internal/legal/purge',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiV1LegalMattersIndexRoute = ApiV1LegalMattersIndexRouteImport.update({
-  id: '/api/v1/legal/matters/',
-  path: '/api/v1/legal/matters/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiV1InternalQuickbooksSyncRoute =
   ApiV1InternalQuickbooksSyncRouteImport.update({
     id: '/api/v1/internal/quickbooks/sync',
@@ -556,6 +567,35 @@ const ApiV1InternalZohoSyncRoute = ApiV1InternalZohoSyncRouteImport.update({
   path: '/api/v1/internal/zoho/sync',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1LegalMattersIndexRoute = ApiV1LegalMattersIndexRouteImport.update({
+  id: '/api/v1/legal/matters/',
+  path: '/api/v1/legal/matters/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1PaymentsEventIdApplyRoute =
+  ApiV1PaymentsEventIdApplyRouteImport.update({
+    id: '/api/v1/payments/$eventId/apply',
+    path: '/api/v1/payments/$eventId/apply',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1PaymentsEventIdDismissRoute =
+  ApiV1PaymentsEventIdDismissRouteImport.update({
+    id: '/api/v1/payments/$eventId/dismiss',
+    path: '/api/v1/payments/$eventId/dismiss',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1PaymentsEventIdKeepRoute =
+  ApiV1PaymentsEventIdKeepRouteImport.update({
+    id: '/api/v1/payments/$eventId/keep',
+    path: '/api/v1/payments/$eventId/keep',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1PaymentsEventIdReverseRoute =
+  ApiV1PaymentsEventIdReverseRouteImport.update({
+    id: '/api/v1/payments/$eventId/reverse',
+    path: '/api/v1/payments/$eventId/reverse',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1AccountsAccountIdContactsIndexRoute =
   ApiV1AccountsAccountIdContactsIndexRouteImport.update({
     id: '/api/v1/accounts/$accountId/contacts/',
@@ -580,12 +620,6 @@ const ApiV1AdvocateMattersMatterIdExtendChatRoute =
     path: '/api/v1/advocate/matters/$matterId/extend-chat',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiV1LegalMattersMatterIdIndexRoute =
-  ApiV1LegalMattersMatterIdIndexRouteImport.update({
-    id: '/api/v1/legal/matters/$matterId/',
-    path: '/api/v1/legal/matters/$matterId/',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiV1IntegrationsQuickbooksWritesIndexRoute =
   ApiV1IntegrationsQuickbooksWritesIndexRouteImport.update({
     id: '/api/v1/integrations/quickbooks/writes/',
@@ -602,6 +636,12 @@ const ApiV1IntegrationsZohoWritesIndexRoute =
   ApiV1IntegrationsZohoWritesIndexRouteImport.update({
     id: '/api/v1/integrations/zoho/writes/',
     path: '/api/v1/integrations/zoho/writes/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1LegalMattersMatterIdIndexRoute =
+  ApiV1LegalMattersMatterIdIndexRouteImport.update({
+    id: '/api/v1/legal/matters/$matterId/',
+    path: '/api/v1/legal/matters/$matterId/',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiV1OutboxAlertsAlertIdDismissRoute =
@@ -634,6 +674,24 @@ const ApiV1AdvocateMattersMatterIdMessagesIndexRoute =
     path: '/api/v1/advocate/matters/$matterId/messages/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute =
+  ApiV1IntegrationsQuickbooksWritesWriteIdApproveRouteImport.update({
+    id: '/api/v1/integrations/quickbooks/writes/$writeId/approve',
+    path: '/api/v1/integrations/quickbooks/writes/$writeId/approve',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1IntegrationsTallyWritesWriteIdApproveRoute =
+  ApiV1IntegrationsTallyWritesWriteIdApproveRouteImport.update({
+    id: '/api/v1/integrations/tally/writes/$writeId/approve',
+    path: '/api/v1/integrations/tally/writes/$writeId/approve',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiV1IntegrationsZohoWritesWriteIdApproveRoute =
+  ApiV1IntegrationsZohoWritesWriteIdApproveRouteImport.update({
+    id: '/api/v1/integrations/zoho/writes/$writeId/approve',
+    path: '/api/v1/integrations/zoho/writes/$writeId/approve',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1LegalMattersMatterIdAttachmentsIndexRoute =
   ApiV1LegalMattersMatterIdAttachmentsIndexRouteImport.update({
     id: '/api/v1/legal/matters/$matterId/attachments/',
@@ -662,24 +720,6 @@ const ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRoute =
   ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRouteImport.update({
     id: '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw',
     path: '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute =
-  ApiV1IntegrationsQuickbooksWritesWriteIdApproveRouteImport.update({
-    id: '/api/v1/integrations/quickbooks/writes/$writeId/approve',
-    path: '/api/v1/integrations/quickbooks/writes/$writeId/approve',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiV1IntegrationsTallyWritesWriteIdApproveRoute =
-  ApiV1IntegrationsTallyWritesWriteIdApproveRouteImport.update({
-    id: '/api/v1/integrations/tally/writes/$writeId/approve',
-    path: '/api/v1/integrations/tally/writes/$writeId/approve',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiV1IntegrationsZohoWritesWriteIdApproveRoute =
-  ApiV1IntegrationsZohoWritesWriteIdApproveRouteImport.update({
-    id: '/api/v1/integrations/zoho/writes/$writeId/approve',
-    path: '/api/v1/integrations/zoho/writes/$writeId/approve',
     getParentRoute: () => rootRouteImport,
   } as any)
 
@@ -724,9 +764,11 @@ export interface FileRoutesByFullPath {
   '/api/v1/internal/advocate-invites': typeof ApiV1InternalAdvocateInvitesRoute
   '/api/v1/legal/advocates': typeof ApiV1LegalAdvocatesRoute
   '/api/v1/legal/eligible': typeof ApiV1LegalEligibleRoute
+  '/api/v1/payments/queue': typeof ApiV1PaymentsQueueRoute
   '/app/legal/matters/$matterId': typeof AppLegalMattersMatterIdRoute
   '/api/v1/accounts/': typeof ApiV1AccountsIndexRoute
   '/api/v1/outbox/': typeof ApiV1OutboxIndexRoute
+  '/api/v1/payments/': typeof ApiV1PaymentsIndexRoute
   '/app/legal/matters/': typeof AppLegalMattersIndexRoute
   '/api/v1/accounts/$accountId/activity': typeof ApiV1AccountsAccountIdActivityRoute
   '/api/v1/accounts/$accountId/archive': typeof ApiV1AccountsAccountIdArchiveRoute
@@ -759,21 +801,31 @@ export interface FileRoutesByFullPath {
   '/api/v1/internal/tally/status': typeof ApiV1InternalTallyStatusRoute
   '/api/v1/internal/tally/sync': typeof ApiV1InternalTallySyncRoute
   '/api/v1/internal/zoho/sync': typeof ApiV1InternalZohoSyncRoute
+  '/api/v1/payments/$eventId/apply': typeof ApiV1PaymentsEventIdApplyRoute
+  '/api/v1/payments/$eventId/dismiss': typeof ApiV1PaymentsEventIdDismissRoute
+  '/api/v1/payments/$eventId/keep': typeof ApiV1PaymentsEventIdKeepRoute
+  '/api/v1/payments/$eventId/reverse': typeof ApiV1PaymentsEventIdReverseRoute
   '/api/v1/accounts/$accountId/': typeof ApiV1AccountsAccountIdIndexRoute
   '/api/v1/advocate-invites/$token/': typeof ApiV1AdvocateInvitesTokenIndexRoute
   '/api/v1/advocate/matters/': typeof ApiV1AdvocateMattersIndexRoute
-  '/api/v1/legal/matters/': typeof ApiV1LegalMattersIndexRoute
   '/api/v1/integrations/quickbooks/': typeof ApiV1IntegrationsQuickbooksIndexRoute
   '/api/v1/integrations/tally/': typeof ApiV1IntegrationsTallyIndexRoute
   '/api/v1/integrations/zoho/': typeof ApiV1IntegrationsZohoIndexRoute
+  '/api/v1/legal/matters/': typeof ApiV1LegalMattersIndexRoute
   '/api/v1/accounts/$accountId/contacts/$contactId': typeof ApiV1AccountsAccountIdContactsContactIdRoute
   '/api/v1/advocate/matters/$matterId/extend-chat': typeof ApiV1AdvocateMattersMatterIdExtendChatRoute
   '/api/v1/outbox/alerts/$alertId/dismiss': typeof ApiV1OutboxAlertsAlertIdDismissRoute
   '/api/v1/outbox/reminders/$reminderId/cancel': typeof ApiV1OutboxRemindersReminderIdCancelRoute
   '/api/v1/accounts/$accountId/contacts/': typeof ApiV1AccountsAccountIdContactsIndexRoute
   '/api/v1/advocate/matters/$matterId/': typeof ApiV1AdvocateMattersMatterIdIndexRoute
+  '/api/v1/integrations/quickbooks/writes/': typeof ApiV1IntegrationsQuickbooksWritesIndexRoute
+  '/api/v1/integrations/tally/writes/': typeof ApiV1IntegrationsTallyWritesIndexRoute
+  '/api/v1/integrations/zoho/writes/': typeof ApiV1IntegrationsZohoWritesIndexRoute
   '/api/v1/legal/matters/$matterId/': typeof ApiV1LegalMattersMatterIdIndexRoute
   '/api/v1/advocate/matters/$matterId/attachments/$documentId': typeof ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute
+  '/api/v1/integrations/quickbooks/writes/$writeId/approve': typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute
+  '/api/v1/integrations/tally/writes/$writeId/approve': typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
+  '/api/v1/integrations/zoho/writes/$writeId/approve': typeof ApiV1IntegrationsZohoWritesWriteIdApproveRoute
   '/api/v1/legal/matters/$matterId/attachments/$documentId': typeof ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute
   '/api/v1/advocate/matters/$matterId/attachments/': typeof ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute
   '/api/v1/advocate/matters/$matterId/messages/': typeof ApiV1AdvocateMattersMatterIdMessagesIndexRoute
@@ -781,12 +833,6 @@ export interface FileRoutesByFullPath {
   '/api/v1/legal/matters/$matterId/messages/': typeof ApiV1LegalMattersMatterIdMessagesIndexRoute
   '/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw': typeof ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRoute
   '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw': typeof ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRoute
-  '/api/v1/integrations/quickbooks/writes/': typeof ApiV1IntegrationsQuickbooksWritesIndexRoute
-  '/api/v1/integrations/tally/writes/': typeof ApiV1IntegrationsTallyWritesIndexRoute
-  '/api/v1/integrations/zoho/writes/': typeof ApiV1IntegrationsZohoWritesIndexRoute
-  '/api/v1/integrations/quickbooks/writes/$writeId/approve': typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute
-  '/api/v1/integrations/tally/writes/$writeId/approve': typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
-  '/api/v1/integrations/zoho/writes/$writeId/approve': typeof ApiV1IntegrationsZohoWritesWriteIdApproveRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -825,9 +871,11 @@ export interface FileRoutesByTo {
   '/api/v1/internal/advocate-invites': typeof ApiV1InternalAdvocateInvitesRoute
   '/api/v1/legal/advocates': typeof ApiV1LegalAdvocatesRoute
   '/api/v1/legal/eligible': typeof ApiV1LegalEligibleRoute
+  '/api/v1/payments/queue': typeof ApiV1PaymentsQueueRoute
   '/app/legal/matters/$matterId': typeof AppLegalMattersMatterIdRoute
   '/api/v1/accounts': typeof ApiV1AccountsIndexRoute
   '/api/v1/outbox': typeof ApiV1OutboxIndexRoute
+  '/api/v1/payments': typeof ApiV1PaymentsIndexRoute
   '/app/legal/matters': typeof AppLegalMattersIndexRoute
   '/api/v1/accounts/$accountId/activity': typeof ApiV1AccountsAccountIdActivityRoute
   '/api/v1/accounts/$accountId/archive': typeof ApiV1AccountsAccountIdArchiveRoute
@@ -860,21 +908,31 @@ export interface FileRoutesByTo {
   '/api/v1/internal/tally/status': typeof ApiV1InternalTallyStatusRoute
   '/api/v1/internal/tally/sync': typeof ApiV1InternalTallySyncRoute
   '/api/v1/internal/zoho/sync': typeof ApiV1InternalZohoSyncRoute
+  '/api/v1/payments/$eventId/apply': typeof ApiV1PaymentsEventIdApplyRoute
+  '/api/v1/payments/$eventId/dismiss': typeof ApiV1PaymentsEventIdDismissRoute
+  '/api/v1/payments/$eventId/keep': typeof ApiV1PaymentsEventIdKeepRoute
+  '/api/v1/payments/$eventId/reverse': typeof ApiV1PaymentsEventIdReverseRoute
   '/api/v1/accounts/$accountId': typeof ApiV1AccountsAccountIdIndexRoute
   '/api/v1/advocate-invites/$token': typeof ApiV1AdvocateInvitesTokenIndexRoute
   '/api/v1/advocate/matters': typeof ApiV1AdvocateMattersIndexRoute
-  '/api/v1/legal/matters': typeof ApiV1LegalMattersIndexRoute
   '/api/v1/integrations/quickbooks': typeof ApiV1IntegrationsQuickbooksIndexRoute
   '/api/v1/integrations/tally': typeof ApiV1IntegrationsTallyIndexRoute
   '/api/v1/integrations/zoho': typeof ApiV1IntegrationsZohoIndexRoute
+  '/api/v1/legal/matters': typeof ApiV1LegalMattersIndexRoute
   '/api/v1/accounts/$accountId/contacts/$contactId': typeof ApiV1AccountsAccountIdContactsContactIdRoute
   '/api/v1/advocate/matters/$matterId/extend-chat': typeof ApiV1AdvocateMattersMatterIdExtendChatRoute
   '/api/v1/outbox/alerts/$alertId/dismiss': typeof ApiV1OutboxAlertsAlertIdDismissRoute
   '/api/v1/outbox/reminders/$reminderId/cancel': typeof ApiV1OutboxRemindersReminderIdCancelRoute
   '/api/v1/accounts/$accountId/contacts': typeof ApiV1AccountsAccountIdContactsIndexRoute
   '/api/v1/advocate/matters/$matterId': typeof ApiV1AdvocateMattersMatterIdIndexRoute
+  '/api/v1/integrations/quickbooks/writes': typeof ApiV1IntegrationsQuickbooksWritesIndexRoute
+  '/api/v1/integrations/tally/writes': typeof ApiV1IntegrationsTallyWritesIndexRoute
+  '/api/v1/integrations/zoho/writes': typeof ApiV1IntegrationsZohoWritesIndexRoute
   '/api/v1/legal/matters/$matterId': typeof ApiV1LegalMattersMatterIdIndexRoute
   '/api/v1/advocate/matters/$matterId/attachments/$documentId': typeof ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute
+  '/api/v1/integrations/quickbooks/writes/$writeId/approve': typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute
+  '/api/v1/integrations/tally/writes/$writeId/approve': typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
+  '/api/v1/integrations/zoho/writes/$writeId/approve': typeof ApiV1IntegrationsZohoWritesWriteIdApproveRoute
   '/api/v1/legal/matters/$matterId/attachments/$documentId': typeof ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute
   '/api/v1/advocate/matters/$matterId/attachments': typeof ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute
   '/api/v1/advocate/matters/$matterId/messages': typeof ApiV1AdvocateMattersMatterIdMessagesIndexRoute
@@ -882,12 +940,6 @@ export interface FileRoutesByTo {
   '/api/v1/legal/matters/$matterId/messages': typeof ApiV1LegalMattersMatterIdMessagesIndexRoute
   '/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw': typeof ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRoute
   '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw': typeof ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRoute
-  '/api/v1/integrations/quickbooks/writes': typeof ApiV1IntegrationsQuickbooksWritesIndexRoute
-  '/api/v1/integrations/tally/writes': typeof ApiV1IntegrationsTallyWritesIndexRoute
-  '/api/v1/integrations/zoho/writes': typeof ApiV1IntegrationsZohoWritesIndexRoute
-  '/api/v1/integrations/quickbooks/writes/$writeId/approve': typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute
-  '/api/v1/integrations/tally/writes/$writeId/approve': typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
-  '/api/v1/integrations/zoho/writes/$writeId/approve': typeof ApiV1IntegrationsZohoWritesWriteIdApproveRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -931,9 +983,11 @@ export interface FileRoutesById {
   '/api/v1/internal/advocate-invites': typeof ApiV1InternalAdvocateInvitesRoute
   '/api/v1/legal/advocates': typeof ApiV1LegalAdvocatesRoute
   '/api/v1/legal/eligible': typeof ApiV1LegalEligibleRoute
+  '/api/v1/payments/queue': typeof ApiV1PaymentsQueueRoute
   '/app/legal/matters/$matterId': typeof AppLegalMattersMatterIdRoute
   '/api/v1/accounts/': typeof ApiV1AccountsIndexRoute
   '/api/v1/outbox/': typeof ApiV1OutboxIndexRoute
+  '/api/v1/payments/': typeof ApiV1PaymentsIndexRoute
   '/app/legal/matters/': typeof AppLegalMattersIndexRoute
   '/api/v1/accounts/$accountId/activity': typeof ApiV1AccountsAccountIdActivityRoute
   '/api/v1/accounts/$accountId/archive': typeof ApiV1AccountsAccountIdArchiveRoute
@@ -966,21 +1020,31 @@ export interface FileRoutesById {
   '/api/v1/internal/tally/status': typeof ApiV1InternalTallyStatusRoute
   '/api/v1/internal/tally/sync': typeof ApiV1InternalTallySyncRoute
   '/api/v1/internal/zoho/sync': typeof ApiV1InternalZohoSyncRoute
+  '/api/v1/payments/$eventId/apply': typeof ApiV1PaymentsEventIdApplyRoute
+  '/api/v1/payments/$eventId/dismiss': typeof ApiV1PaymentsEventIdDismissRoute
+  '/api/v1/payments/$eventId/keep': typeof ApiV1PaymentsEventIdKeepRoute
+  '/api/v1/payments/$eventId/reverse': typeof ApiV1PaymentsEventIdReverseRoute
   '/api/v1/accounts/$accountId/': typeof ApiV1AccountsAccountIdIndexRoute
   '/api/v1/advocate-invites/$token/': typeof ApiV1AdvocateInvitesTokenIndexRoute
   '/api/v1/advocate/matters/': typeof ApiV1AdvocateMattersIndexRoute
-  '/api/v1/legal/matters/': typeof ApiV1LegalMattersIndexRoute
   '/api/v1/integrations/quickbooks/': typeof ApiV1IntegrationsQuickbooksIndexRoute
   '/api/v1/integrations/tally/': typeof ApiV1IntegrationsTallyIndexRoute
   '/api/v1/integrations/zoho/': typeof ApiV1IntegrationsZohoIndexRoute
+  '/api/v1/legal/matters/': typeof ApiV1LegalMattersIndexRoute
   '/api/v1/accounts/$accountId/contacts/$contactId': typeof ApiV1AccountsAccountIdContactsContactIdRoute
   '/api/v1/advocate/matters/$matterId/extend-chat': typeof ApiV1AdvocateMattersMatterIdExtendChatRoute
   '/api/v1/outbox/alerts/$alertId/dismiss': typeof ApiV1OutboxAlertsAlertIdDismissRoute
   '/api/v1/outbox/reminders/$reminderId/cancel': typeof ApiV1OutboxRemindersReminderIdCancelRoute
   '/api/v1/accounts/$accountId/contacts/': typeof ApiV1AccountsAccountIdContactsIndexRoute
   '/api/v1/advocate/matters/$matterId/': typeof ApiV1AdvocateMattersMatterIdIndexRoute
+  '/api/v1/integrations/quickbooks/writes/': typeof ApiV1IntegrationsQuickbooksWritesIndexRoute
+  '/api/v1/integrations/tally/writes/': typeof ApiV1IntegrationsTallyWritesIndexRoute
+  '/api/v1/integrations/zoho/writes/': typeof ApiV1IntegrationsZohoWritesIndexRoute
   '/api/v1/legal/matters/$matterId/': typeof ApiV1LegalMattersMatterIdIndexRoute
   '/api/v1/advocate/matters/$matterId/attachments/$documentId': typeof ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute
+  '/api/v1/integrations/quickbooks/writes/$writeId/approve': typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute
+  '/api/v1/integrations/tally/writes/$writeId/approve': typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
+  '/api/v1/integrations/zoho/writes/$writeId/approve': typeof ApiV1IntegrationsZohoWritesWriteIdApproveRoute
   '/api/v1/legal/matters/$matterId/attachments/$documentId': typeof ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute
   '/api/v1/advocate/matters/$matterId/attachments/': typeof ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute
   '/api/v1/advocate/matters/$matterId/messages/': typeof ApiV1AdvocateMattersMatterIdMessagesIndexRoute
@@ -988,12 +1052,6 @@ export interface FileRoutesById {
   '/api/v1/legal/matters/$matterId/messages/': typeof ApiV1LegalMattersMatterIdMessagesIndexRoute
   '/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw': typeof ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRoute
   '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw': typeof ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRoute
-  '/api/v1/integrations/quickbooks/writes/': typeof ApiV1IntegrationsQuickbooksWritesIndexRoute
-  '/api/v1/integrations/tally/writes/': typeof ApiV1IntegrationsTallyWritesIndexRoute
-  '/api/v1/integrations/zoho/writes/': typeof ApiV1IntegrationsZohoWritesIndexRoute
-  '/api/v1/integrations/quickbooks/writes/$writeId/approve': typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute
-  '/api/v1/integrations/tally/writes/$writeId/approve': typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
-  '/api/v1/integrations/zoho/writes/$writeId/approve': typeof ApiV1IntegrationsZohoWritesWriteIdApproveRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1038,9 +1096,11 @@ export interface FileRouteTypes {
     | '/api/v1/internal/advocate-invites'
     | '/api/v1/legal/advocates'
     | '/api/v1/legal/eligible'
+    | '/api/v1/payments/queue'
     | '/app/legal/matters/$matterId'
     | '/api/v1/accounts/'
     | '/api/v1/outbox/'
+    | '/api/v1/payments/'
     | '/app/legal/matters/'
     | '/api/v1/accounts/$accountId/activity'
     | '/api/v1/accounts/$accountId/archive'
@@ -1073,21 +1133,31 @@ export interface FileRouteTypes {
     | '/api/v1/internal/tally/status'
     | '/api/v1/internal/tally/sync'
     | '/api/v1/internal/zoho/sync'
+    | '/api/v1/payments/$eventId/apply'
+    | '/api/v1/payments/$eventId/dismiss'
+    | '/api/v1/payments/$eventId/keep'
+    | '/api/v1/payments/$eventId/reverse'
     | '/api/v1/accounts/$accountId/'
     | '/api/v1/advocate-invites/$token/'
     | '/api/v1/advocate/matters/'
-    | '/api/v1/legal/matters/'
     | '/api/v1/integrations/quickbooks/'
     | '/api/v1/integrations/tally/'
     | '/api/v1/integrations/zoho/'
+    | '/api/v1/legal/matters/'
     | '/api/v1/accounts/$accountId/contacts/$contactId'
     | '/api/v1/advocate/matters/$matterId/extend-chat'
     | '/api/v1/outbox/alerts/$alertId/dismiss'
     | '/api/v1/outbox/reminders/$reminderId/cancel'
     | '/api/v1/accounts/$accountId/contacts/'
     | '/api/v1/advocate/matters/$matterId/'
+    | '/api/v1/integrations/quickbooks/writes/'
+    | '/api/v1/integrations/tally/writes/'
+    | '/api/v1/integrations/zoho/writes/'
     | '/api/v1/legal/matters/$matterId/'
     | '/api/v1/advocate/matters/$matterId/attachments/$documentId'
+    | '/api/v1/integrations/quickbooks/writes/$writeId/approve'
+    | '/api/v1/integrations/tally/writes/$writeId/approve'
+    | '/api/v1/integrations/zoho/writes/$writeId/approve'
     | '/api/v1/legal/matters/$matterId/attachments/$documentId'
     | '/api/v1/advocate/matters/$matterId/attachments/'
     | '/api/v1/advocate/matters/$matterId/messages/'
@@ -1095,12 +1165,6 @@ export interface FileRouteTypes {
     | '/api/v1/legal/matters/$matterId/messages/'
     | '/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw'
     | '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw'
-    | '/api/v1/integrations/quickbooks/writes/'
-    | '/api/v1/integrations/tally/writes/'
-    | '/api/v1/integrations/zoho/writes/'
-    | '/api/v1/integrations/quickbooks/writes/$writeId/approve'
-    | '/api/v1/integrations/tally/writes/$writeId/approve'
-    | '/api/v1/integrations/zoho/writes/$writeId/approve'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -1139,9 +1203,11 @@ export interface FileRouteTypes {
     | '/api/v1/internal/advocate-invites'
     | '/api/v1/legal/advocates'
     | '/api/v1/legal/eligible'
+    | '/api/v1/payments/queue'
     | '/app/legal/matters/$matterId'
     | '/api/v1/accounts'
     | '/api/v1/outbox'
+    | '/api/v1/payments'
     | '/app/legal/matters'
     | '/api/v1/accounts/$accountId/activity'
     | '/api/v1/accounts/$accountId/archive'
@@ -1174,21 +1240,31 @@ export interface FileRouteTypes {
     | '/api/v1/internal/tally/status'
     | '/api/v1/internal/tally/sync'
     | '/api/v1/internal/zoho/sync'
+    | '/api/v1/payments/$eventId/apply'
+    | '/api/v1/payments/$eventId/dismiss'
+    | '/api/v1/payments/$eventId/keep'
+    | '/api/v1/payments/$eventId/reverse'
     | '/api/v1/accounts/$accountId'
     | '/api/v1/advocate-invites/$token'
     | '/api/v1/advocate/matters'
-    | '/api/v1/legal/matters'
     | '/api/v1/integrations/quickbooks'
     | '/api/v1/integrations/tally'
     | '/api/v1/integrations/zoho'
+    | '/api/v1/legal/matters'
     | '/api/v1/accounts/$accountId/contacts/$contactId'
     | '/api/v1/advocate/matters/$matterId/extend-chat'
     | '/api/v1/outbox/alerts/$alertId/dismiss'
     | '/api/v1/outbox/reminders/$reminderId/cancel'
     | '/api/v1/accounts/$accountId/contacts'
     | '/api/v1/advocate/matters/$matterId'
+    | '/api/v1/integrations/quickbooks/writes'
+    | '/api/v1/integrations/tally/writes'
+    | '/api/v1/integrations/zoho/writes'
     | '/api/v1/legal/matters/$matterId'
     | '/api/v1/advocate/matters/$matterId/attachments/$documentId'
+    | '/api/v1/integrations/quickbooks/writes/$writeId/approve'
+    | '/api/v1/integrations/tally/writes/$writeId/approve'
+    | '/api/v1/integrations/zoho/writes/$writeId/approve'
     | '/api/v1/legal/matters/$matterId/attachments/$documentId'
     | '/api/v1/advocate/matters/$matterId/attachments'
     | '/api/v1/advocate/matters/$matterId/messages'
@@ -1196,12 +1272,6 @@ export interface FileRouteTypes {
     | '/api/v1/legal/matters/$matterId/messages'
     | '/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw'
     | '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw'
-    | '/api/v1/integrations/quickbooks/writes'
-    | '/api/v1/integrations/tally/writes'
-    | '/api/v1/integrations/zoho/writes'
-    | '/api/v1/integrations/quickbooks/writes/$writeId/approve'
-    | '/api/v1/integrations/tally/writes/$writeId/approve'
-    | '/api/v1/integrations/zoho/writes/$writeId/approve'
   id:
     | '__root__'
     | '/'
@@ -1244,9 +1314,11 @@ export interface FileRouteTypes {
     | '/api/v1/internal/advocate-invites'
     | '/api/v1/legal/advocates'
     | '/api/v1/legal/eligible'
+    | '/api/v1/payments/queue'
     | '/app/legal/matters/$matterId'
     | '/api/v1/accounts/'
     | '/api/v1/outbox/'
+    | '/api/v1/payments/'
     | '/app/legal/matters/'
     | '/api/v1/accounts/$accountId/activity'
     | '/api/v1/accounts/$accountId/archive'
@@ -1279,21 +1351,31 @@ export interface FileRouteTypes {
     | '/api/v1/internal/tally/status'
     | '/api/v1/internal/tally/sync'
     | '/api/v1/internal/zoho/sync'
+    | '/api/v1/payments/$eventId/apply'
+    | '/api/v1/payments/$eventId/dismiss'
+    | '/api/v1/payments/$eventId/keep'
+    | '/api/v1/payments/$eventId/reverse'
     | '/api/v1/accounts/$accountId/'
     | '/api/v1/advocate-invites/$token/'
     | '/api/v1/advocate/matters/'
-    | '/api/v1/legal/matters/'
     | '/api/v1/integrations/quickbooks/'
     | '/api/v1/integrations/tally/'
     | '/api/v1/integrations/zoho/'
+    | '/api/v1/legal/matters/'
     | '/api/v1/accounts/$accountId/contacts/$contactId'
     | '/api/v1/advocate/matters/$matterId/extend-chat'
     | '/api/v1/outbox/alerts/$alertId/dismiss'
     | '/api/v1/outbox/reminders/$reminderId/cancel'
     | '/api/v1/accounts/$accountId/contacts/'
     | '/api/v1/advocate/matters/$matterId/'
+    | '/api/v1/integrations/quickbooks/writes/'
+    | '/api/v1/integrations/tally/writes/'
+    | '/api/v1/integrations/zoho/writes/'
     | '/api/v1/legal/matters/$matterId/'
     | '/api/v1/advocate/matters/$matterId/attachments/$documentId'
+    | '/api/v1/integrations/quickbooks/writes/$writeId/approve'
+    | '/api/v1/integrations/tally/writes/$writeId/approve'
+    | '/api/v1/integrations/zoho/writes/$writeId/approve'
     | '/api/v1/legal/matters/$matterId/attachments/$documentId'
     | '/api/v1/advocate/matters/$matterId/attachments/'
     | '/api/v1/advocate/matters/$matterId/messages/'
@@ -1301,12 +1383,6 @@ export interface FileRouteTypes {
     | '/api/v1/legal/matters/$matterId/messages/'
     | '/api/v1/advocate/matters/$matterId/messages/$entryId/withdraw'
     | '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw'
-    | '/api/v1/integrations/quickbooks/writes/'
-    | '/api/v1/integrations/tally/writes/'
-    | '/api/v1/integrations/zoho/writes/'
-    | '/api/v1/integrations/quickbooks/writes/$writeId/approve'
-    | '/api/v1/integrations/tally/writes/$writeId/approve'
-    | '/api/v1/integrations/zoho/writes/$writeId/approve'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1329,8 +1405,10 @@ export interface RootRouteChildren {
   ApiV1InternalAdvocateInvitesRoute: typeof ApiV1InternalAdvocateInvitesRoute
   ApiV1LegalAdvocatesRoute: typeof ApiV1LegalAdvocatesRoute
   ApiV1LegalEligibleRoute: typeof ApiV1LegalEligibleRoute
+  ApiV1PaymentsQueueRoute: typeof ApiV1PaymentsQueueRoute
   ApiV1AccountsIndexRoute: typeof ApiV1AccountsIndexRoute
   ApiV1OutboxIndexRoute: typeof ApiV1OutboxIndexRoute
+  ApiV1PaymentsIndexRoute: typeof ApiV1PaymentsIndexRoute
   ApiV1AccountsAccountIdActivityRoute: typeof ApiV1AccountsAccountIdActivityRoute
   ApiV1AccountsAccountIdArchiveRoute: typeof ApiV1AccountsAccountIdArchiveRoute
   ApiV1AccountsAccountIdChasingSettingsRoute: typeof ApiV1AccountsAccountIdChasingSettingsRoute
@@ -1362,21 +1440,31 @@ export interface RootRouteChildren {
   ApiV1InternalTallyStatusRoute: typeof ApiV1InternalTallyStatusRoute
   ApiV1InternalTallySyncRoute: typeof ApiV1InternalTallySyncRoute
   ApiV1InternalZohoSyncRoute: typeof ApiV1InternalZohoSyncRoute
+  ApiV1PaymentsEventIdApplyRoute: typeof ApiV1PaymentsEventIdApplyRoute
+  ApiV1PaymentsEventIdDismissRoute: typeof ApiV1PaymentsEventIdDismissRoute
+  ApiV1PaymentsEventIdKeepRoute: typeof ApiV1PaymentsEventIdKeepRoute
+  ApiV1PaymentsEventIdReverseRoute: typeof ApiV1PaymentsEventIdReverseRoute
   ApiV1AccountsAccountIdIndexRoute: typeof ApiV1AccountsAccountIdIndexRoute
   ApiV1AdvocateInvitesTokenIndexRoute: typeof ApiV1AdvocateInvitesTokenIndexRoute
   ApiV1AdvocateMattersIndexRoute: typeof ApiV1AdvocateMattersIndexRoute
-  ApiV1LegalMattersIndexRoute: typeof ApiV1LegalMattersIndexRoute
   ApiV1IntegrationsQuickbooksIndexRoute: typeof ApiV1IntegrationsQuickbooksIndexRoute
   ApiV1IntegrationsTallyIndexRoute: typeof ApiV1IntegrationsTallyIndexRoute
   ApiV1IntegrationsZohoIndexRoute: typeof ApiV1IntegrationsZohoIndexRoute
+  ApiV1LegalMattersIndexRoute: typeof ApiV1LegalMattersIndexRoute
   ApiV1AccountsAccountIdContactsContactIdRoute: typeof ApiV1AccountsAccountIdContactsContactIdRoute
   ApiV1AdvocateMattersMatterIdExtendChatRoute: typeof ApiV1AdvocateMattersMatterIdExtendChatRoute
   ApiV1OutboxAlertsAlertIdDismissRoute: typeof ApiV1OutboxAlertsAlertIdDismissRoute
   ApiV1OutboxRemindersReminderIdCancelRoute: typeof ApiV1OutboxRemindersReminderIdCancelRoute
   ApiV1AccountsAccountIdContactsIndexRoute: typeof ApiV1AccountsAccountIdContactsIndexRoute
   ApiV1AdvocateMattersMatterIdIndexRoute: typeof ApiV1AdvocateMattersMatterIdIndexRoute
+  ApiV1IntegrationsQuickbooksWritesIndexRoute: typeof ApiV1IntegrationsQuickbooksWritesIndexRoute
+  ApiV1IntegrationsTallyWritesIndexRoute: typeof ApiV1IntegrationsTallyWritesIndexRoute
+  ApiV1IntegrationsZohoWritesIndexRoute: typeof ApiV1IntegrationsZohoWritesIndexRoute
   ApiV1LegalMattersMatterIdIndexRoute: typeof ApiV1LegalMattersMatterIdIndexRoute
   ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute: typeof ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute
+  ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute: typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute
+  ApiV1IntegrationsTallyWritesWriteIdApproveRoute: typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
+  ApiV1IntegrationsZohoWritesWriteIdApproveRoute: typeof ApiV1IntegrationsZohoWritesWriteIdApproveRoute
   ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute: typeof ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute
   ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute: typeof ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute
   ApiV1AdvocateMattersMatterIdMessagesIndexRoute: typeof ApiV1AdvocateMattersMatterIdMessagesIndexRoute
@@ -1384,12 +1472,6 @@ export interface RootRouteChildren {
   ApiV1LegalMattersMatterIdMessagesIndexRoute: typeof ApiV1LegalMattersMatterIdMessagesIndexRoute
   ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRoute: typeof ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRoute
   ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRoute: typeof ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRoute
-  ApiV1IntegrationsQuickbooksWritesIndexRoute: typeof ApiV1IntegrationsQuickbooksWritesIndexRoute
-  ApiV1IntegrationsTallyWritesIndexRoute: typeof ApiV1IntegrationsTallyWritesIndexRoute
-  ApiV1IntegrationsZohoWritesIndexRoute: typeof ApiV1IntegrationsZohoWritesIndexRoute
-  ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute: typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute
-  ApiV1IntegrationsTallyWritesWriteIdApproveRoute: typeof ApiV1IntegrationsTallyWritesWriteIdApproveRoute
-  ApiV1IntegrationsZohoWritesWriteIdApproveRoute: typeof ApiV1IntegrationsZohoWritesWriteIdApproveRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1688,6 +1770,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1OutboxIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/payments/': {
+      id: '/api/v1/payments/'
+      path: '/api/v1/payments'
+      fullPath: '/api/v1/payments/'
+      preLoaderRoute: typeof ApiV1PaymentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/payments/queue': {
+      id: '/api/v1/payments/queue'
+      path: '/api/v1/payments/queue'
+      fullPath: '/api/v1/payments/queue'
+      preLoaderRoute: typeof ApiV1PaymentsQueueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/legal/matters/': {
       id: '/app/legal/matters/'
       path: '/matters'
@@ -1926,13 +2022,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1InternalLegalPurgeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/v1/legal/matters/': {
-      id: '/api/v1/legal/matters/'
-      path: '/api/v1/legal/matters'
-      fullPath: '/api/v1/legal/matters/'
-      preLoaderRoute: typeof ApiV1LegalMattersIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/v1/internal/quickbooks/sync': {
       id: '/api/v1/internal/quickbooks/sync'
       path: '/api/v1/internal/quickbooks/sync'
@@ -1968,6 +2057,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1InternalZohoSyncRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/legal/matters/': {
+      id: '/api/v1/legal/matters/'
+      path: '/api/v1/legal/matters'
+      fullPath: '/api/v1/legal/matters/'
+      preLoaderRoute: typeof ApiV1LegalMattersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/payments/$eventId/apply': {
+      id: '/api/v1/payments/$eventId/apply'
+      path: '/api/v1/payments/$eventId/apply'
+      fullPath: '/api/v1/payments/$eventId/apply'
+      preLoaderRoute: typeof ApiV1PaymentsEventIdApplyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/payments/$eventId/dismiss': {
+      id: '/api/v1/payments/$eventId/dismiss'
+      path: '/api/v1/payments/$eventId/dismiss'
+      fullPath: '/api/v1/payments/$eventId/dismiss'
+      preLoaderRoute: typeof ApiV1PaymentsEventIdDismissRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/payments/$eventId/keep': {
+      id: '/api/v1/payments/$eventId/keep'
+      path: '/api/v1/payments/$eventId/keep'
+      fullPath: '/api/v1/payments/$eventId/keep'
+      preLoaderRoute: typeof ApiV1PaymentsEventIdKeepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/payments/$eventId/reverse': {
+      id: '/api/v1/payments/$eventId/reverse'
+      path: '/api/v1/payments/$eventId/reverse'
+      fullPath: '/api/v1/payments/$eventId/reverse'
+      preLoaderRoute: typeof ApiV1PaymentsEventIdReverseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/accounts/$accountId/contacts/': {
       id: '/api/v1/accounts/$accountId/contacts/'
       path: '/api/v1/accounts/$accountId/contacts'
@@ -1996,13 +2120,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AdvocateMattersMatterIdExtendChatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/v1/legal/matters/$matterId/': {
-      id: '/api/v1/legal/matters/$matterId/'
-      path: '/api/v1/legal/matters/$matterId'
-      fullPath: '/api/v1/legal/matters/$matterId/'
-      preLoaderRoute: typeof ApiV1LegalMattersMatterIdIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/v1/integrations/quickbooks/writes/': {
       id: '/api/v1/integrations/quickbooks/writes/'
       path: '/api/v1/integrations/quickbooks/writes'
@@ -2022,6 +2139,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/integrations/zoho/writes'
       fullPath: '/api/v1/integrations/zoho/writes/'
       preLoaderRoute: typeof ApiV1IntegrationsZohoWritesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/legal/matters/$matterId/': {
+      id: '/api/v1/legal/matters/$matterId/'
+      path: '/api/v1/legal/matters/$matterId'
+      fullPath: '/api/v1/legal/matters/$matterId/'
+      preLoaderRoute: typeof ApiV1LegalMattersMatterIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/outbox/alerts/$alertId/dismiss': {
@@ -2059,6 +2183,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AdvocateMattersMatterIdMessagesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/integrations/quickbooks/writes/$writeId/approve': {
+      id: '/api/v1/integrations/quickbooks/writes/$writeId/approve'
+      path: '/api/v1/integrations/quickbooks/writes/$writeId/approve'
+      fullPath: '/api/v1/integrations/quickbooks/writes/$writeId/approve'
+      preLoaderRoute: typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/integrations/tally/writes/$writeId/approve': {
+      id: '/api/v1/integrations/tally/writes/$writeId/approve'
+      path: '/api/v1/integrations/tally/writes/$writeId/approve'
+      fullPath: '/api/v1/integrations/tally/writes/$writeId/approve'
+      preLoaderRoute: typeof ApiV1IntegrationsTallyWritesWriteIdApproveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/integrations/zoho/writes/$writeId/approve': {
+      id: '/api/v1/integrations/zoho/writes/$writeId/approve'
+      path: '/api/v1/integrations/zoho/writes/$writeId/approve'
+      fullPath: '/api/v1/integrations/zoho/writes/$writeId/approve'
+      preLoaderRoute: typeof ApiV1IntegrationsZohoWritesWriteIdApproveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/legal/matters/$matterId/attachments/': {
       id: '/api/v1/legal/matters/$matterId/attachments/'
       path: '/api/v1/legal/matters/$matterId/attachments'
@@ -2092,27 +2237,6 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw'
       fullPath: '/api/v1/legal/matters/$matterId/messages/$entryId/withdraw'
       preLoaderRoute: typeof ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/v1/integrations/quickbooks/writes/$writeId/approve': {
-      id: '/api/v1/integrations/quickbooks/writes/$writeId/approve'
-      path: '/api/v1/integrations/quickbooks/writes/$writeId/approve'
-      fullPath: '/api/v1/integrations/quickbooks/writes/$writeId/approve'
-      preLoaderRoute: typeof ApiV1IntegrationsQuickbooksWritesWriteIdApproveRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/v1/integrations/tally/writes/$writeId/approve': {
-      id: '/api/v1/integrations/tally/writes/$writeId/approve'
-      path: '/api/v1/integrations/tally/writes/$writeId/approve'
-      fullPath: '/api/v1/integrations/tally/writes/$writeId/approve'
-      preLoaderRoute: typeof ApiV1IntegrationsTallyWritesWriteIdApproveRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/v1/integrations/zoho/writes/$writeId/approve': {
-      id: '/api/v1/integrations/zoho/writes/$writeId/approve'
-      path: '/api/v1/integrations/zoho/writes/$writeId/approve'
-      fullPath: '/api/v1/integrations/zoho/writes/$writeId/approve'
-      preLoaderRoute: typeof ApiV1IntegrationsZohoWritesWriteIdApproveRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -2222,8 +2346,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1InternalAdvocateInvitesRoute: ApiV1InternalAdvocateInvitesRoute,
   ApiV1LegalAdvocatesRoute: ApiV1LegalAdvocatesRoute,
   ApiV1LegalEligibleRoute: ApiV1LegalEligibleRoute,
+  ApiV1PaymentsQueueRoute: ApiV1PaymentsQueueRoute,
   ApiV1AccountsIndexRoute: ApiV1AccountsIndexRoute,
   ApiV1OutboxIndexRoute: ApiV1OutboxIndexRoute,
+  ApiV1PaymentsIndexRoute: ApiV1PaymentsIndexRoute,
   ApiV1AccountsAccountIdActivityRoute: ApiV1AccountsAccountIdActivityRoute,
   ApiV1AccountsAccountIdArchiveRoute: ApiV1AccountsAccountIdArchiveRoute,
   ApiV1AccountsAccountIdChasingSettingsRoute:
@@ -2263,13 +2389,17 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1InternalTallyStatusRoute: ApiV1InternalTallyStatusRoute,
   ApiV1InternalTallySyncRoute: ApiV1InternalTallySyncRoute,
   ApiV1InternalZohoSyncRoute: ApiV1InternalZohoSyncRoute,
+  ApiV1PaymentsEventIdApplyRoute: ApiV1PaymentsEventIdApplyRoute,
+  ApiV1PaymentsEventIdDismissRoute: ApiV1PaymentsEventIdDismissRoute,
+  ApiV1PaymentsEventIdKeepRoute: ApiV1PaymentsEventIdKeepRoute,
+  ApiV1PaymentsEventIdReverseRoute: ApiV1PaymentsEventIdReverseRoute,
   ApiV1AccountsAccountIdIndexRoute: ApiV1AccountsAccountIdIndexRoute,
   ApiV1AdvocateInvitesTokenIndexRoute: ApiV1AdvocateInvitesTokenIndexRoute,
   ApiV1AdvocateMattersIndexRoute: ApiV1AdvocateMattersIndexRoute,
-  ApiV1LegalMattersIndexRoute: ApiV1LegalMattersIndexRoute,
   ApiV1IntegrationsQuickbooksIndexRoute: ApiV1IntegrationsQuickbooksIndexRoute,
   ApiV1IntegrationsTallyIndexRoute: ApiV1IntegrationsTallyIndexRoute,
   ApiV1IntegrationsZohoIndexRoute: ApiV1IntegrationsZohoIndexRoute,
+  ApiV1LegalMattersIndexRoute: ApiV1LegalMattersIndexRoute,
   ApiV1AccountsAccountIdContactsContactIdRoute:
     ApiV1AccountsAccountIdContactsContactIdRoute,
   ApiV1AdvocateMattersMatterIdExtendChatRoute:
@@ -2281,9 +2411,20 @@ const rootRouteChildren: RootRouteChildren = {
     ApiV1AccountsAccountIdContactsIndexRoute,
   ApiV1AdvocateMattersMatterIdIndexRoute:
     ApiV1AdvocateMattersMatterIdIndexRoute,
+  ApiV1IntegrationsQuickbooksWritesIndexRoute:
+    ApiV1IntegrationsQuickbooksWritesIndexRoute,
+  ApiV1IntegrationsTallyWritesIndexRoute:
+    ApiV1IntegrationsTallyWritesIndexRoute,
+  ApiV1IntegrationsZohoWritesIndexRoute: ApiV1IntegrationsZohoWritesIndexRoute,
   ApiV1LegalMattersMatterIdIndexRoute: ApiV1LegalMattersMatterIdIndexRoute,
   ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute:
     ApiV1AdvocateMattersMatterIdAttachmentsDocumentIdRoute,
+  ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute:
+    ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute,
+  ApiV1IntegrationsTallyWritesWriteIdApproveRoute:
+    ApiV1IntegrationsTallyWritesWriteIdApproveRoute,
+  ApiV1IntegrationsZohoWritesWriteIdApproveRoute:
+    ApiV1IntegrationsZohoWritesWriteIdApproveRoute,
   ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute:
     ApiV1LegalMattersMatterIdAttachmentsDocumentIdRoute,
   ApiV1AdvocateMattersMatterIdAttachmentsIndexRoute:
@@ -2298,17 +2439,6 @@ const rootRouteChildren: RootRouteChildren = {
     ApiV1AdvocateMattersMatterIdMessagesEntryIdWithdrawRoute,
   ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRoute:
     ApiV1LegalMattersMatterIdMessagesEntryIdWithdrawRoute,
-  ApiV1IntegrationsQuickbooksWritesIndexRoute:
-    ApiV1IntegrationsQuickbooksWritesIndexRoute,
-  ApiV1IntegrationsTallyWritesIndexRoute:
-    ApiV1IntegrationsTallyWritesIndexRoute,
-  ApiV1IntegrationsZohoWritesIndexRoute: ApiV1IntegrationsZohoWritesIndexRoute,
-  ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute:
-    ApiV1IntegrationsQuickbooksWritesWriteIdApproveRoute,
-  ApiV1IntegrationsTallyWritesWriteIdApproveRoute:
-    ApiV1IntegrationsTallyWritesWriteIdApproveRoute,
-  ApiV1IntegrationsZohoWritesWriteIdApproveRoute:
-    ApiV1IntegrationsZohoWritesWriteIdApproveRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

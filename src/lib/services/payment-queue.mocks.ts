@@ -20,6 +20,7 @@ const event = (
   account_id: account?.[0] ?? null,
   account_name: account?.[1] ?? null,
   amount_paise,
+  applied_paise: status === "applied" ? amount_paise : 0,
   received_on: "2026-12-26",
   method: "NEFT",
   utr: `HDFCN52026${id.toUpperCase()}4471`,

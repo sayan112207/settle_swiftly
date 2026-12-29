@@ -11,7 +11,7 @@ import {
 } from "@/components/app/payments/PaymentDialogs";
 import { formatShortDate } from "@/lib/format";
 import type { MoneyEvent, PaymentQueue, QueueStatus } from "@/lib/schemas/payment-queue";
-import { applyPayment } from "@/lib/services/payment-queue";
+import { applyPayment, keepPayment } from "@/lib/services/payment-queue";
 
 const TABS: { id: QueueStatus; label: string; empty: string }[] = [
   { id: "confident", label: "Confident", empty: "No confident matches waiting." },
@@ -31,10 +31,16 @@ export function PaymentQueueView({ queue, canEdit }: { queue: PaymentQueue; canE
   const rows = queue.events.filter((event) => event.status === tab);
   const confident = queue.events.filter((e) => e.status === "confident" && e.account_id);
   const applyAll = useQueueMutation(async () => {
-    for (const event of confident) {
-      await applyPayment(event.id, event.account_id!, event.suggested);
+    for (const [done, event] of confident.entries()) {
+      try {
+        await applyPayment(event.id, event.account_id!, event.suggested);
+      } catch (error) {
+        const why = error instanceof Error ? error.message : "Something went wrong.";
+        throw new Error(`Applied ${done} of ${confident.length}. ${why}`);
+      }
     }
   }, "Confident payments applied.");
+  const keep = useQueueMutation(keepPayment, "Kept on account.");
 
   return (
     <div className="space-y-4">
@@ -102,32 +108,37 @@ export function PaymentQueueView({ queue, canEdit }: { queue: PaymentQueue; canE
                 </p>
               </div>
               {canEdit ? (
-                <div className="flex gap-2">
-                  {event.status === "applied" ? (
+                <div className="flex flex-wrap gap-2">
+                  {event.status !== "applied" ? (
+                    <AppButton
+                      variant="secondary"
+                      onClick={() => setOpen({ kind: "review", event })}
+                    >
+                      {event.status === "unmatched" ? "Assign" : "Review"}
+                    </AppButton>
+                  ) : null}
+                  {event.applied_paise > 0 ? (
                     <AppButton
                       variant="secondary"
                       onClick={() => setOpen({ kind: "reverse", event })}
                     >
                       Reverse
                     </AppButton>
-                  ) : (
-                    <>
-                      <AppButton
-                        variant="secondary"
-                        onClick={() => setOpen({ kind: "review", event })}
-                      >
-                        {event.status === "unmatched" ? "Assign" : "Review"}
-                      </AppButton>
-                      {event.status === "unmatched" ? (
-                        <AppButton
-                          variant="text"
-                          onClick={() => setOpen({ kind: "dismiss", event })}
-                        >
-                          Dismiss
-                        </AppButton>
-                      ) : null}
-                    </>
-                  )}
+                  ) : null}
+                  {event.account_id && ["confident", "review"].includes(event.status) ? (
+                    <AppButton
+                      variant="text"
+                      disabled={keep.isPending}
+                      onClick={() => keep.mutate(event.id)}
+                    >
+                      Keep on account
+                    </AppButton>
+                  ) : null}
+                  {event.applied_paise === 0 && ["review", "unmatched"].includes(event.status) ? (
+                    <AppButton variant="text" onClick={() => setOpen({ kind: "dismiss", event })}>
+                      Dismiss
+                    </AppButton>
+                  ) : null}
                 </div>
               ) : null}
             </li>
