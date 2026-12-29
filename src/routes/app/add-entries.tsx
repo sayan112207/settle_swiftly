@@ -24,7 +24,12 @@ import {
   type AddEntriesSearch,
 } from "@/lib/schemas/invoices";
 import { accountsQueryKeys, ensureAccounts, getAccounts } from "@/lib/services/accounts";
-import { invoiceKey, normalizeAccount } from "@/lib/invoice-keys";
+import {
+  invoiceKey,
+  normalizeAccount,
+  SAVED_DUPLICATE_ERROR,
+  withSavedCheck,
+} from "@/lib/invoice-keys";
 import { getInvoices, importInvoices, invoicesQueryKeys } from "@/lib/services/invoices";
 
 export const Route = createFileRoute("/app/add-entries")({
@@ -462,7 +467,11 @@ function AddEntriesPage() {
       ) : null}
       {drafts.length > 0 ? (
         <DraftReview
-          drafts={drafts}
+          // Rechecked on render: the saved invoices may load after a draft is added.
+          drafts={drafts.map((draft) => ({
+            ...draft,
+            errors: withSavedCheck(draft, existingKeys),
+          }))}
           newAccounts={newAccounts}
           onEdit={(draft) => {
             setForm({
@@ -914,7 +923,6 @@ function validateDraft(
   const key = invoiceKey(input);
   if (key !== null && drafts.some((draft) => invoiceKey(draft) === key))
     errors.push("Duplicate invoice number in this import.");
-  if (key !== null && existing.has(key))
-    errors.push("An invoice with this number already exists for this account.");
+  if (key !== null && existing.has(key)) errors.push(SAVED_DUPLICATE_ERROR);
   return [...new Set(errors)];
 }
