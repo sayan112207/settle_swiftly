@@ -9,6 +9,9 @@ import { AccountInvoicesPanel } from "@/components/app/AccountInvoicesPanel";
 import { AccountPaymentsPanel } from "@/components/app/AccountPaymentsPanel";
 import { AccountRecommendationStrip } from "@/components/app/AccountRecommendationStrip";
 import { AccountSettingsPanel } from "@/components/app/AccountSettingsPanel";
+import { BehaviourPanel } from "@/components/app/grades/BehaviourPanel";
+import { GradeBadge } from "@/components/app/grades/GradeBadge";
+import { graded } from "@/components/app/grades/graded";
 import { AppButton } from "@/components/app/AppButton";
 import { AppSkeleton } from "@/components/app/AppSkeleton";
 import { PauseChaseControls } from "@/components/app/PauseChaseControls";
@@ -35,12 +38,14 @@ import {
   getAccount,
   getAccountInvoices,
 } from "@/lib/services/accounts";
+import { getPayerGrades, payerGradesKey } from "@/lib/services/payer-grades";
 
 const TABS: { id: AccountDetailTab; label: string }[] = [
   { id: "invoices", label: "Invoices" },
   { id: "contacts", label: "Contacts" },
   { id: "payments", label: "Payments" },
   { id: "activity", label: "Activity" },
+  { id: "behaviour", label: "Behaviour" },
   { id: "settings", label: "Settings" },
 ];
 
@@ -185,7 +190,10 @@ function AccountHeaderCard({ accountId, detail }: { accountId: string; detail: A
     <section className="rounded-card border border-hairline bg-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="text-title font-bold tracking-tight text-fg">{detail.name}</h1>
+          <h1 className="flex items-center gap-3 text-title font-bold tracking-tight text-fg">
+            {detail.name}
+            <HeaderGrade accountId={accountId} />
+          </h1>
           <SyncLine
             headerStatus={detail.header_status}
             lastSyncedAt={detail.last_synced_at}
@@ -213,6 +221,13 @@ function AccountHeaderCard({ accountId, detail }: { accountId: string; detail: A
       <p className="mt-4 text-prose font-normal text-fg-muted">{metadataLine(detail)}</p>
     </section>
   );
+}
+
+/** The letter beside the account name; nothing while grades are unavailable. */
+function HeaderGrade({ accountId }: { accountId: string }) {
+  const grades = useQuery({ queryKey: payerGradesKey, queryFn: getPayerGrades, retry: false });
+  const account = grades.data?.accounts.find((a) => a.account_id === accountId);
+  return account ? <GradeBadge grade={graded(account, grades.data!.settings).grade} /> : null;
 }
 
 function SyncLine({
@@ -284,11 +299,16 @@ function AccountDetailTabs({
     onRetry: () => void;
   };
 }) {
+  const grades = useQuery({ queryKey: payerGradesKey, queryFn: getPayerGrades, retry: false });
+  const account = grades.data?.accounts.find((a) => a.account_id === accountId);
+  // No grade for this account (or no API yet): the tab isn't offered.
+  const tabs = TABS.filter((t) => t.id !== "behaviour" || account !== undefined);
+  const active = tab === "behaviour" && grades.isError ? "invoices" : tab;
   const baseId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   function focusTab(index: number) {
-    const tabItem = TABS[index];
+    const tabItem = tabs[index];
     if (!tabItem) return;
     onTabChange(tabItem.id);
     queueMicrotask(() => {
@@ -297,21 +317,21 @@ function AccountDetailTabs({
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const current = TABS.findIndex((t) => t.id === tab);
+    const current = tabs.findIndex((t) => t.id === active);
     if (current < 0) return;
 
     if (event.key === "ArrowRight") {
       event.preventDefault();
-      focusTab((current + 1) % TABS.length);
+      focusTab((current + 1) % tabs.length);
     } else if (event.key === "ArrowLeft") {
       event.preventDefault();
-      focusTab((current - 1 + TABS.length) % TABS.length);
+      focusTab((current - 1 + tabs.length) % tabs.length);
     } else if (event.key === "Home") {
       event.preventDefault();
       focusTab(0);
     } else if (event.key === "End") {
       event.preventDefault();
-      focusTab(TABS.length - 1);
+      focusTab(tabs.length - 1);
     }
   }
 
@@ -323,8 +343,8 @@ function AccountDetailTabs({
         className="flex gap-6 border-b border-hairline"
         onKeyDown={onKeyDown}
       >
-        {TABS.map((item, index) => {
-          const selected = item.id === tab;
+        {tabs.map((item, index) => {
+          const selected = item.id === active;
           return (
             <button
               key={item.id}
@@ -350,8 +370,8 @@ function AccountDetailTabs({
         })}
       </div>
 
-      {TABS.map((item) => {
-        const selected = item.id === tab;
+      {tabs.map((item) => {
+        const selected = item.id === active;
         return (
           <div
             key={item.id}
@@ -383,6 +403,15 @@ function AccountDetailTabs({
             ) : null}
             {selected && item.id === "activity" ? (
               <AccountActivityPanel accountId={accountId} />
+            ) : null}
+            {selected && item.id === "behaviour" && account && grades.data ? (
+              <BehaviourPanel
+                accountName={accountName}
+                account={account}
+                settings={grades.data.settings}
+                canEdit={detail.settings.can_edit && detail.settings.archived_at === null}
+                onShowInvoices={() => onTabChange("invoices")}
+              />
             ) : null}
             {selected && item.id === "settings" ? (
               <AccountSettingsPanel accountId={accountId} detail={detail} />
