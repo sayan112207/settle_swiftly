@@ -89,6 +89,11 @@ function AdvocatesPage() {
         />
       ) : (
         <div className="max-w-4xl space-y-3">
+          {advocatesQuery.data.items.length === 0 ? (
+            <p className="text-body text-fg-muted">
+              No advocates are available yet. Check back soon.
+            </p>
+          ) : null}
           {advocatesQuery.data.items.map((advocate) => (
             <AdvocateCard
               key={advocate.advocate_id}
