@@ -51,6 +51,8 @@ import { Route as ApiV1DiscountsPolicyRouteImport } from './routes/api/v1/discou
 import { Route as ApiV1InternalAdvocateInvitesRouteImport } from './routes/api/v1/internal/advocate-invites'
 import { Route as ApiV1LegalAdvocatesRouteImport } from './routes/api/v1/legal/advocates'
 import { Route as ApiV1LegalEligibleRouteImport } from './routes/api/v1/legal/eligible'
+import { Route as ApiV1NotesIndexRouteImport } from './routes/api/v1/notes/index'
+import { Route as ApiV1NotesNoteIdRouteImport } from './routes/api/v1/notes/$noteId'
 import { Route as ApiV1OutboxIndexRouteImport } from './routes/api/v1/outbox/index'
 import { Route as ApiV1PayerGradesIndexRouteImport } from './routes/api/v1/payer-grades/index'
 import { Route as ApiV1PayerGradesSettingsRouteImport } from './routes/api/v1/payer-grades/settings'
@@ -76,6 +78,7 @@ import { Route as ApiV1InternalDiscountsRunRouteImport } from './routes/api/v1/i
 import { Route as ApiV1InternalEmailPollRouteImport } from './routes/api/v1/internal/email/poll'
 import { Route as ApiV1InternalGradesRecalculateRouteImport } from './routes/api/v1/internal/grades/recalculate'
 import { Route as ApiV1InternalLegalPurgeRouteImport } from './routes/api/v1/internal/legal/purge'
+import { Route as ApiV1InvoicesInvoiceIdLedgerRouteImport } from './routes/api/v1/invoices/$invoiceId/ledger'
 import { Route as ApiV1InvoicesInvoiceIdOfferRouteImport } from './routes/api/v1/invoices/$invoiceId/offer'
 import { Route as ApiV1LegalMattersIndexRouteImport } from './routes/api/v1/legal/matters/index'
 import { Route as ApiV1AccountsAccountIdContactsIndexRouteImport } from './routes/api/v1/accounts/$accountId/contacts/index'
@@ -306,6 +309,16 @@ const ApiV1LegalEligibleRoute = ApiV1LegalEligibleRouteImport.update({
   path: '/api/v1/legal/eligible',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1NotesIndexRoute = ApiV1NotesIndexRouteImport.update({
+  id: '/api/v1/notes/',
+  path: '/api/v1/notes/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1NotesNoteIdRoute = ApiV1NotesNoteIdRouteImport.update({
+  id: '/api/v1/notes/$noteId',
+  path: '/api/v1/notes/$noteId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1OutboxIndexRoute = ApiV1OutboxIndexRouteImport.update({
   id: '/api/v1/outbox/',
   path: '/api/v1/outbox/',
@@ -448,6 +461,12 @@ const ApiV1InternalLegalPurgeRoute = ApiV1InternalLegalPurgeRouteImport.update({
   path: '/api/v1/internal/legal/purge',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1InvoicesInvoiceIdLedgerRoute =
+  ApiV1InvoicesInvoiceIdLedgerRouteImport.update({
+    id: '/api/v1/invoices/$invoiceId/ledger',
+    path: '/api/v1/invoices/$invoiceId/ledger',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiV1InvoicesInvoiceIdOfferRoute =
   ApiV1InvoicesInvoiceIdOfferRouteImport.update({
     id: '/api/v1/invoices/$invoiceId/offer',
@@ -591,10 +610,12 @@ export interface FileRoutesByFullPath {
   '/api/v1/internal/advocate-invites': typeof ApiV1InternalAdvocateInvitesRoute
   '/api/v1/legal/advocates': typeof ApiV1LegalAdvocatesRoute
   '/api/v1/legal/eligible': typeof ApiV1LegalEligibleRoute
+  '/api/v1/notes/$noteId': typeof ApiV1NotesNoteIdRoute
   '/api/v1/payer-grades/settings': typeof ApiV1PayerGradesSettingsRoute
   '/app/legal/matters/$matterId': typeof AppLegalMattersMatterIdRoute
   '/api/v1/accounts/': typeof ApiV1AccountsIndexRoute
   '/api/v1/discounts/': typeof ApiV1DiscountsIndexRoute
+  '/api/v1/notes/': typeof ApiV1NotesIndexRoute
   '/api/v1/outbox/': typeof ApiV1OutboxIndexRoute
   '/api/v1/payer-grades/': typeof ApiV1PayerGradesIndexRoute
   '/app/legal/matters/': typeof AppLegalMattersIndexRoute
@@ -615,6 +636,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/internal/email/poll': typeof ApiV1InternalEmailPollRoute
   '/api/v1/internal/grades/recalculate': typeof ApiV1InternalGradesRecalculateRoute
   '/api/v1/internal/legal/purge': typeof ApiV1InternalLegalPurgeRoute
+  '/api/v1/invoices/$invoiceId/ledger': typeof ApiV1InvoicesInvoiceIdLedgerRoute
   '/api/v1/invoices/$invoiceId/offer': typeof ApiV1InvoicesInvoiceIdOfferRoute
   '/api/v1/accounts/$accountId/': typeof ApiV1AccountsAccountIdIndexRoute
   '/api/v1/advocate-invites/$token/': typeof ApiV1AdvocateInvitesTokenIndexRoute
@@ -673,10 +695,12 @@ export interface FileRoutesByTo {
   '/api/v1/internal/advocate-invites': typeof ApiV1InternalAdvocateInvitesRoute
   '/api/v1/legal/advocates': typeof ApiV1LegalAdvocatesRoute
   '/api/v1/legal/eligible': typeof ApiV1LegalEligibleRoute
+  '/api/v1/notes/$noteId': typeof ApiV1NotesNoteIdRoute
   '/api/v1/payer-grades/settings': typeof ApiV1PayerGradesSettingsRoute
   '/app/legal/matters/$matterId': typeof AppLegalMattersMatterIdRoute
   '/api/v1/accounts': typeof ApiV1AccountsIndexRoute
   '/api/v1/discounts': typeof ApiV1DiscountsIndexRoute
+  '/api/v1/notes': typeof ApiV1NotesIndexRoute
   '/api/v1/outbox': typeof ApiV1OutboxIndexRoute
   '/api/v1/payer-grades': typeof ApiV1PayerGradesIndexRoute
   '/app/legal/matters': typeof AppLegalMattersIndexRoute
@@ -697,6 +721,7 @@ export interface FileRoutesByTo {
   '/api/v1/internal/email/poll': typeof ApiV1InternalEmailPollRoute
   '/api/v1/internal/grades/recalculate': typeof ApiV1InternalGradesRecalculateRoute
   '/api/v1/internal/legal/purge': typeof ApiV1InternalLegalPurgeRoute
+  '/api/v1/invoices/$invoiceId/ledger': typeof ApiV1InvoicesInvoiceIdLedgerRoute
   '/api/v1/invoices/$invoiceId/offer': typeof ApiV1InvoicesInvoiceIdOfferRoute
   '/api/v1/accounts/$accountId': typeof ApiV1AccountsAccountIdIndexRoute
   '/api/v1/advocate-invites/$token': typeof ApiV1AdvocateInvitesTokenIndexRoute
@@ -760,10 +785,12 @@ export interface FileRoutesById {
   '/api/v1/internal/advocate-invites': typeof ApiV1InternalAdvocateInvitesRoute
   '/api/v1/legal/advocates': typeof ApiV1LegalAdvocatesRoute
   '/api/v1/legal/eligible': typeof ApiV1LegalEligibleRoute
+  '/api/v1/notes/$noteId': typeof ApiV1NotesNoteIdRoute
   '/api/v1/payer-grades/settings': typeof ApiV1PayerGradesSettingsRoute
   '/app/legal/matters/$matterId': typeof AppLegalMattersMatterIdRoute
   '/api/v1/accounts/': typeof ApiV1AccountsIndexRoute
   '/api/v1/discounts/': typeof ApiV1DiscountsIndexRoute
+  '/api/v1/notes/': typeof ApiV1NotesIndexRoute
   '/api/v1/outbox/': typeof ApiV1OutboxIndexRoute
   '/api/v1/payer-grades/': typeof ApiV1PayerGradesIndexRoute
   '/app/legal/matters/': typeof AppLegalMattersIndexRoute
@@ -784,6 +811,7 @@ export interface FileRoutesById {
   '/api/v1/internal/email/poll': typeof ApiV1InternalEmailPollRoute
   '/api/v1/internal/grades/recalculate': typeof ApiV1InternalGradesRecalculateRoute
   '/api/v1/internal/legal/purge': typeof ApiV1InternalLegalPurgeRoute
+  '/api/v1/invoices/$invoiceId/ledger': typeof ApiV1InvoicesInvoiceIdLedgerRoute
   '/api/v1/invoices/$invoiceId/offer': typeof ApiV1InvoicesInvoiceIdOfferRoute
   '/api/v1/accounts/$accountId/': typeof ApiV1AccountsAccountIdIndexRoute
   '/api/v1/advocate-invites/$token/': typeof ApiV1AdvocateInvitesTokenIndexRoute
@@ -848,10 +876,12 @@ export interface FileRouteTypes {
     | '/api/v1/internal/advocate-invites'
     | '/api/v1/legal/advocates'
     | '/api/v1/legal/eligible'
+    | '/api/v1/notes/$noteId'
     | '/api/v1/payer-grades/settings'
     | '/app/legal/matters/$matterId'
     | '/api/v1/accounts/'
     | '/api/v1/discounts/'
+    | '/api/v1/notes/'
     | '/api/v1/outbox/'
     | '/api/v1/payer-grades/'
     | '/app/legal/matters/'
@@ -872,6 +902,7 @@ export interface FileRouteTypes {
     | '/api/v1/internal/email/poll'
     | '/api/v1/internal/grades/recalculate'
     | '/api/v1/internal/legal/purge'
+    | '/api/v1/invoices/$invoiceId/ledger'
     | '/api/v1/invoices/$invoiceId/offer'
     | '/api/v1/accounts/$accountId/'
     | '/api/v1/advocate-invites/$token/'
@@ -930,10 +961,12 @@ export interface FileRouteTypes {
     | '/api/v1/internal/advocate-invites'
     | '/api/v1/legal/advocates'
     | '/api/v1/legal/eligible'
+    | '/api/v1/notes/$noteId'
     | '/api/v1/payer-grades/settings'
     | '/app/legal/matters/$matterId'
     | '/api/v1/accounts'
     | '/api/v1/discounts'
+    | '/api/v1/notes'
     | '/api/v1/outbox'
     | '/api/v1/payer-grades'
     | '/app/legal/matters'
@@ -954,6 +987,7 @@ export interface FileRouteTypes {
     | '/api/v1/internal/email/poll'
     | '/api/v1/internal/grades/recalculate'
     | '/api/v1/internal/legal/purge'
+    | '/api/v1/invoices/$invoiceId/ledger'
     | '/api/v1/invoices/$invoiceId/offer'
     | '/api/v1/accounts/$accountId'
     | '/api/v1/advocate-invites/$token'
@@ -1016,10 +1050,12 @@ export interface FileRouteTypes {
     | '/api/v1/internal/advocate-invites'
     | '/api/v1/legal/advocates'
     | '/api/v1/legal/eligible'
+    | '/api/v1/notes/$noteId'
     | '/api/v1/payer-grades/settings'
     | '/app/legal/matters/$matterId'
     | '/api/v1/accounts/'
     | '/api/v1/discounts/'
+    | '/api/v1/notes/'
     | '/api/v1/outbox/'
     | '/api/v1/payer-grades/'
     | '/app/legal/matters/'
@@ -1040,6 +1076,7 @@ export interface FileRouteTypes {
     | '/api/v1/internal/email/poll'
     | '/api/v1/internal/grades/recalculate'
     | '/api/v1/internal/legal/purge'
+    | '/api/v1/invoices/$invoiceId/ledger'
     | '/api/v1/invoices/$invoiceId/offer'
     | '/api/v1/accounts/$accountId/'
     | '/api/v1/advocate-invites/$token/'
@@ -1082,9 +1119,11 @@ export interface RootRouteChildren {
   ApiV1InternalAdvocateInvitesRoute: typeof ApiV1InternalAdvocateInvitesRoute
   ApiV1LegalAdvocatesRoute: typeof ApiV1LegalAdvocatesRoute
   ApiV1LegalEligibleRoute: typeof ApiV1LegalEligibleRoute
+  ApiV1NotesNoteIdRoute: typeof ApiV1NotesNoteIdRoute
   ApiV1PayerGradesSettingsRoute: typeof ApiV1PayerGradesSettingsRoute
   ApiV1AccountsIndexRoute: typeof ApiV1AccountsIndexRoute
   ApiV1DiscountsIndexRoute: typeof ApiV1DiscountsIndexRoute
+  ApiV1NotesIndexRoute: typeof ApiV1NotesIndexRoute
   ApiV1OutboxIndexRoute: typeof ApiV1OutboxIndexRoute
   ApiV1PayerGradesIndexRoute: typeof ApiV1PayerGradesIndexRoute
   ApiV1AccountsAccountIdActivityRoute: typeof ApiV1AccountsAccountIdActivityRoute
@@ -1104,6 +1143,7 @@ export interface RootRouteChildren {
   ApiV1InternalEmailPollRoute: typeof ApiV1InternalEmailPollRoute
   ApiV1InternalGradesRecalculateRoute: typeof ApiV1InternalGradesRecalculateRoute
   ApiV1InternalLegalPurgeRoute: typeof ApiV1InternalLegalPurgeRoute
+  ApiV1InvoicesInvoiceIdLedgerRoute: typeof ApiV1InvoicesInvoiceIdLedgerRoute
   ApiV1InvoicesInvoiceIdOfferRoute: typeof ApiV1InvoicesInvoiceIdOfferRoute
   ApiV1AccountsAccountIdIndexRoute: typeof ApiV1AccountsAccountIdIndexRoute
   ApiV1AdvocateInvitesTokenIndexRoute: typeof ApiV1AdvocateInvitesTokenIndexRoute
@@ -1422,6 +1462,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1LegalEligibleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/notes/': {
+      id: '/api/v1/notes/'
+      path: '/api/v1/notes'
+      fullPath: '/api/v1/notes/'
+      preLoaderRoute: typeof ApiV1NotesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/notes/$noteId': {
+      id: '/api/v1/notes/$noteId'
+      path: '/api/v1/notes/$noteId'
+      fullPath: '/api/v1/notes/$noteId'
+      preLoaderRoute: typeof ApiV1NotesNoteIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/outbox/': {
       id: '/api/v1/outbox/'
       path: '/api/v1/outbox'
@@ -1595,6 +1649,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/internal/legal/purge'
       fullPath: '/api/v1/internal/legal/purge'
       preLoaderRoute: typeof ApiV1InternalLegalPurgeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/invoices/$invoiceId/ledger': {
+      id: '/api/v1/invoices/$invoiceId/ledger'
+      path: '/api/v1/invoices/$invoiceId/ledger'
+      fullPath: '/api/v1/invoices/$invoiceId/ledger'
+      preLoaderRoute: typeof ApiV1InvoicesInvoiceIdLedgerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/invoices/$invoiceId/offer': {
@@ -1823,9 +1884,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1InternalAdvocateInvitesRoute: ApiV1InternalAdvocateInvitesRoute,
   ApiV1LegalAdvocatesRoute: ApiV1LegalAdvocatesRoute,
   ApiV1LegalEligibleRoute: ApiV1LegalEligibleRoute,
+  ApiV1NotesNoteIdRoute: ApiV1NotesNoteIdRoute,
   ApiV1PayerGradesSettingsRoute: ApiV1PayerGradesSettingsRoute,
   ApiV1AccountsIndexRoute: ApiV1AccountsIndexRoute,
   ApiV1DiscountsIndexRoute: ApiV1DiscountsIndexRoute,
+  ApiV1NotesIndexRoute: ApiV1NotesIndexRoute,
   ApiV1OutboxIndexRoute: ApiV1OutboxIndexRoute,
   ApiV1PayerGradesIndexRoute: ApiV1PayerGradesIndexRoute,
   ApiV1AccountsAccountIdActivityRoute: ApiV1AccountsAccountIdActivityRoute,
@@ -1847,6 +1910,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1InternalEmailPollRoute: ApiV1InternalEmailPollRoute,
   ApiV1InternalGradesRecalculateRoute: ApiV1InternalGradesRecalculateRoute,
   ApiV1InternalLegalPurgeRoute: ApiV1InternalLegalPurgeRoute,
+  ApiV1InvoicesInvoiceIdLedgerRoute: ApiV1InvoicesInvoiceIdLedgerRoute,
   ApiV1InvoicesInvoiceIdOfferRoute: ApiV1InvoicesInvoiceIdOfferRoute,
   ApiV1AccountsAccountIdIndexRoute: ApiV1AccountsAccountIdIndexRoute,
   ApiV1AdvocateInvitesTokenIndexRoute: ApiV1AdvocateInvitesTokenIndexRoute,

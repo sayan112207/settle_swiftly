@@ -36,6 +36,7 @@ type InvoiceRow = {
   account_id: string;
   status: GradeInvoice["status"];
   amount: number;
+  notes_net: number;
   due_date: string;
   updated_at: string;
   disputed_at: string | null;
@@ -82,7 +83,7 @@ async function loadGrades(supabase: Supabase, orgId: string, today: IsoDate) {
       supabase
         .from("invoices")
         .select(
-          "account_id, status, amount, due_date, updated_at, disputed_at, " +
+          "account_id, status, amount, notes_net, due_date, updated_at, disputed_at, " +
             "last_promise_broken_at, payments(amount, paid_on)",
         )
         .eq("org_id", orgId)
@@ -119,7 +120,8 @@ async function loadGrades(supabase: Supabase, orgId: string, today: IsoDate) {
     const list = byAccount.get(row.account_id) ?? [];
     list.push({
       ...row,
-      amount: Number(row.amount),
+      // What the client actually owes on it, after credit and debit notes.
+      amount: Number(row.amount) + Number(row.notes_net),
       updated_on: row.updated_at.slice(0, 10),
       disputed: row.disputed_at !== null,
       payments: row.payments.map((p) => ({ amount: Number(p.amount), paid_on: p.paid_on })),

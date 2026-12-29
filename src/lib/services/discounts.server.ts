@@ -39,13 +39,14 @@ import { getAdminSupabase } from "@/lib/supabase/admin-client.server";
 import type { Database } from "@/lib/supabase/types.gen";
 
 type OfferRow = Database["public"]["Tables"]["invoice_discount_offers"]["Row"];
-type NoteRow = Database["public"]["Tables"]["credit_notes"]["Row"];
+type NoteRow = Database["public"]["Tables"]["adjustment_notes"]["Row"];
 
 type InvoiceRow = {
   id: string;
   account_id: string;
   invoice_number: string;
   amount: number;
+  notes_net: number;
   issue_date: string;
   due_date: string;
   status: string;
@@ -55,7 +56,8 @@ type InvoiceRow = {
 };
 
 const INVOICE_COLUMNS =
-  "id, account_id, invoice_number, amount, issue_date, due_date, status, disputed_at, " +
+  "id, account_id, invoice_number, amount, notes_net, issue_date, due_date, status, " +
+  "disputed_at, " +
   "payments(amount, paid_on), accounts!inner(name, paused_at, archived_at)";
 
 /** `.in()` travels in the URL; keep each list short. */
@@ -98,6 +100,10 @@ async function loadInvoices(supabase: Supabase, orgId: string, ids: readonly str
   return new Map(rows.map((row) => [row.id, row]));
 }
 
+/** The invoice total after credit and debit notes. */
+const billed = (invoice: InvoiceRow) =>
+  Math.round((Number(invoice.amount) + Number(invoice.notes_net)) * 100) / 100;
+
 /** An offer row, its invoice and its note as the screens read them. */
 function view(
   offer: OfferRow,
@@ -114,27 +120,29 @@ function view(
     closed_reason: offer.closed_reason,
   };
   const payments = invoice.payments.map((p) => ({ amount: Number(p.amount), paid_on: p.paid_on }));
+  // This offer's own note is the discount itself: add it back to the total.
+  const total = billed(invoice) + (note ? Number(note.total) : 0);
   return {
     id: offer.id,
     invoice_id: invoice.id,
     invoice_number: invoice.invoice_number,
     account_name: invoice.accounts.name,
-    invoice_amount: Number(invoice.amount),
+    invoice_amount: total,
     percent: Number(offer.percent),
     amount: terms.amount,
     ends_on: offer.ends_on,
     pay_by: offer.pay_by,
-    state: offerState(terms, Number(invoice.amount), payments, today),
+    state: offerState(terms, total, payments, today),
     paid: payments.reduce((sum, p) => sum + Math.round(p.amount * 100), 0) / 100,
     sent_at: offer.sent_at,
     credit_note: note
       ? {
-          note_type: note.note_type as "gst" | "commercial",
-          value: Number(note.value),
-          gst: Number(note.gst),
-          total: Number(note.total),
-          status: note.status as "draft" | "issued",
           number: note.number,
+          note_type: Number(note.total) > Number(note.taxable) ? "gst" : "commercial",
+          value: Number(note.taxable),
+          gst: Math.round((Number(note.total) - Number(note.taxable)) * 100) / 100,
+          total: Number(note.total),
+          status: note.status === "draft" || note.status === "approved" ? "draft" : "issued",
         }
       : null,
   };
@@ -149,7 +157,13 @@ async function loadOffers(supabase: Supabase, orgId: string, today: IsoDate, inv
       return query.order("created_at", { ascending: false }).order("id").range(from, to);
     }),
     fetchAllPages((from, to) =>
-      supabase.from("credit_notes").select("*").eq("org_id", orgId).order("id").range(from, to),
+      supabase
+        .from("adjustment_notes")
+        .select("*")
+        .eq("org_id", orgId)
+        .not("offer_id", "is", null)
+        .order("id")
+        .range(from, to),
     ),
   ]);
   const invoices = await loadInvoices(supabase, orgId, [
@@ -214,7 +228,7 @@ function offerInsert(orgId: string, invoice: InvoiceRow, policy: DiscountPolicy)
     org_id: orgId,
     invoice_id: invoice.id,
     percent: policy.percent,
-    amount: discountAmount(Number(invoice.amount), policy.percent),
+    amount: discountAmount(billed(invoice), policy.percent),
     ends_on: endsOn,
     pay_by: payByDate(endsOn, policy.grace_days),
   };
@@ -230,7 +244,7 @@ function whyNot(invoice: InvoiceRow, grades: Grades, policy: DiscountPolicy, tod
   return (
     ineligibleReason(
       {
-        amount: Number(invoice.amount),
+        amount: billed(invoice),
         issue_date: invoice.issue_date,
         status: invoice.status,
         paid: invoice.payments.reduce((sum, p) => sum + Number(p.amount), 0),
@@ -241,9 +255,7 @@ function whyNot(invoice: InvoiceRow, grades: Grades, policy: DiscountPolicy, tod
       policy,
       today,
     ) ??
-    (discountAmount(Number(invoice.amount), policy.percent) < 1
-      ? "The discount would be under ₹1."
-      : null)
+    (discountAmount(billed(invoice), policy.percent) < 1 ? "The discount would be under ₹1." : null)
   );
 }
 
@@ -352,7 +364,11 @@ async function loadOne(supabase: Supabase, orgId: string, invoiceId: string, tod
   if (error) throw error;
   const row = rows[0];
   if (!row) return { invoice, row: null, offer: null };
-  const note = await supabase.from("credit_notes").select("*").eq("offer_id", row.id).maybeSingle();
+  const note = await supabase
+    .from("adjustment_notes")
+    .select("*")
+    .eq("offer_id", row.id)
+    .maybeSingle();
   if (note.error) throw note.error;
   return { invoice, row, offer: view(row, invoice, note.data ?? undefined, today) };
 }
@@ -455,13 +471,11 @@ export async function actOnOffer(invoiceId: string, body: unknown): Promise<void
   const parsed = offerActionSchema.safeParse(body);
   if (!parsed.success) throw validationError(parsed.error);
   const command = parsed.data;
-  // Giving money away late, and numbering a tax document, are not for members.
+  // Giving money away late is not for members.
   const caller =
     command.action === "allow"
       ? await requireRole(["owner"], "Only an owner can allow a late payment.")
-      : command.action === "issue"
-        ? await requireRole(["owner", "admin"], "Only owners and admins can issue credit notes.")
-        : await resolveCaller();
+      : await resolveCaller();
   const { supabase, orgId, timezone } = caller;
   const today = todayInTimezone(timezone);
   const { invoice, row, offer } = await loadOne(supabase, orgId, invoiceId, today);
@@ -498,16 +512,6 @@ export async function actOnOffer(invoiceId: string, body: unknown): Promise<void
     if (message) throw new ApiError(409, error.message, message);
     throw error;
   }
-  if (command.action === "issue") {
-    const { error } = await admin
-      .from("credit_notes")
-      .update({ status: "issued", number: command.number, issued_on: today })
-      .eq("offer_id", offer.id)
-      .eq("status", "draft");
-    if (error) throw error;
-    return;
-  }
-
   const patch =
     command.action === "withdraw"
       ? { status: "withdrawn", withdrawn_on: today }

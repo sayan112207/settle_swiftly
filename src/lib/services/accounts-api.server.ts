@@ -522,7 +522,13 @@ type PaymentRow = {
   method: string | null;
   reference: string | null;
   created_at: string;
-  invoices: { id: string; invoice_number: string; amount: number; account_id: string };
+  invoices: {
+    id: string;
+    invoice_number: string;
+    amount: number;
+    notes_net: number;
+    account_id: string;
+  };
 };
 
 /**
@@ -542,7 +548,7 @@ export async function buildAccountPayments(accountId: string): Promise<AccountPa
         .from("payments")
         .select(
           "id, amount, paid_on, method, reference, created_at, " +
-            "invoices!inner(id, invoice_number, amount, account_id)",
+            "invoices!inner(id, invoice_number, amount, notes_net, account_id)",
         )
         .eq("org_id", caller.orgId)
         .eq("currency", "INR")
@@ -577,7 +583,7 @@ export async function buildAccountPayments(accountId: string): Promise<AccountPa
       average_delay_days: avgDaysLate(paidSamples.get(state.row.id) ?? [], today),
     },
     items: rows.map((row) => {
-      const gross = toPaise(row.invoices.amount);
+      const gross = toPaise(row.invoices.amount) + toPaise(row.invoices.notes_net);
       const balance = gross - (paidPerInvoice.get(row.invoices.id) ?? 0);
       const status = paymentStatus(gross, balance, tdsRate);
       const source = PAYMENT_SOURCES.find((s) => s === row.method) ?? "Manual";

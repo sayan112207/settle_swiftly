@@ -73,6 +73,8 @@ export type InvoiceRow = {
   account_id: string;
   invoice_number: string;
   amount: number;
+  /** Debit notes less credit notes. */
+  notes_net: number;
   issue_date: string;
   due_date: string;
   currency: string;
@@ -91,6 +93,7 @@ type InvoiceQueryRow = Pick<
   | "account_id"
   | "invoice_number"
   | "amount"
+  | "notes_net"
   | "issue_date"
   | "due_date"
   | "currency"
@@ -117,7 +120,7 @@ export const getInvoices = createServerFn({ method: "GET" })
       supabase
         .from("invoices")
         .select(
-          "id, account_id, invoice_number, amount, issue_date, due_date, currency, status, " +
+          "id, account_id, invoice_number, amount, notes_net, issue_date, due_date, currency, status, " +
             "disputed_at, promised_date, promised_at, promise_broken_count, last_promise_broken_at",
         )
         .eq("org_id", data.org_id)

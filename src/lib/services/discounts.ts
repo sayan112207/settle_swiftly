@@ -68,11 +68,8 @@ function applyToMock(invoiceId: string, command: OfferAction) {
       gst: Math.round((offer.amount - value) * 100) / 100,
       total: offer.amount,
       status: "draft",
-      number: null,
+      number: "CN-0008",
     };
-  }
-  if (command.action === "issue" && offer.credit_note) {
-    offer.credit_note = { ...offer.credit_note, status: "issued", number: command.number };
   }
 }
 
