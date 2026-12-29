@@ -211,7 +211,7 @@ function AccountsPage() {
 
   return (
     <div className="space-y-8">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-title font-bold tracking-tight text-fg">Accounts</h1>
           <MetricStrip query={listQuery} />

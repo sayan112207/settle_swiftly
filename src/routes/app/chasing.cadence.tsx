@@ -229,7 +229,7 @@ function CadencePage() {
             onChange={(e) =>
               setSelectedAccountId(e.target.value === "default" ? null : e.target.value)
             }
-            className="min-w-80 rounded-lg border border-hairline bg-card px-3 py-2 text-body font-semibold text-fg"
+            className="w-full rounded-lg sm:w-auto sm:min-w-80 border border-hairline bg-card px-3 py-2 text-body font-semibold text-fg"
           >
             <option value="default">Default cadence</option>
             {accounts.map((account) => (
