@@ -91,12 +91,6 @@ function Form({ data, canEdit }: { data: PayerGrades; canEdit: boolean }) {
               <th scope="col" className={HEAD}>
                 Priority
               </th>
-              <th scope="col" className={HEAD}>
-                Credit limit
-              </th>
-              <th scope="col" className={HEAD}>
-                Discount
-              </th>
               <th scope="col" className={`${HEAD} text-right`}>
                 Clients
               </th>
@@ -153,28 +147,6 @@ function Form({ data, canEdit }: { data: PayerGrades; canEdit: boolean }) {
                     onChange={(e) => set(g, "priority", Number(e.target.value))}
                   />
                 </td>
-                <td className="px-4 py-3">
-                  <select
-                    aria-label={`Grade ${g} credit limit`}
-                    className="field min-w-32"
-                    value={draft.effects[g].limit_months}
-                    onChange={(e) => set(g, "limit_months", Number(e.target.value))}
-                  >
-                    <option value={3}>3 months</option>
-                    <option value={2}>2 months</option>
-                    <option value={1}>1 month</option>
-                    <option value={0}>Advance only</option>
-                  </select>
-                </td>
-                <td className="px-4 py-3">
-                  <input
-                    type="checkbox"
-                    aria-label={`Offer a discount to grade ${g}`}
-                    className="size-4"
-                    checked={draft.effects[g].discount}
-                    onChange={(e) => set(g, "discount", e.target.checked)}
-                  />
-                </td>
                 <td className="tnum px-4 py-3 text-right text-body font-bold text-fg">
                   {preview[g]}
                   {preview[g] !== now[g] ? (
@@ -187,12 +159,32 @@ function Form({ data, canEdit }: { data: PayerGrades; canEdit: boolean }) {
         </table>
       </div>
 
+      <label className="flex items-start gap-3 rounded-card border border-hairline bg-card p-4">
+        <input
+          type="checkbox"
+          className="mt-1 size-4"
+          checked={draft.apply_effects}
+          onChange={(e) => setDraft((d) => ({ ...d, apply_effects: e.target.checked }))}
+        />
+        <span>
+          <span className="block text-body font-semibold text-fg">
+            Use grades for reminders and ranking
+          </span>
+          <span className="block text-prose text-fg-soft">
+            Tone applies to accounts on the default cadence; priority orders the chase queue. Off,
+            grades are only shown.
+          </span>
+        </span>
+      </label>
+
       <ul className="list-disc space-y-1 pl-5 text-prose text-fg-soft">
         <li>
           Under {draft.min_invoices} paid invoices: New, with standard tone. {preview.New} now.
         </li>
         <li>Counts invoices settled in the last {draft.lookback_months} months.</li>
         <li>Two broken promises in 6 months drop one grade.</li>
+        <li>Getting worse shows at once; getting better takes two monthly checks.</li>
+        <li>Disputed invoices are left out. Written-off ones count as 180 days late.</li>
         <li>An open invoice over 60 days overdue caps the grade at C, over 90 at D.</li>
       </ul>
 
@@ -214,7 +206,15 @@ function Form({ data, canEdit }: { data: PayerGrades; canEdit: boolean }) {
         >
           Save changes
         </AppButton>
-        <AppButton variant="text" onClick={() => setDraft(structuredClone(DEFAULT_SETTINGS))}>
+        <AppButton
+          variant="text"
+          onClick={() =>
+            setDraft((d) => ({
+              ...structuredClone(DEFAULT_SETTINGS),
+              apply_effects: d.apply_effects,
+            }))
+          }
+        >
           Reset to defaults
         </AppButton>
       </div>

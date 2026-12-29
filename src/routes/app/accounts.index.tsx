@@ -8,7 +8,7 @@ import { AppButton } from "@/components/app/AppButton";
 import { AppSkeleton } from "@/components/app/AppSkeleton";
 import { ContactPips } from "@/components/app/ContactPips";
 import { DataTable, type Column } from "@/components/app/DataTable";
-import { GradeBadge } from "@/components/app/grades/GradeBadge";
+import { GradePopover } from "@/components/app/grades/GradePopover";
 import { graded } from "@/components/app/grades/graded";
 import { GradeStrip, type GradeFilter } from "@/components/app/grades/GradeStrip";
 import { PRODUCT_NAME } from "@/lib/brand";
@@ -24,6 +24,7 @@ import {
 } from "@/lib/schemas/accounts";
 import { GRADES, type GradeOrNew } from "@/lib/payer-grades/rules";
 import { getPayerGrades, payerGradesKey } from "@/lib/services/payer-grades";
+import { canEditSettings } from "@/lib/settings-view";
 import { AccountsApiError, accountsQueryKeys, getAccounts } from "@/lib/services/accounts";
 
 /**
@@ -74,9 +75,14 @@ function AccountsPage() {
   const grades = useQuery({ queryKey: payerGradesKey, queryFn: getPayerGrades, retry: false });
   const [gradeFilter, setGradeFilter] = useState<GradeFilter>(null);
   const [gradeSort, setGradeSort] = useState<"asc" | "desc" | null>(null);
+  const { orgs } = Route.useRouteContext();
+  const canEditGrades = canEditSettings(orgs[0]?.role ?? "");
   const showGrades = grades.data !== undefined && !archivedView;
   const byAccount = new Map(
-    (grades.data?.accounts ?? []).map((a) => [a.account_id, graded(a, grades.data!.settings)]),
+    (grades.data?.accounts ?? []).map((a) => [
+      a.account_id,
+      { ...graded(a, grades.data!), account: a },
+    ]),
   );
   const rank = (id: string) => {
     const grade = byAccount.get(id)?.grade;
@@ -238,7 +244,12 @@ function AccountsPage() {
       if (!g) return "—";
       return (
         <span className="flex items-center gap-2">
-          <GradeBadge grade={g.grade} />
+          <GradePopover
+            account={g.account}
+            accountName={row.name}
+            data={grades.data!}
+            canEdit={canEditGrades}
+          />
           {g.moved ? (
             <span
               title={`${g.moved === "down" ? "Down" : "Up"} from ${g.previous} this month`}

@@ -3,30 +3,32 @@ import { useId, useState } from "react";
 
 import { AppButton } from "@/components/app/AppButton";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { GRADES, type Grade, type GradeOrNew, type GradeSettings } from "@/lib/payer-grades/rules";
+import { GRADES, type Grade, type GradeOrNew } from "@/lib/payer-grades/rules";
 import { featureErrorMessage } from "@/lib/services/feature-api";
-import { payerGradesKey, setGradeOverride } from "@/lib/services/payer-grades";
+import { payerGradesKey, setGradeOverride, type PayerGrades } from "@/lib/services/payer-grades";
 
 /** Set a grade by hand, with a reason and an end date. */
 export function OverrideDialog({
   accountId,
   accountName,
   current,
-  settings,
+  data,
   onClose,
 }: {
   accountId: string;
   accountName: string;
   current: GradeOrNew;
-  settings: GradeSettings;
+  data: PayerGrades;
   onClose: () => void;
 }) {
   const id = useId();
   const [grade, setGrade] = useState<Grade>(current === "New" ? "B" : current);
   const [reason, setReason] = useState("");
   const [until, setUntil] = useState("");
-  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  const effect = settings.effects[grade];
+  const tomorrow = new Date(Date.parse(`${data.today}T00:00:00Z`) + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const effect = data.settings.effects[grade];
   const client = useQueryClient();
   const save = useMutation({
     mutationFn: () => setGradeOverride(accountId, { grade, reason: reason.trim(), until }),
@@ -64,8 +66,8 @@ export function OverrideDialog({
             ))}
           </div>
           <p className="mt-2 text-prose text-fg-muted">
-            {effect.tone} reminders · priority ×{effect.priority} ·{" "}
-            {effect.discount ? "discount offered" : "no discount"}
+            {effect.tone} reminders · priority ×{effect.priority}
+            {data.settings.apply_effects ? "" : " (not switched on)"}
           </p>
         </fieldset>
 

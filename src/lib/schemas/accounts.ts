@@ -197,7 +197,6 @@ export const accountDetailTabSchema = z.enum([
   "contacts",
   "payments",
   "activity",
-  "behaviour",
   "settings",
 ]);
 
