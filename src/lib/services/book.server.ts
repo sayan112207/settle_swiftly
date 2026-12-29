@@ -197,7 +197,8 @@ export async function loadBook(
     const paidPaise = row.payments.reduce((sum, p) => sum + toPaise(p.amount), 0);
     const outstandingPaise = grossPaise - paidPaise;
 
-    if (outstandingPaise <= 0) {
+    // `paid` can be short of the amount: a credit note covered the rest.
+    if (outstandingPaise <= 0 || row.status === "paid") {
       // Settled: the day the last payment landed is its paid_on.
       const paidOn = row.payments.reduce<string | null>(
         (latest, p) => (latest === null || p.paid_on > latest ? p.paid_on : latest),

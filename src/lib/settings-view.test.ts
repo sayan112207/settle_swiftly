@@ -52,6 +52,7 @@ describe("settings-view", () => {
       "Team",
       "Chasing defaults",
       "Payer grades",
+      "Discounts",
       "Notifications",
     ]);
   });

@@ -6,6 +6,7 @@ import { ChevronDown, Search, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { AppButton } from "@/components/app/AppButton";
+import { InvoiceOfferBlock } from "@/components/app/discounts/InvoiceOfferBlock";
 import { SettleLoader } from "@/components/app/SettleLoader";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { usePageLoader } from "@/lib/hooks/usePageLoader";
@@ -51,6 +52,8 @@ function isUnpaidInvoice(invoice: Invoice): boolean {
 
 /** Calculate outstanding amount for an invoice (gross - payments). */
 function getOutstandingAmount(invoice: Invoice): number {
+  // A paid invoice can be short of its amount: a credit note covered the rest.
+  if (invoice.status === "paid") return 0;
   // Rounded to paise so float subtraction can't leave a settled invoice owing a sliver.
   return Math.max(0, Math.round((invoice.amount - invoice.amount_paid) * 100) / 100);
 }
@@ -158,6 +161,7 @@ function InvoicesPage() {
   const navigate = Route.useNavigate();
   const queryClient = useQueryClient();
   const orgId = orgs[0]!.id;
+  const isOwner = orgs[0]!.role === "owner";
 
   // Query state
   const invoicesQuery = useQuery({
@@ -1303,6 +1307,11 @@ function InvoicesPage() {
                   </div>
                 </div>
               </div>
+              <InvoiceOfferBlock
+                key={selectedInvoice.id}
+                invoiceId={selectedInvoice.id}
+                isOwner={isOwner}
+              />
             </div>
 
             <div className="border-t border-gray-200 p-4 flex gap-2">
