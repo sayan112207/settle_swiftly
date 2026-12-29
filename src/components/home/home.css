@@ -1587,6 +1587,22 @@ html:has(.ss) body {
   border: 1.5px dashed #2c5141;
   border-radius: 4px;
 }
+/* Same box as the card it replaces: the pane's padding, the card's width. */
+.adone {
+  position: absolute;
+  z-index: 1;
+  top: 88px;
+  bottom: 88px;
+  right: 72px;
+  width: min(460px, calc(100% - 72px - var(--g)));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed #c9c9c0;
+  border-radius: 4px;
+  font-size: 15px;
+  color: #686863;
+}
 .apill {
   display: inline-grid;
   justify-items: end;
@@ -1693,6 +1709,14 @@ html:has(.ss) body {
   .acd {
     --tx: 0px;
     --ty: calc(100% + 144px);
+  }
+  .adone {
+    top: 72px;
+    bottom: 72px;
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    width: min(460px, calc(100% - 2 * var(--g)));
   }
   .asent {
     left: var(--g);

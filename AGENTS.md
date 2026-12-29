@@ -1,12 +1,5 @@
-<!-- LOVABLE:BEGIN -->
-
 > [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — create PR, don't merge
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
-> a new feature will require a new branch
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
-
-<!-- LOVABLE:END -->
+> Avoid rewriting published git history: no force-push, no rebase of commits
+> that are already pushed. Open a PR; don't merge it yourself.
+> A new feature needs a new branch, cut from `develop`.
+> Keep `develop` in a working state.

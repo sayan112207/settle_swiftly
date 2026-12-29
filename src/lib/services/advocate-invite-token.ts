@@ -22,6 +22,37 @@ export function generateInviteToken(): string {
     .replace(/=+$/, "");
 }
 
+/**
+ * localStorage key for an invite carried through password recovery. The reset
+ * link only works in the browser that asked for it (PKCE), so storage there is
+ * enough to get the advocate back to their invite afterwards.
+ */
+export const RESET_INVITE_KEY = "ss_reset_invite";
+
+/**
+ * Stores (or, with none, clears) the invite to return to after recovery. Never
+ * throws: storage can be full or blocked, and that must not fail the reset.
+ */
+export function storeResetInvite(invite: string | undefined): void {
+  try {
+    if (invite) localStorage.setItem(RESET_INVITE_KEY, invite);
+    else localStorage.removeItem(RESET_INVITE_KEY);
+  } catch {
+    // Storage unavailable: recovery still works, it just ends at /app.
+  }
+}
+
+/** Reads and clears the stored invite; null when absent, invalid or unreadable. */
+export function takeResetInvite(): string | null {
+  try {
+    const invite = localStorage.getItem(RESET_INVITE_KEY);
+    localStorage.removeItem(RESET_INVITE_KEY);
+    return invite && isInviteToken(invite) ? invite : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Whether a path segment can be a token at all; anything else is "not found". */
 export function isInviteToken(value: string): boolean {
   return TOKEN_PATTERN.test(value);
