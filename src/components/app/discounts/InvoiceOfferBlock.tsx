@@ -64,7 +64,7 @@ function Block({
             `${data.policy.percent}% off if paid within ${data.policy.days} days of the invoice date.`}
         </p>
       ) : null}
-      {offer?.credit_note ? <CreditNote invoiceId={invoiceId} offer={offer} /> : null}
+      {offer?.credit_note ? <CreditNote offer={offer} /> : null}
 
       {data.email ? (
         <details className="rounded-lg border border-gray-200">
@@ -148,47 +148,20 @@ function Figures({ offer }: { offer: OfferView }) {
   );
 }
 
-/** The drafted note, and where its number from the books goes. */
-function CreditNote({ invoiceId, offer }: { invoiceId: string; offer: OfferView }) {
+/** The note the discount drafted. It is approved and issued with the others. */
+function CreditNote({ offer }: { offer: OfferView }) {
   const note = offer.credit_note!;
-  const [number, setNumber] = useState("");
-  const act = useOfferAction(invoiceId);
   return (
-    <div className="space-y-2 rounded-lg border border-gray-200 p-3">
+    <div className="space-y-1 rounded-lg border border-gray-200 p-3">
       <p className="text-sm font-semibold text-gray-900">
-        Credit note {note.status === "issued" ? note.number : "(draft)"} · {money(note.total)}
+        Credit note {note.number}
+        {note.status === "draft" ? " (draft)" : ""} · {money(note.total)}
       </p>
       <p className="text-sm text-gray-600">
         {note.note_type === "gst"
           ? `Value ${money(note.value)} + GST ${money(note.gst)}`
           : "Commercial credit note, no GST"}
       </p>
-      {note.status === "draft" ? (
-        <div className="flex gap-2">
-          <input
-            className="field"
-            aria-label="Credit note number"
-            placeholder="Number from your books"
-            maxLength={40}
-            value={number}
-            onChange={(e) => setNumber(e.target.value)}
-          />
-          <AppButton
-            variant="secondary"
-            loading={act.isPending}
-            disabled={!number.trim()}
-            className="shrink-0 whitespace-nowrap"
-            onClick={() => act.mutate({ action: "issue", number: number.trim() })}
-          >
-            Mark issued
-          </AppButton>
-        </div>
-      ) : null}
-      {act.isError ? (
-        <p role="alert" className="text-sm text-danger">
-          {featureErrorMessage(act.error, "Couldn't save that. Please try again.")}
-        </p>
-      ) : null}
     </div>
   );
 }

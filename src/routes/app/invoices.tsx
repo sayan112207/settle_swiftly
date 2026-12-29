@@ -7,12 +7,16 @@ import { toast } from "sonner";
 
 import { AppButton } from "@/components/app/AppButton";
 import { InvoiceOfferBlock } from "@/components/app/discounts/InvoiceOfferBlock";
+import { InvoiceLedger } from "@/components/app/notes/InvoiceLedger";
+import { NotesView } from "@/components/app/notes/NotesView";
 import { SettleLoader } from "@/components/app/SettleLoader";
 import { PRODUCT_NAME } from "@/lib/brand";
 import { usePageLoader } from "@/lib/hooks/usePageLoader";
 import { formatINR, formatOverdueDays, formatShortDate } from "@/lib/format";
 import { accountsQueryKeys, getAccounts } from "@/lib/services/accounts";
 import { DashboardApiError, dashboardQueryKeys, postChases } from "@/lib/services/dashboard";
+import { getNotes, notesKey } from "@/lib/services/notes";
+import type { NoteKind } from "@/lib/notes/rules";
 import { getInvoices, invoicesQueryKeys, type InvoiceRow } from "@/lib/services/invoices";
 import { exportInvoicesAsCSV } from "@/lib/utils/csv-export";
 import {
@@ -55,7 +59,10 @@ function getOutstandingAmount(invoice: Invoice): number {
   // A paid invoice can be short of its amount: a credit note covered the rest.
   if (invoice.status === "paid") return 0;
   // Rounded to paise so float subtraction can't leave a settled invoice owing a sliver.
-  return Math.max(0, Math.round((invoice.amount - invoice.amount_paid) * 100) / 100);
+  return Math.max(
+    0,
+    Math.round((invoice.amount + invoice.notes_net - invoice.amount_paid) * 100) / 100,
+  );
 }
 
 /** Categorize days overdue into aging buckets for display. */
@@ -186,7 +193,10 @@ function InvoicesPage() {
 
   // UI state
   const [searchInput, setSearchInput] = useState("");
-  const [viewMode, setViewMode] = useState<"all" | "collections">("all");
+  const [viewMode, setViewMode] = useState<"all" | "collections" | NoteKind>("all");
+  const [creating, setCreating] = useState<NoteKind | null>(null);
+  const noteTab = viewMode === "credit" || viewMode === "debit" ? viewMode : null;
+  const notesQuery = useQuery({ queryKey: notesKey, queryFn: getNotes, retry: false });
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
@@ -201,6 +211,13 @@ function InvoicesPage() {
   );
 
   const filterMenuRef = useRef<HTMLDivElement>(null);
+
+  // The open panel follows the list, so a note or a discount shows at once.
+  useEffect(() => {
+    setSelectedInvoice((open) =>
+      open ? (invoicesQuery.data?.find((i) => i.id === open.id) ?? open) : open,
+    );
+  }, [invoicesQuery.data]);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -545,30 +562,41 @@ function InvoicesPage() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Invoices</h1>
           <p className="mt-1 text-sm text-gray-600">
-            {viewMode === "collections"
-              ? `${filteredInvoices.length} invoice${filteredInvoices.length !== 1 ? "s" : ""} to chase · ${formatINR(String(metrics.overdue))} overdue`
-              : `${filteredInvoices.length} invoice${filteredInvoices.length !== 1 ? "s" : ""} · ${formatINR(String(metrics.outstanding))} outstanding`}
+            {noteTab
+              ? "Credit and debit notes"
+              : viewMode === "collections"
+                ? `${filteredInvoices.length} invoice${filteredInvoices.length !== 1 ? "s" : ""} to chase · ${formatINR(String(metrics.overdue))} overdue`
+                : `${filteredInvoices.length} invoice${filteredInvoices.length !== 1 ? "s" : ""} · ${formatINR(String(metrics.outstanding))} outstanding`}
           </p>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => {
-              exportInvoicesAsCSV(
-                toExportRows(filteredInvoices),
-                `invoices-${new Date().toISOString().split("T")[0]}.csv`,
-              );
-            }}
-            className="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-100"
-          >
-            Export
-          </button>
-          <Link
-            to="/app/add-entries"
-            className="flex items-center gap-1 rounded-full bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800"
-          >
-            + Add entries
-          </Link>
-        </div>
+        {noteTab ? (
+          <div className="flex gap-2">
+            <AppButton variant="secondary" onClick={() => setCreating("debit")}>
+              New debit note
+            </AppButton>
+            <AppButton onClick={() => setCreating("credit")}>New credit note</AppButton>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                exportInvoicesAsCSV(
+                  toExportRows(filteredInvoices),
+                  `invoices-${new Date().toISOString().split("T")[0]}.csv`,
+                );
+              }}
+              className="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-900 hover:bg-gray-100"
+            >
+              Export
+            </button>
+            <Link
+              to="/app/add-entries"
+              className="flex items-center gap-1 rounded-full bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800"
+            >
+              + Add entries
+            </Link>
+          </div>
+        )}
       </header>
 
       {/* Loading / error state: page-level loader, retry refetches the same query */}
@@ -685,535 +713,595 @@ function InvoicesPage() {
                 </span>
               )}
             </button>
-          </div>
-
-          {/* Filter Bar - Responsive Layout */}
-          <div ref={filterMenuRef}>
-            <div className="flex flex-wrap items-center gap-2 mb-3">
-              {/* Search */}
-              <div className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 h-10 flex-grow min-w-64 focus-within:border-gray-400 focus-within:[--tw-ring-color:transparent]">
-                <Search width="14" height="14" className="text-gray-600" />
-                <input
-                  type="search"
-                  placeholder="Search invoice, account..."
-                  value={searchInput}
-                  onChange={(e) => {
-                    setSearchInput(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="flex-1 border-none bg-transparent text-sm outline-none"
-                  style={
-                    {
-                      outline: "none",
-                      boxShadow: "none",
-                      WebkitFocusRingColor: "transparent",
-                    } as Record<string, string>
-                  }
-                />
-              </div>
-
-              {/* Quick Filters */}
-              {["Status", "Ageing", "Account", "Amount", "Invoice date", "Due date"].map(
-                (filter) => (
-                  <div key={filter} className="relative">
-                    <button
-                      onClick={() => {
-                        setOpenQuickFilter(openQuickFilter === filter ? null : filter);
-                        setColumnsOpen(false);
-                      }}
-                      className={`flex items-center gap-1 rounded-full px-3 py-2 text-sm font-semibold h-10 whitespace-nowrap ${
-                        openQuickFilter === filter
-                          ? "border border-green-200 bg-green-50 text-green-700"
-                          : "border border-gray-300 bg-white text-gray-600 hover:bg-gray-100"
-                      }`}
-                    >
-                      {filter}
-                      <ChevronDown
-                        width="12"
-                        height="12"
-                        className={`transition-transform ${openQuickFilter === filter ? "rotate-180" : ""}`}
-                      />
-                    </button>
-                    {openQuickFilter === filter && (
-                      <div className="absolute top-10 left-0 z-20 min-w-max rounded-lg border border-gray-200 bg-white shadow-lg">
-                        {filter === "Status" &&
-                          uniqueStatuses.map((status) => (
-                            <button
-                              key={status}
-                              onClick={() => handleQuickFilterSelect(filter, status)}
-                              className="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100"
-                            >
-                              {status}
-                            </button>
-                          ))}
-                        {filter === "Ageing" &&
-                          ["Not yet due", "1–30 days", "31–60 days", "61–90 days", "90+ days"].map(
-                            (bucket) => (
-                              <button
-                                key={bucket}
-                                onClick={() => handleQuickFilterSelect(filter, bucket)}
-                                className="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100"
-                              >
-                                {bucket}
-                              </button>
-                            ),
-                          )}
-                        {filter === "Account" &&
-                          uniqueAccounts.map((account) => (
-                            <button
-                              key={account}
-                              onClick={() => handleQuickFilterSelect(filter, account)}
-                              className="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100 whitespace-nowrap"
-                            >
-                              {account}
-                            </button>
-                          ))}
-                        {filter === "Amount" &&
-                          AMOUNT_BUCKETS.map((bucket) => (
-                            <button
-                              key={bucket.key}
-                              onClick={() => handleQuickFilterSelect(filter, bucket.key)}
-                              className="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100"
-                            >
-                              {bucket.label}
-                            </button>
-                          ))}
-                        {filter === "Invoice date" &&
-                          ["Today", "This week", "This month", "Last month", "This quarter"].map(
-                            (bucket) => (
-                              <button
-                                key={bucket}
-                                onClick={() => handleQuickFilterSelect(filter, bucket)}
-                                className="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100"
-                              >
-                                {bucket}
-                              </button>
-                            ),
-                          )}
-                        {filter === "Due date" &&
-                          ["Today", "This week", "This month", "Last month", "This quarter"].map(
-                            (bucket) => (
-                              <button
-                                key={bucket}
-                                onClick={() => handleQuickFilterSelect(filter, bucket)}
-                                className="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100"
-                              >
-                                {bucket}
-                              </button>
-                            ),
-                          )}
-                      </div>
-                    )}
-                  </div>
-                ),
-              )}
-
-              <button
-                type="button"
-                disabled
-                title="Coming soon"
-                aria-label="More filters (coming soon)"
-                className="flex items-center gap-1 rounded-full border border-gray-300 bg-white px-3 py-2 text-sm font-semibold h-10 whitespace-nowrap text-gray-400 cursor-not-allowed"
-              >
-                More filters
-              </button>
-
-              {/* Sort & Columns - grouped on right */}
-              <div className="flex items-center gap-2 ml-auto">
-                <select
-                  value={sortBy}
-                  onChange={(e) => {
-                    setSortBy(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  onFocus={() => setColumnsOpen(false)}
-                  className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-900 h-10 focus:border-gray-400 focus:[--tw-ring-color:transparent] focus:[box-shadow:none]"
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-
-                <div className="relative">
-                  <button
-                    onClick={() => {
-                      setColumnsOpen(!columnsOpen);
-                      setOpenQuickFilter(null);
-                    }}
-                    className="rounded-full border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-100 h-10 whitespace-nowrap focus:border-gray-400 focus:ring-0"
-                  >
-                    Columns
-                  </button>
-                  {columnsOpen && (
-                    <div className="absolute top-10 right-0 z-20 w-56 rounded-lg border border-gray-200 bg-white shadow-lg p-4">
-                      <div className="text-xs font-semibold uppercase text-gray-600 mb-3">
-                        Visible columns
-                      </div>
-                      <div className="space-y-2">
-                        {COLUMN_OPTIONS.map((col) => (
-                          <label
-                            key={col.key}
-                            className="flex items-center gap-2 text-sm cursor-pointer"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={visibleColumns.has(col.key)}
-                              onChange={(e) => {
-                                const newCols = new Set(visibleColumns);
-                                if (e.target.checked) {
-                                  newCols.add(col.key);
-                                } else {
-                                  newCols.delete(col.key);
-                                }
-                                setVisibleColumns(newCols);
-                              }}
-                              className="w-4 h-4 rounded border-gray-300"
-                            />
-                            {col.label}
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Active Filter Chips */}
-            {(filterChips.length > 0 || statusFilter) && (
-              <div className="flex flex-wrap items-center gap-2 mb-3">
-                {statusFilter && (
-                  <div className="flex items-center gap-2 rounded-full bg-gray-100 border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900">
-                    {DEEP_LINK_STATUS_LABELS[statusFilter]}
-                    <button
-                      onClick={clearStatusSearch}
-                      aria-label={`Remove ${DEEP_LINK_STATUS_LABELS[statusFilter]} filter`}
-                      className="text-gray-600 hover:text-gray-900"
-                    >
-                      ×
-                    </button>
-                  </div>
-                )}
-                {filterChips.map((chip) => (
-                  <div
-                    key={chip.key}
-                    className="flex items-center gap-2 rounded-full bg-gray-100 border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900"
-                  >
-                    {chip.label}
-                    <button
-                      onClick={() => {
-                        const newFilters = { ...activeFilters };
-                        delete newFilters[chip.key as keyof ActiveFilters];
-                        setActiveFilters(newFilters);
-                        setCurrentPage(1);
-                      }}
-                      className="text-gray-600 hover:text-gray-900"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-                <button
-                  onClick={() => {
-                    setActiveFilters({});
-                    clearStatusSearch();
-                  }}
-                  className="text-xs font-semibold text-gray-600 hover:text-gray-900"
-                >
-                  Clear all
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Saved Views */}
-          <div className="flex flex-wrap items-center gap-2 mb-3">
-            <span className="text-xs font-semibold uppercase text-gray-600">Saved</span>
-            {SAVED_VIEWS.map((view) => (
-              <button
-                key={view.label}
-                onClick={() => {
-                  setSavedView(savedView === view.label ? null : view.label);
-                  setCurrentPage(1);
-                }}
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                  view.available
-                    ? savedView === view.label
-                      ? "border border-green-200 bg-green-50 text-green-700"
-                      : "border border-gray-300 bg-white text-gray-600 hover:bg-gray-100"
-                    : "border border-gray-300 bg-white text-gray-400 cursor-not-allowed"
-                }`}
-                disabled={!view.available}
-                title={view.available ? undefined : "Coming soon"}
-                aria-label={view.available ? undefined : `${view.label} (coming soon)`}
-              >
-                {view.label}
-              </button>
-            ))}
             <button
-              type="button"
-              disabled
-              title="Coming soon"
-              aria-label="Save this view (coming soon)"
-              className="text-xs font-semibold text-gray-400 bg-none border-none cursor-not-allowed"
+              onClick={() => {
+                setViewMode("credit");
+                setSelectedRows(new Set());
+              }}
+              className={`text-sm font-semibold border-b-2 pb-2 transition-colors ${
+                viewMode === "credit"
+                  ? "text-gray-900 border-green-700"
+                  : "text-gray-600 border-transparent hover:text-gray-900"
+              }`}
             >
-              Save this view
+              Credit notes
+              {notesQuery.data
+                ? ` ${notesQuery.data.notes.filter((n) => n.kind === "credit").length}`
+                : ""}
+            </button>
+            <button
+              onClick={() => {
+                setViewMode("debit");
+                setSelectedRows(new Set());
+              }}
+              className={`text-sm font-semibold border-b-2 pb-2 transition-colors ${
+                viewMode === "debit"
+                  ? "text-gray-900 border-green-700"
+                  : "text-gray-600 border-transparent hover:text-gray-900"
+              }`}
+            >
+              Debit notes
+              {notesQuery.data
+                ? ` ${notesQuery.data.notes.filter((n) => n.kind === "debit").length}`
+                : ""}
             </button>
           </div>
 
-          {/* Bulk Action Bar */}
-          {selectedRows.size > 0 && (
-            <div className="bg-green-50 border border-green-200 rounded-lg p-3 mb-3 flex items-center justify-between">
-              <div>
-                <div className="text-sm font-semibold text-green-700">
-                  {selectedRows.size} selected
-                </div>
-              </div>
-              <div className="flex gap-2">
-                {viewMode === "collections" && (
-                  <button
-                    onClick={() => chaseMutation.mutate(Array.from(selectedRows))}
-                    disabled={chaseMutation.isPending}
-                    aria-busy={chaseMutation.isPending}
-                    className="px-3 py-1 rounded-full bg-green-700 text-white text-sm font-semibold hover:bg-green-800 disabled:opacity-50"
-                  >
-                    Chase
-                  </button>
-                )}
-                <button
-                  type="button"
-                  disabled
-                  title="Coming soon"
-                  aria-label="Record payment (coming soon)"
-                  className="px-3 py-1 rounded-full bg-white border border-gray-300 text-gray-400 text-sm font-semibold cursor-not-allowed"
-                >
-                  Record payment
-                </button>
-                <button
-                  type="button"
-                  disabled
-                  title="Coming soon"
-                  aria-label="Assign (coming soon)"
-                  className="px-3 py-1 rounded-full bg-white border border-gray-300 text-gray-400 text-sm font-semibold cursor-not-allowed"
-                >
-                  Assign
-                </button>
-                <button
-                  onClick={() => {
-                    exportInvoicesAsCSV(
-                      toExportRows(filteredInvoices.filter((inv) => selectedRows.has(inv.id))),
-                      `invoices-selected-${new Date().toISOString().split("T")[0]}.csv`,
-                    );
-                  }}
-                  className="px-3 py-1 rounded-full bg-white border border-gray-300 text-gray-900 text-sm font-semibold hover:bg-gray-100"
-                >
-                  Export
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* No results state (when filters return empty) */}
-          {isNoResults ? (
-            <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
-              <p className="text-sm font-semibold text-gray-900">
-                {viewMode === "collections"
-                  ? "No overdue invoices to collect."
-                  : "No invoices match these filters"}
-              </p>
-              {viewMode !== "collections" && (
-                <button
-                  onClick={clearAllFilters}
-                  className="mt-4 rounded-full bg-green-700 text-white px-4 py-2 text-sm font-semibold hover:bg-green-800"
-                >
-                  Clear filters
-                </button>
-              )}
-            </div>
+          {noteTab ? (
+            <NotesView
+              kind={noteTab}
+              creating={creating}
+              onCreate={setCreating}
+              onClose={() => setCreating(null)}
+            />
           ) : (
             <>
-              {/* Table */}
-              <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-                <table className="w-full border-collapse">
-                  <thead>
-                    <tr className="border-b border-gray-200 bg-gray-50">
-                      <th className="px-4 py-3 w-12">
-                        <input
-                          type="checkbox"
-                          checked={pageAllChecked}
-                          onChange={togglePageSelection}
-                          className="w-4 h-4"
-                        />
-                      </th>
-                      {COLUMN_OPTIONS.filter((col) => visibleColumns.has(col.key)).map((col) => (
-                        <th
-                          key={col.key}
-                          className={`px-4 py-3 text-xs font-semibold uppercase text-gray-600 ${
-                            col.align === "right" ? "text-right" : "text-left"
-                          }`}
-                        >
-                          {col.label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paginatedInvoices.map((invoice) => {
-                      const displayStatus = getDisplayStatus(invoice);
-                      const colors = getStatusColor(displayStatus);
-                      const isSelected = selectedRows.has(invoice.id);
-                      const isUnpaid = isUnpaidInvoice(invoice);
-                      return (
-                        <tr
-                          key={invoice.id}
-                          onClick={() => setSelectedInvoice(invoice)}
-                          className={`border-b border-gray-200 cursor-pointer hover:bg-gray-50 ${
-                            isSelected ? "bg-green-50" : ""
-                          }`}
-                        >
-                          <td
-                            className="px-4 py-3"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleRowSelection(invoice.id);
-                            }}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => {}}
-                              className="w-4 h-4"
-                            />
-                          </td>
-                          {visibleColumns.has("invoice") && (
-                            <td className="px-4 py-3 text-sm text-green-700 font-semibold">
-                              {invoice.invoice_number}
-                            </td>
-                          )}
-                          {visibleColumns.has("account") && (
-                            <td className="px-4 py-3 text-sm font-semibold text-gray-900">
-                              {accountNames.get(invoice.account_id) ?? invoice.account_id}
-                            </td>
-                          )}
-                          {visibleColumns.has("invoiceDate") && (
-                            <td className="px-4 py-3 text-sm text-gray-600">
-                              {formatShortDate(invoice.issue_date)}
-                            </td>
-                          )}
-                          {visibleColumns.has("dueDate") && (
-                            <td className="px-4 py-3 text-sm text-gray-600">
-                              {formatShortDate(invoice.due_date)}
-                            </td>
-                          )}
-                          {visibleColumns.has("amount") && (
-                            <td className="px-4 py-3 text-right text-sm text-gray-900">
-                              {formatINR(String(invoice.amount))}
-                            </td>
-                          )}
-                          {visibleColumns.has("paid") && (
-                            <td className="px-4 py-3 text-right text-sm text-gray-600">
-                              {formatINR(String(invoice.amount_paid))}
-                            </td>
-                          )}
-                          {visibleColumns.has("outstanding") && (
-                            <td className="px-4 py-3 text-right text-sm font-semibold text-gray-900">
-                              {formatINR(String(getOutstandingAmount(invoice)))}
-                            </td>
-                          )}
-                          {visibleColumns.has("ageing") && (
-                            <td className="px-4 py-3 text-right text-sm text-gray-600">
-                              {isUnpaid ? getAgingBucket(getDaysOverdue(invoice.due_date)) : "—"}
-                            </td>
-                          )}
-                          {visibleColumns.has("status") && (
-                            <td className="px-4 py-3">
-                              <span
-                                className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                                  colors.bg
-                                } ${colors.text}`}
-                              >
-                                {displayStatus}
-                              </span>
-                            </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              {/* Filter Bar - Responsive Layout */}
+              <div ref={filterMenuRef}>
+                <div className="flex flex-wrap items-center gap-2 mb-3">
+                  {/* Search */}
+                  <div className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 h-10 flex-grow min-w-64 focus-within:border-gray-400 focus-within:[--tw-ring-color:transparent]">
+                    <Search width="14" height="14" className="text-gray-600" />
+                    <input
+                      type="search"
+                      placeholder="Search invoice, account..."
+                      value={searchInput}
+                      onChange={(e) => {
+                        setSearchInput(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      className="flex-1 border-none bg-transparent text-sm outline-none"
+                      style={
+                        {
+                          outline: "none",
+                          boxShadow: "none",
+                          WebkitFocusRingColor: "transparent",
+                        } as Record<string, string>
+                      }
+                    />
+                  </div>
 
-              {/* Pagination */}
-              <div className="flex items-center justify-between gap-4 mt-4">
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <span>
-                    Showing {filteredInvoices.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}–
-                    {Math.min(currentPage * pageSize, filteredInvoices.length)} of{" "}
-                    {filteredInvoices.length}
-                  </span>
-                  <select
-                    value={pageSize}
-                    onChange={(e) => {
-                      setPageSize(Number(e.target.value));
-                      setCurrentPage(1);
-                    }}
-                    className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm"
+                  {/* Quick Filters */}
+                  {["Status", "Ageing", "Account", "Amount", "Invoice date", "Due date"].map(
+                    (filter) => (
+                      <div key={filter} className="relative">
+                        <button
+                          onClick={() => {
+                            setOpenQuickFilter(openQuickFilter === filter ? null : filter);
+                            setColumnsOpen(false);
+                          }}
+                          className={`flex items-center gap-1 rounded-full px-3 py-2 text-sm font-semibold h-10 whitespace-nowrap ${
+                            openQuickFilter === filter
+                              ? "border border-green-200 bg-green-50 text-green-700"
+                              : "border border-gray-300 bg-white text-gray-600 hover:bg-gray-100"
+                          }`}
+                        >
+                          {filter}
+                          <ChevronDown
+                            width="12"
+                            height="12"
+                            className={`transition-transform ${openQuickFilter === filter ? "rotate-180" : ""}`}
+                          />
+                        </button>
+                        {openQuickFilter === filter && (
+                          <div className="absolute top-10 left-0 z-20 min-w-max rounded-lg border border-gray-200 bg-white shadow-lg">
+                            {filter === "Status" &&
+                              uniqueStatuses.map((status) => (
+                                <button
+                                  key={status}
+                                  onClick={() => handleQuickFilterSelect(filter, status)}
+                                  className="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100"
+                                >
+                                  {status}
+                                </button>
+                              ))}
+                            {filter === "Ageing" &&
+                              [
+                                "Not yet due",
+                                "1–30 days",
+                                "31–60 days",
+                                "61–90 days",
+                                "90+ days",
+                              ].map((bucket) => (
+                                <button
+                                  key={bucket}
+                                  onClick={() => handleQuickFilterSelect(filter, bucket)}
+                                  className="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100"
+                                >
+                                  {bucket}
+                                </button>
+                              ))}
+                            {filter === "Account" &&
+                              uniqueAccounts.map((account) => (
+                                <button
+                                  key={account}
+                                  onClick={() => handleQuickFilterSelect(filter, account)}
+                                  className="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100 whitespace-nowrap"
+                                >
+                                  {account}
+                                </button>
+                              ))}
+                            {filter === "Amount" &&
+                              AMOUNT_BUCKETS.map((bucket) => (
+                                <button
+                                  key={bucket.key}
+                                  onClick={() => handleQuickFilterSelect(filter, bucket.key)}
+                                  className="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100"
+                                >
+                                  {bucket.label}
+                                </button>
+                              ))}
+                            {filter === "Invoice date" &&
+                              [
+                                "Today",
+                                "This week",
+                                "This month",
+                                "Last month",
+                                "This quarter",
+                              ].map((bucket) => (
+                                <button
+                                  key={bucket}
+                                  onClick={() => handleQuickFilterSelect(filter, bucket)}
+                                  className="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100"
+                                >
+                                  {bucket}
+                                </button>
+                              ))}
+                            {filter === "Due date" &&
+                              [
+                                "Today",
+                                "This week",
+                                "This month",
+                                "Last month",
+                                "This quarter",
+                              ].map((bucket) => (
+                                <button
+                                  key={bucket}
+                                  onClick={() => handleQuickFilterSelect(filter, bucket)}
+                                  className="block w-full px-4 py-2 text-left text-sm hover:bg-gray-100"
+                                >
+                                  {bucket}
+                                </button>
+                              ))}
+                          </div>
+                        )}
+                      </div>
+                    ),
+                  )}
+
+                  <button
+                    type="button"
+                    disabled
+                    title="Coming soon"
+                    aria-label="More filters (coming soon)"
+                    className="flex items-center gap-1 rounded-full border border-gray-300 bg-white px-3 py-2 text-sm font-semibold h-10 whitespace-nowrap text-gray-400 cursor-not-allowed"
                   >
-                    {PAGE_SIZE_OPTIONS.map((size) => (
-                      <option key={size} value={size}>
-                        {size} rows
-                      </option>
-                    ))}
-                  </select>
+                    More filters
+                  </button>
+
+                  {/* Sort & Columns - grouped on right */}
+                  <div className="flex items-center gap-2 ml-auto">
+                    <select
+                      value={sortBy}
+                      onChange={(e) => {
+                        setSortBy(e.target.value);
+                        setCurrentPage(1);
+                      }}
+                      onFocus={() => setColumnsOpen(false)}
+                      className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-900 h-10 focus:border-gray-400 focus:[--tw-ring-color:transparent] focus:[box-shadow:none]"
+                    >
+                      {SORT_OPTIONS.map((option) => (
+                        <option key={option} value={option}>
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="relative">
+                      <button
+                        onClick={() => {
+                          setColumnsOpen(!columnsOpen);
+                          setOpenQuickFilter(null);
+                        }}
+                        className="rounded-full border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-100 h-10 whitespace-nowrap focus:border-gray-400 focus:ring-0"
+                      >
+                        Columns
+                      </button>
+                      {columnsOpen && (
+                        <div className="absolute top-10 right-0 z-20 w-56 rounded-lg border border-gray-200 bg-white shadow-lg p-4">
+                          <div className="text-xs font-semibold uppercase text-gray-600 mb-3">
+                            Visible columns
+                          </div>
+                          <div className="space-y-2">
+                            {COLUMN_OPTIONS.map((col) => (
+                              <label
+                                key={col.key}
+                                className="flex items-center gap-2 text-sm cursor-pointer"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={visibleColumns.has(col.key)}
+                                  onChange={(e) => {
+                                    const newCols = new Set(visibleColumns);
+                                    if (e.target.checked) {
+                                      newCols.add(col.key);
+                                    } else {
+                                      newCols.delete(col.key);
+                                    }
+                                    setVisibleColumns(newCols);
+                                  }}
+                                  className="w-4 h-4 rounded border-gray-300"
+                                />
+                                {col.label}
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
-                {totalPages > 1 && (
-                  <div className="flex gap-1">
-                    <button
-                      onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                      disabled={currentPage === 1}
-                      className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm disabled:opacity-50"
-                    >
-                      ‹
-                    </button>
-                    {Array.from({ length: totalPages }, (_, i) => i + 1)
-                      .slice(Math.max(0, currentPage - 2), Math.max(3, currentPage + 1))
-                      .map((page) => (
+                {/* Active Filter Chips */}
+                {(filterChips.length > 0 || statusFilter) && (
+                  <div className="flex flex-wrap items-center gap-2 mb-3">
+                    {statusFilter && (
+                      <div className="flex items-center gap-2 rounded-full bg-gray-100 border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900">
+                        {DEEP_LINK_STATUS_LABELS[statusFilter]}
                         <button
-                          key={page}
-                          onClick={() => setCurrentPage(page)}
-                          className={`rounded-lg border px-2 py-1 text-sm font-semibold ${
-                            currentPage === page
-                              ? "border-green-700 bg-green-700 text-white"
-                              : "border-gray-300 bg-white text-gray-900 hover:bg-gray-100"
-                          }`}
+                          onClick={clearStatusSearch}
+                          aria-label={`Remove ${DEEP_LINK_STATUS_LABELS[statusFilter]} filter`}
+                          className="text-gray-600 hover:text-gray-900"
                         >
-                          {page}
+                          ×
                         </button>
-                      ))}
-                    {Math.max(3, currentPage + 1) < totalPages && (
-                      <>
-                        <span className="px-2 py-1 text-gray-400">…</span>
-                        <button
-                          onClick={() => setCurrentPage(totalPages)}
-                          className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 hover:bg-gray-100"
-                        >
-                          {totalPages}
-                        </button>
-                      </>
+                      </div>
                     )}
+                    {filterChips.map((chip) => (
+                      <div
+                        key={chip.key}
+                        className="flex items-center gap-2 rounded-full bg-gray-100 border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900"
+                      >
+                        {chip.label}
+                        <button
+                          onClick={() => {
+                            const newFilters = { ...activeFilters };
+                            delete newFilters[chip.key as keyof ActiveFilters];
+                            setActiveFilters(newFilters);
+                            setCurrentPage(1);
+                          }}
+                          className="text-gray-600 hover:text-gray-900"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
                     <button
-                      onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                      disabled={currentPage === totalPages}
-                      className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm disabled:opacity-50"
+                      onClick={() => {
+                        setActiveFilters({});
+                        clearStatusSearch();
+                      }}
+                      className="text-xs font-semibold text-gray-600 hover:text-gray-900"
                     >
-                      ›
+                      Clear all
                     </button>
                   </div>
                 )}
               </div>
+
+              {/* Saved Views */}
+              <div className="flex flex-wrap items-center gap-2 mb-3">
+                <span className="text-xs font-semibold uppercase text-gray-600">Saved</span>
+                {SAVED_VIEWS.map((view) => (
+                  <button
+                    key={view.label}
+                    onClick={() => {
+                      setSavedView(savedView === view.label ? null : view.label);
+                      setCurrentPage(1);
+                    }}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                      view.available
+                        ? savedView === view.label
+                          ? "border border-green-200 bg-green-50 text-green-700"
+                          : "border border-gray-300 bg-white text-gray-600 hover:bg-gray-100"
+                        : "border border-gray-300 bg-white text-gray-400 cursor-not-allowed"
+                    }`}
+                    disabled={!view.available}
+                    title={view.available ? undefined : "Coming soon"}
+                    aria-label={view.available ? undefined : `${view.label} (coming soon)`}
+                  >
+                    {view.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled
+                  title="Coming soon"
+                  aria-label="Save this view (coming soon)"
+                  className="text-xs font-semibold text-gray-400 bg-none border-none cursor-not-allowed"
+                >
+                  Save this view
+                </button>
+              </div>
+
+              {/* Bulk Action Bar */}
+              {selectedRows.size > 0 && (
+                <div className="bg-green-50 border border-green-200 rounded-lg p-3 mb-3 flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-semibold text-green-700">
+                      {selectedRows.size} selected
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    {viewMode === "collections" && (
+                      <button
+                        onClick={() => chaseMutation.mutate(Array.from(selectedRows))}
+                        disabled={chaseMutation.isPending}
+                        aria-busy={chaseMutation.isPending}
+                        className="px-3 py-1 rounded-full bg-green-700 text-white text-sm font-semibold hover:bg-green-800 disabled:opacity-50"
+                      >
+                        Chase
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled
+                      title="Coming soon"
+                      aria-label="Record payment (coming soon)"
+                      className="px-3 py-1 rounded-full bg-white border border-gray-300 text-gray-400 text-sm font-semibold cursor-not-allowed"
+                    >
+                      Record payment
+                    </button>
+                    <button
+                      type="button"
+                      disabled
+                      title="Coming soon"
+                      aria-label="Assign (coming soon)"
+                      className="px-3 py-1 rounded-full bg-white border border-gray-300 text-gray-400 text-sm font-semibold cursor-not-allowed"
+                    >
+                      Assign
+                    </button>
+                    <button
+                      onClick={() => {
+                        exportInvoicesAsCSV(
+                          toExportRows(filteredInvoices.filter((inv) => selectedRows.has(inv.id))),
+                          `invoices-selected-${new Date().toISOString().split("T")[0]}.csv`,
+                        );
+                      }}
+                      className="px-3 py-1 rounded-full bg-white border border-gray-300 text-gray-900 text-sm font-semibold hover:bg-gray-100"
+                    >
+                      Export
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* No results state (when filters return empty) */}
+              {isNoResults ? (
+                <div className="rounded-lg border border-gray-200 bg-white p-8 text-center">
+                  <p className="text-sm font-semibold text-gray-900">
+                    {viewMode === "collections"
+                      ? "No overdue invoices to collect."
+                      : "No invoices match these filters"}
+                  </p>
+                  {viewMode !== "collections" && (
+                    <button
+                      onClick={clearAllFilters}
+                      className="mt-4 rounded-full bg-green-700 text-white px-4 py-2 text-sm font-semibold hover:bg-green-800"
+                    >
+                      Clear filters
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {/* Table */}
+                  <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+                    <table className="w-full border-collapse">
+                      <thead>
+                        <tr className="border-b border-gray-200 bg-gray-50">
+                          <th className="px-4 py-3 w-12">
+                            <input
+                              type="checkbox"
+                              checked={pageAllChecked}
+                              onChange={togglePageSelection}
+                              className="w-4 h-4"
+                            />
+                          </th>
+                          {COLUMN_OPTIONS.filter((col) => visibleColumns.has(col.key)).map(
+                            (col) => (
+                              <th
+                                key={col.key}
+                                className={`px-4 py-3 text-xs font-semibold uppercase text-gray-600 ${
+                                  col.align === "right" ? "text-right" : "text-left"
+                                }`}
+                              >
+                                {col.label}
+                              </th>
+                            ),
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {paginatedInvoices.map((invoice) => {
+                          const displayStatus = getDisplayStatus(invoice);
+                          const colors = getStatusColor(displayStatus);
+                          const isSelected = selectedRows.has(invoice.id);
+                          const isUnpaid = isUnpaidInvoice(invoice);
+                          return (
+                            <tr
+                              key={invoice.id}
+                              onClick={() => setSelectedInvoice(invoice)}
+                              className={`border-b border-gray-200 cursor-pointer hover:bg-gray-50 ${
+                                isSelected ? "bg-green-50" : ""
+                              }`}
+                            >
+                              <td
+                                className="px-4 py-3"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleRowSelection(invoice.id);
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => {}}
+                                  className="w-4 h-4"
+                                />
+                              </td>
+                              {visibleColumns.has("invoice") && (
+                                <td className="px-4 py-3 text-sm text-green-700 font-semibold">
+                                  {invoice.invoice_number}
+                                </td>
+                              )}
+                              {visibleColumns.has("account") && (
+                                <td className="px-4 py-3 text-sm font-semibold text-gray-900">
+                                  {accountNames.get(invoice.account_id) ?? invoice.account_id}
+                                </td>
+                              )}
+                              {visibleColumns.has("invoiceDate") && (
+                                <td className="px-4 py-3 text-sm text-gray-600">
+                                  {formatShortDate(invoice.issue_date)}
+                                </td>
+                              )}
+                              {visibleColumns.has("dueDate") && (
+                                <td className="px-4 py-3 text-sm text-gray-600">
+                                  {formatShortDate(invoice.due_date)}
+                                </td>
+                              )}
+                              {visibleColumns.has("amount") && (
+                                <td className="px-4 py-3 text-right text-sm text-gray-900">
+                                  {formatINR(String(invoice.amount))}
+                                </td>
+                              )}
+                              {visibleColumns.has("paid") && (
+                                <td className="px-4 py-3 text-right text-sm text-gray-600">
+                                  {formatINR(String(invoice.amount_paid))}
+                                </td>
+                              )}
+                              {visibleColumns.has("outstanding") && (
+                                <td className="px-4 py-3 text-right text-sm font-semibold text-gray-900">
+                                  {formatINR(String(getOutstandingAmount(invoice)))}
+                                </td>
+                              )}
+                              {visibleColumns.has("ageing") && (
+                                <td className="px-4 py-3 text-right text-sm text-gray-600">
+                                  {isUnpaid
+                                    ? getAgingBucket(getDaysOverdue(invoice.due_date))
+                                    : "—"}
+                                </td>
+                              )}
+                              {visibleColumns.has("status") && (
+                                <td className="px-4 py-3">
+                                  <span
+                                    className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                      colors.bg
+                                    } ${colors.text}`}
+                                  >
+                                    {displayStatus}
+                                  </span>
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Pagination */}
+                  <div className="flex items-center justify-between gap-4 mt-4">
+                    <div className="flex items-center gap-2 text-sm text-gray-600">
+                      <span>
+                        Showing{" "}
+                        {filteredInvoices.length === 0 ? 0 : (currentPage - 1) * pageSize + 1}–
+                        {Math.min(currentPage * pageSize, filteredInvoices.length)} of{" "}
+                        {filteredInvoices.length}
+                      </span>
+                      <select
+                        value={pageSize}
+                        onChange={(e) => {
+                          setPageSize(Number(e.target.value));
+                          setCurrentPage(1);
+                        }}
+                        className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm"
+                      >
+                        {PAGE_SIZE_OPTIONS.map((size) => (
+                          <option key={size} value={size}>
+                            {size} rows
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {totalPages > 1 && (
+                      <div className="flex gap-1">
+                        <button
+                          onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                          disabled={currentPage === 1}
+                          className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm disabled:opacity-50"
+                        >
+                          ‹
+                        </button>
+                        {Array.from({ length: totalPages }, (_, i) => i + 1)
+                          .slice(Math.max(0, currentPage - 2), Math.max(3, currentPage + 1))
+                          .map((page) => (
+                            <button
+                              key={page}
+                              onClick={() => setCurrentPage(page)}
+                              className={`rounded-lg border px-2 py-1 text-sm font-semibold ${
+                                currentPage === page
+                                  ? "border-green-700 bg-green-700 text-white"
+                                  : "border-gray-300 bg-white text-gray-900 hover:bg-gray-100"
+                              }`}
+                            >
+                              {page}
+                            </button>
+                          ))}
+                        {Math.max(3, currentPage + 1) < totalPages && (
+                          <>
+                            <span className="px-2 py-1 text-gray-400">…</span>
+                            <button
+                              onClick={() => setCurrentPage(totalPages)}
+                              className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm text-gray-900 hover:bg-gray-100"
+                            >
+                              {totalPages}
+                            </button>
+                          </>
+                        )}
+                        <button
+                          onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                          disabled={currentPage === totalPages}
+                          className="rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm disabled:opacity-50"
+                        >
+                          ›
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
             </>
           )}
         </>
@@ -1248,7 +1336,8 @@ function InvoicesPage() {
                 {formatINR(String(getOutstandingAmount(selectedInvoice)))}
               </div>
               <p className="text-sm text-gray-600 mt-1">
-                outstanding of {formatINR(String(selectedInvoice.amount))}
+                outstanding of{" "}
+                {formatINR(String(selectedInvoice.amount + selectedInvoice.notes_net))}
               </p>
               <Link
                 to="/app/accounts/$accountId"
@@ -1307,6 +1396,7 @@ function InvoicesPage() {
                   </div>
                 </div>
               </div>
+              <InvoiceLedger key={`ledger-${selectedInvoice.id}`} invoiceId={selectedInvoice.id} />
               <InvoiceOfferBlock
                 key={selectedInvoice.id}
                 invoiceId={selectedInvoice.id}

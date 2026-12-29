@@ -137,6 +137,8 @@ type InvoiceRow = {
   account_id: string;
   invoice_number: string;
   amount: number;
+  /** Debit notes less credit notes. */
+  notes_net: number;
   issue_date: string;
   due_date: string;
   status: string;
@@ -174,7 +176,8 @@ export async function loadBook(
     let query = supabase
       .from("invoices")
       .select(
-        "id, account_id, invoice_number, amount, issue_date, due_date, status, disputed_at, " +
+        "id, account_id, invoice_number, amount, notes_net, issue_date, due_date, status, " +
+          "disputed_at, " +
           "promised_date, promised_at, promise_broken_count, last_promise_broken_at, " +
           "payments(amount, paid_on), reminders(status, sent_at)",
       )
@@ -195,7 +198,7 @@ export async function loadBook(
 
     const grossPaise = toPaise(row.amount);
     const paidPaise = row.payments.reduce((sum, p) => sum + toPaise(p.amount), 0);
-    const outstandingPaise = grossPaise - paidPaise;
+    const outstandingPaise = grossPaise + toPaise(row.notes_net) - paidPaise;
 
     // `paid` can be short of the amount: a credit note covered the rest.
     if (outstandingPaise <= 0 || row.status === "paid") {

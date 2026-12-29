@@ -14,6 +14,102 @@ export type Database = {
   }
   public: {
     Tables: {
+      adjustment_notes: {
+        Row: {
+          approved_by: string | null
+          booked_at: string | null
+          books_ref: string | null
+          cgst: number
+          created_at: string
+          created_by: string | null
+          id: string
+          igst: number
+          invoice_id: string
+          issued_on: string | null
+          kind: string
+          lines: Json
+          note_date: string
+          number: string
+          offer_id: string | null
+          org_id: string
+          reason: string
+          recipient_status: string
+          rejection_kept: boolean
+          reverses_id: string | null
+          sent_at: string | null
+          seq: number
+          sgst: number
+          source: string
+          source_ref: string | null
+          status: string
+          supply: string
+          taxable: number
+          total: number
+        }
+        Insert: {
+          approved_by?: string | null
+          booked_at?: string | null
+          books_ref?: string | null
+          cgst?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          igst?: number
+          invoice_id: string
+          issued_on?: string | null
+          kind: string
+          lines: Json
+          note_date: string
+          number: string
+          offer_id?: string | null
+          org_id: string
+          reason: string
+          recipient_status?: string
+          rejection_kept?: boolean
+          reverses_id?: string | null
+          sent_at?: string | null
+          seq: number
+          sgst?: number
+          source?: string
+          source_ref?: string | null
+          status?: string
+          supply: string
+          taxable: number
+          total: number
+        }
+        Update: {
+          approved_by?: string | null
+          booked_at?: string | null
+          books_ref?: string | null
+          cgst?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          igst?: number
+          invoice_id?: string
+          issued_on?: string | null
+          kind?: string
+          lines?: Json
+          note_date?: string
+          number?: string
+          offer_id?: string | null
+          org_id?: string
+          reason?: string
+          recipient_status?: string
+          rejection_kept?: boolean
+          reverses_id?: string | null
+          sent_at?: string | null
+          seq?: number
+          sgst?: number
+          source?: string
+          source_ref?: string | null
+          status?: string
+          supply?: string
+          taxable?: number
+          total?: number
+        }
+        Relationships: []
+      }
       account_cadence_steps: {
         Row: {
           account_id: string
@@ -1383,6 +1479,7 @@ export type Database = {
           invoice_number_normalized: string | null
           issue_date: string
           last_promise_broken_at: string | null
+          notes_net: number
           org_id: string
           promise_broken_count: number
           promised_at: string | null
@@ -1403,6 +1500,7 @@ export type Database = {
           invoice_number_normalized?: string | null
           issue_date?: string
           last_promise_broken_at?: string | null
+          notes_net?: number
           org_id: string
           promise_broken_count?: number
           promised_at?: string | null
@@ -1423,6 +1521,7 @@ export type Database = {
           invoice_number_normalized?: string | null
           issue_date?: string
           last_promise_broken_at?: string | null
+          notes_net?: number
           org_id?: string
           promise_broken_count?: number
           promised_at?: string | null
@@ -1612,51 +1711,6 @@ export type Database = {
           name?: string
           timezone?: string
           updated_at?: string
-        }
-        Relationships: []
-      }
-      credit_notes: {
-        Row: {
-          created_at: string
-          gst: number
-          id: string
-          invoice_id: string
-          issued_on: string | null
-          note_type: string
-          number: string | null
-          offer_id: string
-          org_id: string
-          status: string
-          total: number
-          value: number
-        }
-        Insert: {
-          created_at?: string
-          gst: number
-          id?: string
-          invoice_id: string
-          issued_on?: string | null
-          note_type: string
-          number?: string | null
-          offer_id: string
-          org_id: string
-          status?: string
-          total: number
-          value: number
-        }
-        Update: {
-          created_at?: string
-          gst?: number
-          id?: string
-          invoice_id?: string
-          issued_on?: string | null
-          note_type?: string
-          number?: string | null
-          offer_id?: string
-          org_id?: string
-          status?: string
-          total?: number
-          value?: number
         }
         Relationships: []
       }
@@ -2114,6 +2168,22 @@ export type Database = {
       }
     }
     Functions: {
+      note_action: {
+        Args: { p_action: string; p_note: string; p_value?: string }
+        Returns: string
+      }
+      note_create: {
+        Args: {
+          p_date: string
+          p_invoice: string
+          p_kind: string
+          p_lines: Json
+          p_reason: string
+          p_reverses?: string
+          p_supply: string
+        }
+        Returns: string
+      }
       discount_offer_apply: {
         Args: { p_offer: string; p_allow_late?: boolean }
         Returns: string

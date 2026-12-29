@@ -40,7 +40,7 @@ export const offerViewSchema = z.object({
       gst: z.number(),
       total: z.number(),
       status: z.enum(["draft", "issued"]),
-      number: z.string().nullable(),
+      number: z.string(),
     })
     .nullable(),
 });
@@ -64,10 +64,9 @@ export const invoiceOfferSchema = z.object({
 });
 
 /** `POST /invoices/{id}/offer` */
-export const offerActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.enum(["create", "withdraw", "send", "apply", "allow", "refuse"]) }),
-  z.object({ action: z.literal("issue"), number: z.string().trim().min(1).max(40) }),
-]);
+export const offerActionSchema = z.object({
+  action: z.enum(["create", "withdraw", "send", "apply", "allow", "refuse"]),
+});
 
 export type OfferView = z.infer<typeof offerViewSchema>;
 export type Discounts = z.infer<typeof discountsSchema>;
