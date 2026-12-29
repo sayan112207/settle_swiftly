@@ -130,6 +130,11 @@ function ChasingLayout() {
     },
   });
 
+  function onApproved(approved: readonly string[]) {
+    const done = new Set(approved);
+    setUnsentIds((current) => current.filter((id) => !done.has(id)));
+  }
+
   // Honours skips made since the failure, as a fresh Approve all would.
   const retryIds = unsentIds.filter((id) => !skippedIds.has(id));
 
@@ -156,7 +161,7 @@ function ChasingLayout() {
   );
 
   return (
-    <ChasingContext.Provider value={{ skippedIds, setSkippedIds }}>
+    <ChasingContext.Provider value={{ skippedIds, setSkippedIds, onApproved }}>
       <div className="space-y-6">
         {isOverrides ? null : (
           <>

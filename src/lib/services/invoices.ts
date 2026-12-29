@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { importInvoicesSchema } from "@/lib/schemas/invoices";
 import { fetchAllPages } from "@/lib/services/api.server";
+import { toPaise } from "@/lib/services/dashboard-rules";
 import { getUserSupabase } from "@/lib/supabase/user-client.server";
 
 export const invoicesQueryKeys = {
@@ -105,6 +106,7 @@ type InvoiceQueryRow = Pick<
 type PaymentQueryRow = {
   invoice_id: string;
   amount: number;
+  tds_amount: number;
 };
 
 export const getInvoices = createServerFn({ method: "GET" })
@@ -144,7 +146,7 @@ export const getInvoices = createServerFn({ method: "GET" })
       while (hasMore) {
         const { data: payments, error: paymentsError } = await supabase
           .from("payments")
-          .select("invoice_id, amount")
+          .select("invoice_id, amount, tds_amount")
           .eq("org_id", data.org_id)
           // A stable order so pages don't skip or repeat rows. No .in() on
           // invoice IDs: org_id already scopes this, and listing every ID
@@ -167,17 +169,20 @@ export const getInvoices = createServerFn({ method: "GET" })
       }
     }
 
-    const paymentsByInvoice = new Map<string, number>();
+    // Summed in integer paise, so float drift can't leave a settled invoice
+    // owing ₹0.0000001 and keep it in the unpaid set.
+    const paidPaise = new Map<string, number>();
     allPayments.forEach((payment) => {
-      const current = paymentsByInvoice.get(payment.invoice_id) ?? 0;
-      // Rounded to paise each step so float drift can't leave a settled
-      // invoice owing ₹0.0000001 and keep it in the unpaid set.
-      paymentsByInvoice.set(payment.invoice_id, Math.round((current + payment.amount) * 100) / 100);
+      const current = paidPaise.get(payment.invoice_id) ?? 0;
+      paidPaise.set(
+        payment.invoice_id,
+        current + toPaise(payment.amount) + toPaise(payment.tds_amount),
+      );
     });
 
     // Add calculated amount_paid to each invoice
     return invoiceList.map((inv) => ({
       ...inv,
-      amount_paid: paymentsByInvoice.get(inv.id) ?? 0,
+      amount_paid: (paidPaise.get(inv.id) ?? 0) / 100,
     }));
   });

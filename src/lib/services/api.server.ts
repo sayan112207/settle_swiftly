@@ -176,6 +176,34 @@ export function requireIfMatch(request: Request): string {
  * statuses and copy.
  */
 const RPC_ERRORS: Record<string, { status: number; message: string }> = {
+  // The payment matching queue.
+  payment_forbidden: { status: 403, message: "Only an owner or admin can change payments." },
+  payment_not_found: { status: 404, message: "That payment is no longer in the queue." },
+  payment_account_not_found: { status: 404, message: "We couldn't find that client." },
+  payment_already_resolved: {
+    status: 409,
+    message: "Someone has already dealt with this payment. Reload and check.",
+  },
+  posted_to_books: {
+    status: 409,
+    message: "This receipt is in your books. Confirm that you'll reverse it there too.",
+  },
+  payment_account_mismatch: { status: 422, message: "This payment belongs to another client." },
+  payment_invalid_allocation: { status: 422, message: "Check the amounts and try again." },
+  payment_invoice_not_open: {
+    status: 409,
+    message: "One of these invoices is no longer open. Reload and try again.",
+  },
+  payment_already_on_invoice: {
+    status: 409,
+    message: "Part of this payment is already on that invoice. Reverse it first.",
+  },
+  payment_over_outstanding: {
+    status: 409,
+    message: "Payment plus TDS is more than what is owed. Reload and check.",
+  },
+  payment_over_applied: { status: 422, message: "You've applied more than was received." },
+  payment_reason_required: { status: 422, message: "Add a reason under 200 characters." },
   stale_write: { status: 409, message: STALE_WRITE_MESSAGE },
   last_p0_required: {
     status: 409,

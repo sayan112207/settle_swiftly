@@ -145,7 +145,7 @@ type InvoiceRow = {
   promised_at: string | null;
   promise_broken_count: number;
   last_promise_broken_at: string | null;
-  payments: Array<{ amount: number; paid_on: string }>;
+  payments: Array<{ amount: number; tds_amount: number; paid_on: string }>;
   reminders: Array<{ status: string; sent_at: string | null }>;
 };
 
@@ -176,7 +176,7 @@ export async function loadBook(
       .select(
         "id, account_id, invoice_number, amount, issue_date, due_date, status, disputed_at, " +
           "promised_date, promised_at, promise_broken_count, last_promise_broken_at, " +
-          "payments(amount, paid_on), reminders(status, sent_at)",
+          "payments(amount, tds_amount, paid_on), reminders(status, sent_at)",
       )
       .eq("org_id", orgId)
       .eq("currency", "INR")
@@ -194,7 +194,10 @@ export async function loadBook(
     if (!account) continue; // archived, or not in scope
 
     const grossPaise = toPaise(row.amount);
-    const paidPaise = row.payments.reduce((sum, p) => sum + toPaise(p.amount), 0);
+    const paidPaise = row.payments.reduce(
+      (sum, p) => sum + toPaise(p.amount) + toPaise(p.tds_amount),
+      0,
+    );
     const outstandingPaise = grossPaise - paidPaise;
 
     if (outstandingPaise <= 0) {

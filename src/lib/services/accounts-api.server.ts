@@ -518,6 +518,7 @@ const PAYMENT_SOURCES: readonly PaymentSource[] = ["Bank alert", "Manual", "Stat
 type PaymentRow = {
   id: string;
   amount: number;
+  tds_amount: number;
   paid_on: string;
   method: string | null;
   reference: string | null;
@@ -541,7 +542,7 @@ export async function buildAccountPayments(accountId: string): Promise<AccountPa
       caller.supabase
         .from("payments")
         .select(
-          "id, amount, paid_on, method, reference, created_at, " +
+          "id, amount, tds_amount, paid_on, method, reference, created_at, " +
             "invoices!inner(id, invoice_number, amount, account_id)",
         )
         .eq("org_id", caller.orgId)
@@ -559,7 +560,7 @@ export async function buildAccountPayments(accountId: string): Promise<AccountPa
   for (const row of rows) {
     paidPerInvoice.set(
       row.invoices.id,
-      (paidPerInvoice.get(row.invoices.id) ?? 0) + toPaise(row.amount),
+      (paidPerInvoice.get(row.invoices.id) ?? 0) + toPaise(row.amount) + toPaise(row.tds_amount),
     );
   }
   const tdsRate =

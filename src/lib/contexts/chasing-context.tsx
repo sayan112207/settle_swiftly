@@ -5,6 +5,8 @@ export interface ChasingContextValue {
   setSkippedIds: (
     set: ReadonlySet<string> | ((prev: ReadonlySet<string>) => ReadonlySet<string>),
   ) => void;
+  /** Called when a row's own Approve succeeds, so a pending bulk Retry won't send it again. */
+  onApproved: (invoiceIds: readonly string[]) => void;
 }
 
 export const ChasingContext = createContext<ChasingContextValue | undefined>(undefined);

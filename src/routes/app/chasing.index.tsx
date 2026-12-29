@@ -41,7 +41,7 @@ export function skippedLabel(
 /** Approval queue page: displays chase queue items with approve/skip actions. */
 function ApprovalQueuePage() {
   const queryClient = useQueryClient();
-  const { skippedIds, setSkippedIds } = useChasingContext();
+  const { skippedIds, setSkippedIds, onApproved } = useChasingContext();
   const bulkMutating = useIsMutating({ mutationKey: ["chasing", "approve-all"] });
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [skippedPage, setSkippedPage] = useState(0);
@@ -77,6 +77,7 @@ function ApprovalQueuePage() {
   const approveMutation = useMutation({
     mutationFn: (invoiceIds: readonly string[]) => postChases(invoiceIds),
     onSuccess: async (result, invoiceIds) => {
+      onApproved(invoiceIds);
       setPendingIds((current) => {
         const next = new Set(current);
         for (const id of invoiceIds) next.delete(id);
@@ -180,7 +181,9 @@ function ApprovalQueuePage() {
                 // Not mid-fetch: fetchNextPage would cancel a running refetch.
                 disabled={queueQuery.isFetching}
                 onClick={async () => {
-                  await queueQuery.fetchNextPage();
+                  const next = await queueQuery.fetchNextPage();
+                  // A failed page keeps its error (and the Retry button); a refetch would clear it.
+                  if (next.isError) return;
                   // Reload every page in one pass: a change above an earlier page's
                   // boundary (one invoice paid, another newly due) never shifts that boundary.
                   await queueQuery.refetch();

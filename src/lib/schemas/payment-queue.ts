@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * Payloads of `GET /api/v1/payments/queue` (PRD 05). Money is integer paise.
- * The endpoint is not built yet: this is the contract the screens expect.
+ * Served by `payment-queue.server.ts`.
  */
 
 const paise = z.number().int().nonnegative();
@@ -25,6 +25,8 @@ export const moneyEventSchema = z.object({
   account_id: z.string().nullable(),
   account_name: z.string().nullable(),
   amount_paise: paise,
+  /** Cash already on invoices; the rest is still to be decided. */
+  applied_paise: paise,
   received_on: z.string(),
   method: z.string(),
   utr: z.string(),
