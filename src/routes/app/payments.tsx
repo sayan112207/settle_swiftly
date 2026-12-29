@@ -6,7 +6,10 @@ import { AccountPaymentsPanel } from "@/components/app/AccountPaymentsPanel";
 import type { AccountListItem } from "@/lib/schemas/accounts";
 import { AppButton } from "@/components/app/AppButton";
 import { AppSkeleton } from "@/components/app/AppSkeleton";
+import { PaymentQueueView } from "@/components/app/payments/PaymentQueueView";
 import { PRODUCT_NAME } from "@/lib/brand";
+import { getPaymentQueue, paymentQueueKey } from "@/lib/services/payment-queue";
+import { canEditSettings } from "@/lib/settings-view";
 import { AccountsApiError, accountsQueryKeys, getAccounts } from "@/lib/services/accounts";
 
 /**
@@ -33,6 +36,14 @@ export const Route = createFileRoute("/app/payments")({
  * screen, reused here instead of duplicated.
  */
 function PaymentsPage() {
+  const { orgs } = Route.useRouteContext();
+  // Until the matching API exists this fails, and the account view below stays.
+  const queueQuery = useQuery({
+    queryKey: paymentQueueKey,
+    queryFn: getPaymentQueue,
+    retry: false,
+  });
+
   const { accountId } = Route.useSearch();
   const navigate = Route.useNavigate();
   const accountsQuery = useQuery({
@@ -49,6 +60,19 @@ function PaymentsPage() {
       search: (prev) => (nextId ? { ...prev, accountId: nextId } : {}),
       replace: true,
     });
+  }
+
+  if (queueQuery.isPending) return <PaymentsPickerLoading />;
+  if (queueQuery.data && !accountId) {
+    return (
+      <div className="space-y-6">
+        <header>
+          <h1 className="text-title font-bold tracking-tight text-fg">Payments</h1>
+          <p className="mt-1 text-prose text-fg-soft">Money received, matched to what it pays.</p>
+        </header>
+        <PaymentQueueView queue={queueQuery.data} canEdit={canEditSettings(orgs[0]!.role)} />
+      </div>
+    );
   }
 
   return (

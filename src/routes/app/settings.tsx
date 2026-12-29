@@ -7,6 +7,9 @@ import { buildSettingsView, SETTINGS_SECTIONS } from "@/lib/settings-view";
 
 const settingsSearchSchema = z.object({
   section: z.enum(SETTINGS_SECTIONS.map((s) => s.id) as [string, ...string[]]).optional(),
+  // Set by the Zoho and QuickBooks OAuth callbacks.
+  integration: z.enum(["zoho", "quickbooks"]).optional(),
+  result: z.string().optional(),
 });
 
 /**
@@ -23,7 +26,8 @@ export const Route = createFileRoute("/app/settings")({
 /** Sub-nav on the left, the active section's panel on the right. */
 function SettingsPage() {
   const { user, orgs } = Route.useRouteContext();
-  const { section = "sending" } = Route.useSearch();
+  const search = Route.useSearch();
+  const section = search.section ?? (search.integration ? "integrations" : "sending");
   // `/app` guarantees a user and at least one org before this renders.
   const view = buildSettingsView(user, orgs[0]!);
 

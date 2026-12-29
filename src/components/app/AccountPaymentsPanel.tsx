@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { AppButton } from "@/components/app/AppButton";
 import { PaymentCard } from "@/components/app/PaymentCard";
 import { PaymentAllocationModal } from "@/components/app/PaymentAllocationModal";
+import { SendToBooks, useBookLinks } from "@/components/app/payments/SendToBooks";
 import { PaymentTriageTabs } from "@/components/app/PaymentTriageTabs";
 import { HeldInvoicesSection } from "@/components/app/HeldInvoicesSection";
 import { formatDays, formatINR, isZeroMoney } from "@/lib/format";
@@ -27,6 +28,10 @@ export function AccountPaymentsPanel({ accountId, accountName }: AccountPayments
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
   const [allocationPayment, setAllocationPayment] = useState<AccountPayment | null>(null);
   const [allocationModalOpen, setAllocationModalOpen] = useState(false);
+  // Only money applied to an invoice can be posted to the books.
+  const bookLinks = useBookLinks(
+    (paymentsQuery.data?.items ?? []).filter((p) => p.is_applied).map((p) => p.payment_id),
+  );
 
   // Keyboard navigation
   useEffect(() => {
@@ -183,6 +188,13 @@ export function AccountPaymentsPanel({ accountId, accountName }: AccountPayments
               onViewSplit={() => {
                 // View split shows coming soon via card state
               }}
+              footer={
+                payment.is_applied && bookLinks.length > 0
+                  ? bookLinks.map((link) => (
+                      <SendToBooks key={link.provider} paymentId={payment.payment_id} link={link} />
+                    ))
+                  : null
+              }
             />
           ))
         )}
