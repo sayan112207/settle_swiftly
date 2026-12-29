@@ -147,3 +147,25 @@ describe("body", () => {
     }
   });
 });
+
+describe("early payment offer", () => {
+  const ctx: ReminderContext = {
+    orgName: "Northwind",
+    contactName: "Anita Rao",
+    accountName: "Meridian",
+    invoiceNumber: "INV-1061",
+    amount: "64000.00",
+    dueDate: "2027-01-19",
+    daysOverdue: -20,
+    tone: "Gentle",
+    language: "en",
+  };
+
+  test("quotes the discounted figure in every tone, and nothing without an offer", () => {
+    for (const tone of ["Gentle", "Standard", "Firm"] as const) {
+      const offer = { discount: "1280.00", endsOn: "2026-12-30" };
+      expect(composeReminder({ ...ctx, tone, offer }).textBody.includes("62,720")).toBe(true);
+      expect(composeReminder({ ...ctx, tone }).textBody.includes("credit note")).toBe(false);
+    }
+  });
+});

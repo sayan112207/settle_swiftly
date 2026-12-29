@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
 
 import { AppButton } from "@/components/app/AppButton";
+import { DiscountSettings } from "@/components/app/discounts/DiscountSettings";
 import { PayerGradesSettings } from "@/components/app/grades/PayerGradesSettings";
 import { PRODUCT_NAME } from "@/lib/brand";
 import type { SettingsView, TeamMember } from "@/lib/settings-view";
@@ -350,6 +351,8 @@ export function SettingsPanel({ section, view }: { section: string; view: Settin
       return <ChasingDefaultsPanel />;
     case "payer-grades":
       return <PayerGradesSettings canEdit={view.canEdit} />;
+    case "discounts":
+      return <DiscountSettings canEdit={view.canEdit} />;
     case "notifications":
       return <NotificationsPanel />;
     default:

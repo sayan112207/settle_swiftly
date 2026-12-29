@@ -40,6 +40,8 @@ export type ReminderContext = {
   tone: CadenceTone;
   /** Only `en` is written. See `REMINDER_LANGUAGES`. */
   language: ContactLanguage;
+  /** A live early payment offer; omitted once it can no longer be taken. */
+  offer?: { discount: string; endsOn: string } | undefined;
 };
 
 export type ReminderMessage = {
@@ -118,6 +120,17 @@ export function reminderSubject(ctx: ReminderContext): string {
   return `Invoice ${invoiceNumber} — due ${timing === "due_today" ? "today" : due}`;
 }
 
+/** The offer paragraph and its blank line, or nothing. */
+function offerLines(ctx: ReminderContext): string[] {
+  if (!ctx.offer) return [];
+  const discount = Number(ctx.offer.discount);
+  const pay = formatINR((Number(ctx.amount) - discount).toFixed(2));
+  return [
+    `If it reaches us by ${formatShortDate(ctx.offer.endsOn)}, you can pay ${pay} and we will issue a credit note for ${formatINR(ctx.offer.discount)}.`,
+    ``,
+  ];
+}
+
 /**
  * The body, as plain text.
  *
@@ -149,6 +162,7 @@ export function reminderBody(ctx: ReminderContext): string {
     return [
       `Hi ${name} — ${opening}`,
       ``,
+      ...offerLines(ctx),
       `If it is already on its way, please ignore this. If anything is unclear about the invoice, reply here and we will sort it out.`,
       ``,
       `Thank you,`,
@@ -172,6 +186,7 @@ export function reminderBody(ctx: ReminderContext): string {
       ``,
       position,
       ``,
+      ...offerLines(ctx),
       `${ask} If there is a problem with the invoice, or it is waiting on something at your end, reply here and we will help.`,
       ``,
       `Thank you,`,
@@ -197,6 +212,7 @@ export function reminderBody(ctx: ReminderContext): string {
   return [
     ...firmPosition,
     ``,
+    ...offerLines(ctx),
     `If this invoice is disputed, reply with the details and we will put chasing on hold while it is resolved.`,
     ``,
     `${orgName}`,

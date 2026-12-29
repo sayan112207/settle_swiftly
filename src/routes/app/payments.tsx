@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { AccountPaymentsPanel } from "@/components/app/AccountPaymentsPanel";
+import { DiscountDecisions } from "@/components/app/discounts/DiscountDecisions";
 import type { AccountListItem } from "@/lib/schemas/accounts";
 import { AppButton } from "@/components/app/AppButton";
 import { AppSkeleton } from "@/components/app/AppSkeleton";
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/app/payments")({
  * screen, reused here instead of duplicated.
  */
 function PaymentsPage() {
+  const { orgs } = Route.useRouteContext();
   const { accountId } = Route.useSearch();
   const navigate = Route.useNavigate();
   const accountsQuery = useQuery({
@@ -60,6 +62,8 @@ function PaymentsPage() {
           status.
         </p>
       </header>
+
+      <DiscountDecisions isOwner={orgs[0]?.role === "owner"} />
 
       {accountsQuery.isPending ? <PaymentsPickerLoading /> : null}
 

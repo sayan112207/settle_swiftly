@@ -169,6 +169,20 @@ function inForce(account: AccountGrade, settings: GradeSettings): GradeOrNew {
   return account.held_grade ? worse(calculated, account.held_grade) : calculated;
 }
 
+/** Each live account's letter in force and oldest open overdue invoice. */
+export async function gradesByAccount(supabase: Supabase, orgId: string, today: IsoDate) {
+  const { settings, rows } = await loadGrades(supabase, orgId, today);
+  return new Map(
+    rows.map(({ account }) => [
+      account.account_id,
+      {
+        grade: inForce(account, settings),
+        oldest_overdue_days: account.oldest_open_overdue_days,
+      },
+    ]),
+  );
+}
+
 /** `GET /api/v1/payer-grades` */
 export async function buildPayerGrades(): Promise<PayerGrades> {
   const caller = await resolveCaller();

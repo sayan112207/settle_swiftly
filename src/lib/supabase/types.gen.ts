@@ -1615,6 +1615,141 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_notes: {
+        Row: {
+          created_at: string
+          gst: number
+          id: string
+          invoice_id: string
+          issued_on: string | null
+          note_type: string
+          number: string | null
+          offer_id: string
+          org_id: string
+          status: string
+          total: number
+          value: number
+        }
+        Insert: {
+          created_at?: string
+          gst: number
+          id?: string
+          invoice_id: string
+          issued_on?: string | null
+          note_type: string
+          number?: string | null
+          offer_id: string
+          org_id: string
+          status?: string
+          total: number
+          value: number
+        }
+        Update: {
+          created_at?: string
+          gst?: number
+          id?: string
+          invoice_id?: string
+          issued_on?: string | null
+          note_type?: string
+          number?: string | null
+          offer_id?: string
+          org_id?: string
+          status?: string
+          total?: number
+          value?: number
+        }
+        Relationships: []
+      }
+      discount_policies: {
+        Row: {
+          days: number
+          enabled: boolean
+          grace_days: number
+          grades: string[]
+          gst_rate: number
+          minimum: number
+          note_type: string
+          org_id: string
+          percent: number
+          remind: boolean
+          updated_at: string
+        }
+        Insert: {
+          days?: number
+          enabled?: boolean
+          grace_days?: number
+          grades?: string[]
+          gst_rate?: number
+          minimum?: number
+          note_type?: string
+          org_id: string
+          percent?: number
+          remind?: boolean
+          updated_at?: string
+        }
+        Update: {
+          days?: number
+          enabled?: boolean
+          grace_days?: number
+          grades?: string[]
+          gst_rate?: number
+          minimum?: number
+          note_type?: string
+          org_id?: string
+          percent?: number
+          remind?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      invoice_discount_offers: {
+        Row: {
+          amount: number
+          closed_reason: string | null
+          created_at: string
+          ends_on: string
+          id: string
+          invoice_id: string
+          nudged_at: string | null
+          org_id: string
+          pay_by: string
+          percent: number
+          sent_at: string | null
+          status: string
+          withdrawn_on: string | null
+        }
+        Insert: {
+          amount: number
+          closed_reason?: string | null
+          created_at?: string
+          ends_on: string
+          id?: string
+          invoice_id: string
+          nudged_at?: string | null
+          org_id: string
+          pay_by: string
+          percent: number
+          sent_at?: string | null
+          status?: string
+          withdrawn_on?: string | null
+        }
+        Update: {
+          amount?: number
+          closed_reason?: string | null
+          created_at?: string
+          ends_on?: string
+          id?: string
+          invoice_id?: string
+          nudged_at?: string | null
+          org_id?: string
+          pay_by?: string
+          percent?: number
+          sent_at?: string | null
+          status?: string
+          withdrawn_on?: string | null
+        }
+        Relationships: []
+      }
       payer_grade_settings: {
         Row: {
           apply_effects: boolean
@@ -1979,6 +2114,10 @@ export type Database = {
       }
     }
     Functions: {
+      discount_offer_apply: {
+        Args: { p_offer: string; p_allow_late?: boolean }
+        Returns: string
+      }
       advocate_accept_invite: {
         Args: { p_profile: Json; p_token: string }
         Returns: string

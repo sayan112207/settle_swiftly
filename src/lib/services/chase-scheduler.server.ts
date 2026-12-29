@@ -55,6 +55,7 @@ import {
 } from "@/lib/services/dashboard-rules";
 import { classifyEvent } from "@/lib/services/email-rules";
 import { toneForGrade } from "@/lib/payer-grades/rules";
+import { loadOfferQuotes } from "@/lib/services/discounts.server";
 import { loadGradeEffects } from "@/lib/services/payer-grades.server";
 import { sendReminder } from "@/lib/services/reminder-send.server";
 import { emailQuotaRemaining } from "@/lib/services/smtp2go.server";
@@ -418,6 +419,7 @@ async function planOrg(
 ): Promise<void> {
   const { accounts, book } = await loadOrg(supabase, orgId, today);
   const overrides = await loadOverrides(supabase, orgId);
+  const { claimed } = await loadOfferQuotes(supabase, orgId, today);
 
   const ids = [...book.keys()];
   const reminders = new Map<string, ReminderFacts[]>();
@@ -440,6 +442,8 @@ async function planOrg(
     if (!inScope(scope, entry.invoice.accountId)) continue;
     const account = accounts.get(entry.invoice.accountId);
     if (!account) continue;
+    // The discounted total is in; someone has yet to apply it.
+    if (claimed.has(entry.invoice.id)) continue;
     result.invoices += 1;
 
     const actions = planInvoice({
@@ -716,11 +720,13 @@ export async function sendChases(
         invoiceId: row.invoice_id,
       });
       const invoice = entries[0]?.invoice;
+      const offers = await loadOfferQuotes(supabase, row.org_id, today, row.invoice_id);
       // No invoice here is paid, voided or moved to another account since the
       // snapshot. Released, not cancelled: the next run's snapshot tells those
       // apart, and cancels the reminder only if the invoice has closed.
       if (
         !invoice ||
+        offers.claimed.has(row.invoice_id) ||
         holdReason(freshAccount.status, invoice, today) !== null ||
         !isWindowOpen(windowOf(freshAccount), claimedAt) ||
         !dueToSend(sendTimes(current.row), today)
@@ -754,6 +760,7 @@ export async function sendChases(
               orgName: orgs.get(row.org_id) ?? "",
               contactName: contact.name,
               accountName: freshAccount.row.name,
+              offer: offers.quotes.get(row.invoice_id),
               invoiceNumber: invoice.invoiceNumber,
               amount: paiseToMoney(invoice.outstandingPaise),
               dueDate: invoice.dueDate,
