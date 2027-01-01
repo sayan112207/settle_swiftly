@@ -667,6 +667,9 @@ export const sharmaPaymentsFixture: AccountPayments = {
   items: [
     {
       payment_id: PAYMENT_IDS.p1,
+      event_id: null,
+      unapplied: "0.00",
+      in_books: false,
       date: "2026-08-08",
       source: "Bank alert",
       reference: "UTR HDFC0004521XXXXX",
@@ -682,11 +685,15 @@ export const sharmaPaymentsFixture: AccountPayments = {
           invoice_id: INVOICE_IDS.inv1041,
           invoice_number: "INV-1041",
           amount: "108000.00",
+          tds: "0.00",
         },
       ],
     },
     {
       payment_id: PAYMENT_IDS.p2,
+      event_id: PAYMENT_IDS.p2,
+      unapplied: "0.00",
+      in_books: false,
       date: "2026-07-24",
       source: "Bank alert",
       reference: "UTR ICIC0009812XXXXX",
@@ -702,16 +709,21 @@ export const sharmaPaymentsFixture: AccountPayments = {
           invoice_id: INVOICE_IDS.inv1038,
           invoice_number: "INV-1038",
           amount: "100000.00",
+          tds: "0.00",
         },
         {
           invoice_id: INVOICE_IDS.inv1040,
           invoice_number: "INV-1040",
           amount: "100000.00",
+          tds: "0.00",
         },
       ],
     },
     {
       payment_id: PAYMENT_IDS.p3,
+      event_id: null,
+      unapplied: "0.00",
+      in_books: false,
       date: "2026-07-11",
       source: "Manual",
       reference: "Cheque 448120",
@@ -727,11 +739,15 @@ export const sharmaPaymentsFixture: AccountPayments = {
           invoice_id: INVOICE_IDS.inv1026,
           invoice_number: "INV-1026",
           amount: "140000.00",
+          tds: "0.00",
         },
       ],
     },
     {
       payment_id: PAYMENT_IDS.p4,
+      event_id: null,
+      unapplied: "0.00",
+      in_books: false,
       date: "2026-07-02",
       source: "Bank alert",
       reference: "UTR HDFC0004102XXXXX",
@@ -747,11 +763,15 @@ export const sharmaPaymentsFixture: AccountPayments = {
           invoice_id: INVOICE_IDS.inv1019,
           invoice_number: "INV-1019",
           amount: "162000.00",
+          tds: "0.00",
         },
       ],
     },
     {
       payment_id: PAYMENT_IDS.p5,
+      event_id: PAYMENT_IDS.p5,
+      unapplied: "8000.00",
+      in_books: false,
       date: "2026-06-19",
       source: "Statement",
       reference: "NEFT — no remitter name",
@@ -1943,4 +1963,165 @@ export function mockEnsureAccounts(names: readonly string[]): EnsureAccountsResu
   }
 
   return { accounts };
+}
+
+// ---------------------------------------------------------------------------
+// Payments tab: allocate, reverse, dismiss and add, on the mock store.
+// The real rules (caps, TDS, all or nothing) are in the database functions;
+// this only keeps the screen honest while VITE_USE_ACCOUNTS_MOCKS is on.
+// ---------------------------------------------------------------------------
+
+export type MockAllocation = { invoice_id: string; amount_paise: number; tds_paise: number };
+
+/** "1234.50" → 123450. */
+const paise = (money: string) => Math.round(Number(money) * 100);
+/** 123450 → "1234.50". */
+const rupees = (value: number) =>
+  `${Math.trunc(value / 100)}.${String(Math.abs(value) % 100).padStart(2, "0")}`;
+
+/** The account's payments and the card for one received payment, or a not-found refusal. */
+function mockPaymentCard(accountId: string, eventId: string) {
+  const payments = (mockStore.payments[accountId] ??= {
+    stats: { received_90d: "0.00", unapplied_total: "0.00", average_delay_days: null },
+    items: [],
+  });
+  const card = payments.items.find((p) => p.event_id === eventId);
+  if (!card) {
+    throw new MockAccountsConflictError("payment_not_found", "That payment is no longer here.");
+  }
+  return { payments, card };
+}
+
+/** One of the account's open invoices in the mock store. */
+function mockInvoice(accountId: string, invoiceId: string) {
+  return mockStore.invoices[accountId]?.groups
+    .flatMap((g) => g.invoices)
+    .find((i) => i.invoice_id === invoiceId);
+}
+
+/** Recomputes a card's labels and action from its allocations, then the tab's totals. */
+function refreshMockCard(payments: AccountPayments, card: AccountPayments["items"][number]) {
+  const applied = card.allocations.reduce((sum, a) => sum + paise(a.amount), 0);
+  const left = paise(card.amount) - applied;
+  card.unapplied = rupees(left);
+  card.is_applied = applied > 0;
+  card.applied_to = card.allocations.map((a) => a.invoice_number).join(", ") || "Not applied";
+  if (left > 0) {
+    card.action_kind = "allocate";
+    card.action_label = applied > 0 ? "Allocate the rest" : "Allocate";
+    card.status_label = applied > 0 ? `₹${rupees(left)} not applied yet` : "Not applied yet";
+    card.status_tone = applied > 0 ? "warn" : "danger";
+  } else {
+    card.action_kind = "view_split";
+    card.action_label = "View split";
+    card.status_label = "Settled in full";
+    card.status_tone = "muted";
+  }
+  refreshMockStats(payments);
+}
+
+/** The tab's unapplied credit: the sum of every card's unapplied cash. */
+function refreshMockStats(payments: AccountPayments) {
+  payments.stats.unapplied_total = rupees(
+    payments.items.reduce((sum, p) => sum + paise(p.unapplied), 0),
+  );
+}
+
+/** Puts a received payment on invoices: cash + TDS comes off each, cash off the payment. */
+export function mockApplyAccountPayment(
+  accountId: string,
+  eventId: string,
+  allocations: MockAllocation[],
+): void {
+  const { payments, card } = mockPaymentCard(accountId, eventId);
+  const cash = allocations.reduce((sum, a) => sum + a.amount_paise, 0);
+  if (cash > paise(card.unapplied)) {
+    throw new MockAccountsConflictError(
+      "payment_over_applied",
+      "You've applied more than was received.",
+    );
+  }
+  for (const a of allocations) {
+    const invoice = mockInvoice(accountId, a.invoice_id);
+    if (!invoice) {
+      throw new MockAccountsConflictError(
+        "payment_invoice_not_open",
+        "One of these invoices is no longer open.",
+      );
+    }
+    if (a.amount_paise + a.tds_paise > paise(invoice.amount_outstanding)) {
+      throw new MockAccountsConflictError(
+        "payment_over_outstanding",
+        `${invoice.number}: payment plus TDS is more than what is owed.`,
+      );
+    }
+  }
+  for (const a of allocations) {
+    const invoice = mockInvoice(accountId, a.invoice_id);
+    if (!invoice) continue;
+    invoice.amount_outstanding = rupees(
+      paise(invoice.amount_outstanding) - a.amount_paise - a.tds_paise,
+    );
+    card.allocations.push({
+      invoice_id: a.invoice_id,
+      invoice_number: invoice.number,
+      amount: rupees(a.amount_paise),
+      tds: rupees(a.tds_paise),
+    });
+  }
+  refreshMockCard(payments, card);
+}
+
+/** Takes a payment off every invoice it was on and gives the invoices their balance back. */
+export function mockReverseAccountPayment(accountId: string, eventId: string): void {
+  const { payments, card } = mockPaymentCard(accountId, eventId);
+  for (const a of card.allocations) {
+    const invoice = mockInvoice(accountId, a.invoice_id);
+    if (invoice) {
+      invoice.amount_outstanding = rupees(
+        paise(invoice.amount_outstanding) + paise(a.amount) + paise(a.tds),
+      );
+    }
+  }
+  card.allocations = [];
+  refreshMockCard(payments, card);
+}
+
+/** Removes money that isn't this client's payment. */
+export function mockDismissAccountPayment(accountId: string, eventId: string): void {
+  const { payments, card } = mockPaymentCard(accountId, eventId);
+  payments.items = payments.items.filter((p) => p !== card);
+  refreshMockStats(payments);
+}
+
+/** Adds a payment typed in from a bank statement; returns its id. */
+export function mockAddAccountPayment(
+  accountId: string,
+  input: { amount_paise: number; received_on: string; utr: string },
+): string {
+  const payments = (mockStore.payments[accountId] ??= {
+    stats: { received_90d: "0.00", unapplied_total: "0.00", average_delay_days: null },
+    items: [],
+  });
+  const id = crypto.randomUUID();
+  const card: AccountPayments["items"][number] = {
+    payment_id: id,
+    event_id: id,
+    unapplied: rupees(input.amount_paise),
+    in_books: false,
+    date: input.received_on,
+    source: "Manual",
+    reference: input.utr,
+    amount: rupees(input.amount_paise),
+    applied_to: "Not applied",
+    is_applied: false,
+    status_label: "Not applied yet",
+    status_tone: "danger",
+    action_label: "Allocate",
+    action_kind: "allocate",
+    allocations: [],
+  };
+  payments.items.unshift(card);
+  refreshMockCard(payments, card);
+  return id;
 }

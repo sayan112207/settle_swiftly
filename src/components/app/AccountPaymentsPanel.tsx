@@ -2,6 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
+import {
+  AddAccountPaymentDialog,
+  DismissAccountPaymentDialog,
+} from "@/components/app/AccountPaymentDialogs";
 import { AppButton } from "@/components/app/AppButton";
 import { PaymentCard } from "@/components/app/PaymentCard";
 import { PaymentAllocationModal } from "@/components/app/PaymentAllocationModal";
@@ -17,7 +21,7 @@ type AccountPaymentsPanelProps = {
   accountName: string;
 };
 
-/** Stats strip, payment cards, unapplied-credit banner, allocation modal. */
+/** Stats strip, payment cards, unapplied-credit banner, and the allocate, split, dismiss and add dialogs. */
 export function AccountPaymentsPanel({ accountId, accountName }: AccountPaymentsPanelProps) {
   const paymentsQuery = useQuery({
     queryKey: accountsQueryKeys.payments(accountId),
@@ -28,6 +32,12 @@ export function AccountPaymentsPanel({ accountId, accountName }: AccountPayments
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
   const [allocationPayment, setAllocationPayment] = useState<AccountPayment | null>(null);
   const [allocationModalOpen, setAllocationModalOpen] = useState(false);
+  const [dismissing, setDismissing] = useState<AccountPayment | null>(null);
+  const [adding, setAdding] = useState(false);
+  const openPayment = (payment: AccountPayment) => {
+    setAllocationPayment(payment);
+    setAllocationModalOpen(true);
+  };
   // Only money applied to an invoice can be posted to the books.
   const bookLinks = useBookLinks(
     (paymentsQuery.data?.items ?? []).filter((p) => p.is_applied).map((p) => p.payment_id),
@@ -40,7 +50,7 @@ export function AccountPaymentsPanel({ accountId, accountName }: AccountPayments
     const handleKeyDown = (e: KeyboardEvent) => {
       // The shortcuts belong to the card list: leave keys alone while the
       // modal is open or when focus is on a control that handles them itself.
-      if (allocationModalOpen || items.length === 0) return;
+      if (allocationModalOpen || dismissing || adding || items.length === 0) return;
       if (
         e.target instanceof HTMLElement &&
         e.target.closest("input, textarea, select, button, a, [role='dialog'], [contenteditable]")
@@ -71,7 +81,7 @@ export function AccountPaymentsPanel({ accountId, accountName }: AccountPayments
 
         case "enter": {
           const payment = currentIndex === -1 ? undefined : items[currentIndex];
-          if (payment?.action_kind === "allocate") {
+          if (payment) {
             e.preventDefault();
             setAllocationPayment(payment);
             setAllocationModalOpen(true);
@@ -79,10 +89,14 @@ export function AccountPaymentsPanel({ accountId, accountName }: AccountPayments
           break;
         }
 
-        case "x":
-          e.preventDefault();
-          // Dismiss not supported by current backend
+        case "x": {
+          const payment = currentIndex === -1 ? undefined : items[currentIndex];
+          if (payment?.event_id && !payment.is_applied) {
+            e.preventDefault();
+            setDismissing(payment);
+          }
           break;
+        }
 
         default:
           break;
@@ -91,7 +105,7 @@ export function AccountPaymentsPanel({ accountId, accountName }: AccountPayments
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [paymentsQuery.data?.items, selectedPaymentId, allocationModalOpen]);
+  }, [paymentsQuery.data?.items, selectedPaymentId, allocationModalOpen, dismissing, adding]);
 
   const isPending = paymentsQuery.isPending;
   const isError = paymentsQuery.isError;
@@ -124,6 +138,12 @@ export function AccountPaymentsPanel({ accountId, accountName }: AccountPayments
             unapplied={stats.unapplied_total}
             averageDelay={stats.average_delay_days}
           />
+
+          <div className="flex justify-end">
+            <AppButton variant="secondary" onClick={() => setAdding(true)}>
+              Add a payment
+            </AppButton>
+          </div>
 
           <PaymentTriageTabs totalPayments={payments.length} />
         </>
@@ -163,8 +183,8 @@ export function AccountPaymentsPanel({ accountId, accountName }: AccountPayments
             <p className="text-prose text-fg-muted mt-2">
               Payments will appear here as your bank alerts come in.
             </p>
-            <AppButton variant="secondary" className="mt-4" disabled title="Coming soon">
-              Set up payment alerts
+            <AppButton variant="secondary" className="mt-4" onClick={() => setAdding(true)}>
+              Add a payment
             </AppButton>
           </div>
         ) : (
@@ -175,19 +195,10 @@ export function AccountPaymentsPanel({ accountId, accountName }: AccountPayments
               payment={payment}
               isSelected={selectedPaymentId === payment.payment_id}
               onSelect={() => setSelectedPaymentId(payment.payment_id)}
-              onAllocate={() => {
-                setAllocationPayment(payment);
-                setAllocationModalOpen(true);
-              }}
-              onAdjust={() => {
-                // Adjust shows coming soon via card state
-              }}
-              onDismiss={() => {
-                // Dismiss shows coming soon via card state
-              }}
-              onViewSplit={() => {
-                // View split shows coming soon via card state
-              }}
+              onAllocate={() => openPayment(payment)}
+              onAdjust={() => openPayment(payment)}
+              onDismiss={() => setDismissing(payment)}
+              onViewSplit={() => openPayment(payment)}
               footer={
                 payment.is_applied && bookLinks.length > 0
                   ? bookLinks.map((link) => (
@@ -223,6 +234,20 @@ export function AccountPaymentsPanel({ accountId, accountName }: AccountPayments
         accountId={accountId}
         onOpenChange={setAllocationModalOpen}
       />
+      {dismissing ? (
+        <DismissAccountPaymentDialog
+          accountId={accountId}
+          payment={dismissing}
+          onClose={() => setDismissing(null)}
+        />
+      ) : null}
+      {adding ? (
+        <AddAccountPaymentDialog
+          accountId={accountId}
+          accountName={accountName}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
     </div>
   );
 }

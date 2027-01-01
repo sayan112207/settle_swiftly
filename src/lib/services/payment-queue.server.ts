@@ -140,7 +140,7 @@ const TABS: Record<string, QueueStatus> = {
 };
 
 /** Which of these payments have reached, or may have reached, the books. */
-async function paymentsInBooks(caller: Caller, ids: string[]): Promise<Set<string>> {
+export async function paymentsInBooks(caller: Caller, ids: string[]): Promise<Set<string>> {
   const found = new Set<string>();
   const tables = ["tally_writes", "zoho_writes", "quickbooks_writes"] as const;
   for (let from = 0; from < ids.length; from += 100) {

@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { AppButton } from "@/components/app/AppButton";
-import { ComingSoonNotification } from "@/components/app/ComingSoonNotification";
 import type { AccountPayment } from "@/lib/schemas/accounts";
 import { formatINR, formatShortDate, isZeroMoney } from "@/lib/format";
 
@@ -16,13 +15,12 @@ interface PaymentCardProps {
   footer?: ReactNode;
 }
 
-const CONFIDENCE_BADGES = {
-  likely: { label: "Likely match", bg: "bg-warn-tint", color: "text-warn" },
-  uncertain: { label: "Uncertain", bg: "bg-subtle", color: "text-fg-muted" },
-  unmatched: { label: "Unmatched", bg: "bg-error-tint", color: "text-danger" },
+const BADGES = {
+  partly: { label: "Part allocated", bg: "bg-warn-tint", color: "text-warn" },
+  unapplied: { label: "Not allocated", bg: "bg-error-tint", color: "text-danger" },
 } as const;
 
-/** Displays a received payment with amount, date, remitter, UTR, matched invoice, shortfall notes, and allocation actions. Selection state highlights for keyboard navigation. */
+/** Displays a received payment with amount, date, reference, the invoices it was applied to, shortfall notes, and its actions: allocate, view split (and reverse from there), dismiss. Selection state highlights for keyboard navigation. */
 export function PaymentCard({
   payment,
   isSelected = false,
@@ -33,38 +31,21 @@ export function PaymentCard({
   onViewSplit,
   footer,
 }: PaymentCardProps) {
-  const [comingSoonAction, setComingSoonAction] = useState<string | null>(null);
-  const comingSoonTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (comingSoonTimer.current) clearTimeout(comingSoonTimer.current);
-    },
-    [],
-  );
-
-  const showComingSoon = (action: string) => {
-    setComingSoonAction(action);
-    if (comingSoonTimer.current) clearTimeout(comingSoonTimer.current);
-    comingSoonTimer.current = setTimeout(() => setComingSoonAction(null), 3000);
-  };
-
   // A warn-toned TDS label gets its own callout below, so the matched-invoice
   // line leaves it out rather than printing it twice.
   const showTdsNote = payment.status_tone === "warn" && payment.status_label.includes("TDS");
-  const hasAllocations = payment.allocations.length > 0;
-
   const firstAllocation = payment.allocations[0];
-
-  // Determine confidence level from status (backend provides status_label)
-  // The API doesn't score matches yet, so the only signal is whether the
-  // payment has been allocated to anything.
-  const confidenceBadge = hasAllocations ? CONFIDENCE_BADGES.likely : CONFIDENCE_BADGES.unmatched;
+  const moreInvoices = payment.allocations.length - 1;
+  const partly = payment.is_applied && !isZeroMoney(payment.unapplied);
+  const badge = !payment.is_applied ? BADGES.unapplied : partly ? BADGES.partly : null;
+  // Only a payment received here, with nothing on an invoice yet, can be dismissed.
+  const canDismiss = payment.event_id !== null && !payment.is_applied;
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && isSelected) {
       e.preventDefault();
-      onAllocate?.();
+      if (payment.action_kind === "allocate") onAllocate?.();
+      else onViewSplit?.();
     }
   };
 
@@ -90,20 +71,39 @@ export function PaymentCard({
             {payment.reference ? ` · ${payment.reference}` : null}
           </div>
         </div>
-        <div
-          className={`${confidenceBadge.bg} ${confidenceBadge.color} text-prose font-semibold px-3 py-1 rounded-full flex-shrink-0`}
-        >
-          {confidenceBadge.label}
-        </div>
+        {badge ? (
+          <div
+            className={`${badge.bg} ${badge.color} text-prose font-semibold px-3 py-1 rounded-full flex-shrink-0`}
+          >
+            {badge.label}
+          </div>
+        ) : null}
       </div>
 
       {/* Matched Invoice Box */}
       {firstAllocation && (
         <div className="bg-subtle rounded-lg p-3 mb-3">
           <div className="text-body text-fg">
-            Matched to <span className="font-semibold">{firstAllocation.invoice_number}</span>
-            <span className="text-fg-muted"> · </span>
-            <span className="tnum font-semibold text-fg">{formatINR(firstAllocation.amount)}</span>
+            Applied to <span className="font-semibold">{firstAllocation.invoice_number}</span>
+            {moreInvoices > 0 ? (
+              <span className="text-fg-muted">
+                {" "}
+                and {moreInvoices} more invoice{moreInvoices === 1 ? "" : "s"}
+              </span>
+            ) : (
+              <>
+                <span className="text-fg-muted"> · </span>
+                <span className="tnum font-semibold text-fg">
+                  {formatINR(firstAllocation.amount)}
+                </span>
+                {!isZeroMoney(firstAllocation.tds) ? (
+                  <span className="tnum text-fg-muted">
+                    {" "}
+                    + {formatINR(firstAllocation.tds)} TDS
+                  </span>
+                ) : null}
+              </>
+            )}
             {payment.status_label && !showTdsNote && (
               <>
                 <span className="text-fg-muted"> · </span>
@@ -132,67 +132,29 @@ export function PaymentCard({
       )}
 
       {/* Action buttons */}
-      <div className="flex flex-wrap gap-2">
-        {/* Settle in full (primary action) */}
+      <div className="flex flex-wrap gap-2" onClick={(event) => event.stopPropagation()}>
         {payment.action_kind === "allocate" && (
           <AppButton variant="primary" onClick={onAllocate}>
             {payment.action_label}
           </AppButton>
         )}
-
-        {/* Adjust */}
         {payment.action_kind === "adjust" && (
-          <AppButton
-            variant="secondary"
-            onClick={() => {
-              showComingSoon("adjust");
-              onAdjust?.();
-            }}
-          >
-            Adjust
+          <AppButton variant="secondary" onClick={onAdjust}>
+            {payment.action_label}
           </AppButton>
         )}
-
-        {/* View split */}
-        {payment.action_kind === "view_split" && (
-          <AppButton
-            variant="secondary"
-            onClick={() => {
-              showComingSoon("view_split");
-              onViewSplit?.();
-            }}
-          >
+        {(payment.action_kind === "view_split" || partly) && (
+          <AppButton variant="secondary" onClick={onViewSplit}>
             View split
           </AppButton>
         )}
-
-        {/* Dismiss */}
-        <AppButton
-          variant="secondary"
-          onClick={() => {
-            showComingSoon("dismiss");
-            onDismiss?.();
-          }}
-        >
-          Dismiss
-        </AppButton>
+        {canDismiss && (
+          <AppButton variant="secondary" onClick={onDismiss}>
+            Dismiss
+          </AppButton>
+        )}
       </div>
 
-      {/* Coming soon notifications */}
-      {comingSoonAction && (
-        <div className="mt-3">
-          <ComingSoonNotification
-            message={
-              comingSoonAction === "adjust"
-                ? "Adjust is coming soon — backend support is being added."
-                : comingSoonAction === "view_split"
-                  ? "View split is coming soon — backend support is being added."
-                  : "Dismiss is coming soon — backend support is being added."
-            }
-            variant="inline"
-          />
-        </div>
-      )}
       {/* Clicks and keys here must not select or allocate the card. */}
       {footer ? (
         <div

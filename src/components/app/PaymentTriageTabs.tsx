@@ -59,7 +59,7 @@ export function PaymentTriageTabs({ totalPayments }: PaymentTriageTabsProps) {
         })}
       </div>
 
-      <p className="text-prose text-fg-muted">J/K to move · Enter to allocate</p>
+      <p className="text-prose text-fg-muted">J/K to move · Enter to open · X to dismiss</p>
 
       {/* Coming soon message */}
       {showComingSoon && (

@@ -374,11 +374,23 @@ export const accountContactsSchema = z.object({
 export const paymentAllocationSchema = z.object({
   invoice_id: z.string().uuid(),
   invoice_number: z.string().min(1),
+  /** Cash put on this invoice. */
   amount: moneyString,
+  /** TDS the client withheld on this invoice. Cash + TDS is what the invoice is credited. */
+  tds: moneyString,
 });
 
 export const accountPaymentSchema = z.object({
   payment_id: z.string(),
+  /**
+   * The received payment this card stands for, when it can be allocated,
+   * reversed or dismissed here. Null for a payment that came from the books.
+   */
+  event_id: z.string().uuid().nullable(),
+  /** Cash not yet put on any invoice. */
+  unapplied: moneyString,
+  /** Part of it has reached (or may have reached) Tally, Zoho or QuickBooks. */
+  in_books: z.boolean(),
   date: isoDate,
   source: paymentSourceSchema,
   reference: z.string(),
