@@ -29,7 +29,6 @@ import type {
   DeliveryState,
   EnsureAccountsResult,
   PauseReason,
-  PaymentSource,
   TdsSection,
 } from "@/lib/schemas/accounts";
 import {
@@ -68,6 +67,7 @@ import {
   type PaidSample,
   type StepOverride,
 } from "@/lib/services/accounts-rules";
+import { buildAccountPaymentItems } from "@/lib/payments/account-payments";
 import {
   ApiError,
   fetchAllPages,
@@ -82,6 +82,7 @@ import {
   type AccountState,
   type BookEntry,
 } from "@/lib/services/book.server";
+import { paymentsInBooks } from "@/lib/services/payment-queue.server";
 import {
   AGING_BUCKETS,
   addDays,
@@ -513,8 +514,6 @@ export async function buildAccountContacts(accountId: string): Promise<AccountCo
   };
 }
 
-const PAYMENT_SOURCES: readonly PaymentSource[] = ["Bank alert", "Manual", "Statement"];
-
 type PaymentRow = {
   id: string;
   amount: number;
@@ -523,26 +522,39 @@ type PaymentRow = {
   method: string | null;
   reference: string | null;
   created_at: string;
+  money_event_id: string | null;
   invoices: { id: string; invoice_number: string; amount: number; account_id: string };
+};
+
+type MoneyEventRow = {
+  id: string;
+  amount_paise: number;
+  applied_paise: number;
+  paid_on: string;
+  method: string | null;
+  bank_reference: string | null;
+  status: string;
+  created_at: string;
 };
 
 /**
  * `GET /api/v1/accounts/{id}/payments`.
  *
- * Each payment in this schema belongs to exactly one invoice, so every row is
- * fully applied and unapplied credit is always zero. Payment allocations
- * across invoices are a later schema change.
+ * A payment received here (a money event) is one card, however many invoices
+ * it was split across, and carries its `event_id` so it can be allocated,
+ * reversed or dismissed. A payment that came from the books is one card per
+ * invoice and is read only. The card rules are in `payments/account-payments.ts`.
  */
 export async function buildAccountPayments(accountId: string): Promise<AccountPayments> {
   const context = await loadAccountContext(accountId);
   const { caller, today, state } = context;
 
-  const [rows, { paidSamples }] = await Promise.all([
+  const [rows, events, { paidSamples }] = await Promise.all([
     fetchAllPages((from, to) =>
       caller.supabase
         .from("payments")
         .select(
-          "id, amount, tds_amount, paid_on, method, reference, created_at, " +
+          "id, amount, tds_amount, paid_on, method, reference, created_at, money_event_id, " +
             "invoices!inner(id, invoice_number, amount, account_id)",
         )
         .eq("org_id", caller.orgId)
@@ -553,56 +565,58 @@ export async function buildAccountPayments(accountId: string): Promise<AccountPa
         .order("id")
         .range(from, to),
     ) as Promise<unknown[]> as Promise<PaymentRow[]>,
+    fetchAllPages((from, to) =>
+      caller.supabase
+        .from("money_events")
+        .select(
+          "id, amount_paise, applied_paise, paid_on, method, bank_reference, status, created_at",
+        )
+        .eq("org_id", caller.orgId)
+        .eq("currency", "INR")
+        .eq("hint_account_id", state.row.id)
+        .neq("status", "dismissed")
+        .order("paid_on", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ) as Promise<unknown[]> as Promise<MoneyEventRow[]>,
     loadAccountBook(context),
   ]);
 
-  const paidPerInvoice = new Map<string, number>();
-  for (const row of rows) {
-    paidPerInvoice.set(
-      row.invoices.id,
-      (paidPerInvoice.get(row.invoices.id) ?? 0) + toPaise(row.amount) + toPaise(row.tds_amount),
-    );
-  }
+  const inBooks = await paymentsInBooks(
+    caller,
+    rows.filter((r) => r.money_event_id !== null).map((r) => r.id),
+  );
   const tdsRate =
     state.row.tds_section === "None" || state.row.tds_rate === null
       ? null
       : Number(state.row.tds_rate);
-  const since = addDays(today, -90);
+
+  const built = buildAccountPaymentItems({
+    payments: rows.map((row) => ({
+      id: row.id,
+      invoice_id: row.invoices.id,
+      invoice_number: row.invoices.invoice_number,
+      invoice_amount_paise: toPaise(row.invoices.amount),
+      amount_paise: toPaise(row.amount),
+      tds_paise: toPaise(row.tds_amount),
+      paid_on: row.paid_on as IsoDate,
+      method: row.method,
+      reference: row.reference,
+      created_at: row.created_at,
+      money_event_id: row.money_event_id,
+    })),
+    events: events.map((e) => ({ ...e, paid_on: e.paid_on as IsoDate })),
+    inBooks,
+    tdsRate,
+    today,
+  });
 
   return {
     stats: {
-      received_90d: paiseToMoney(
-        rows.filter((r) => r.paid_on >= since).reduce((sum, r) => sum + toPaise(r.amount), 0),
-      ),
-      unapplied_total: "0.00",
+      ...built.stats,
       average_delay_days: avgDaysLate(paidSamples.get(state.row.id) ?? [], today),
     },
-    items: rows.map((row) => {
-      const gross = toPaise(row.invoices.amount);
-      const balance = gross - (paidPerInvoice.get(row.invoices.id) ?? 0);
-      const status = paymentStatus(gross, balance, tdsRate);
-      const source = PAYMENT_SOURCES.find((s) => s === row.method) ?? "Manual";
-      return {
-        payment_id: row.id,
-        date: row.paid_on,
-        source,
-        reference: row.reference ?? "",
-        amount: paiseToMoney(toPaise(row.amount)),
-        applied_to: row.invoices.invoice_number,
-        is_applied: true,
-        status_label: status.label,
-        status_tone: status.tone,
-        action_label: status.actionLabel,
-        action_kind: status.actionKind,
-        allocations: [
-          {
-            invoice_id: row.invoices.id,
-            invoice_number: row.invoices.invoice_number,
-            amount: paiseToMoney(toPaise(row.amount)),
-          },
-        ],
-      };
-    }),
+    items: built.items,
   };
 }
 

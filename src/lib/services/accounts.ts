@@ -44,6 +44,10 @@ import {
   getMockAccountPayments,
   getMockAccountsList,
   MockAccountsConflictError,
+  mockAddAccountPayment,
+  mockApplyAccountPayment,
+  mockDismissAccountPayment,
+  mockReverseAccountPayment,
   mockArchiveAccount,
   mockCreateContact,
   mockDeleteContact,
@@ -391,6 +395,101 @@ export async function getAccountPayments(accountId: string): Promise<AccountPaym
     headers: { Accept: "application/json" },
   });
   return accountPaymentsSchema.parse(body);
+}
+
+/** One line of an allocation: cash and the TDS the client withheld, in paise. */
+export type PaymentAllocationInput = {
+  invoice_id: string;
+  amount_paise: number;
+  tds_paise: number;
+};
+
+const JSON_POST = { Accept: "application/json", "Content-Type": "application/json" };
+
+/** Runs a mock payment write, turning its refusal into the same error the API gives. */
+async function mockPaymentWrite<T>(run: () => T): Promise<T> {
+  await delay(MOCK_DELAY_MS);
+  try {
+    return run();
+  } catch (error) {
+    return toAccountsApiError(error);
+  }
+}
+
+/**
+ * `POST /api/v1/payments/{eventId}/apply` — puts a received payment on one or
+ * more of this account's invoices. All or nothing: the database refuses the
+ * whole split if any line is over what is owed or over what is left.
+ */
+export async function applyAccountPayment(
+  accountId: string,
+  eventId: string,
+  allocations: PaymentAllocationInput[],
+): Promise<void> {
+  const id = accountIdSchema.parse(accountId);
+  if (getPublicEnv().useAccountsMocks) {
+    return mockPaymentWrite(() => mockApplyAccountPayment(id, eventId, allocations));
+  }
+  await requestJson(`/payments/${eventId}/apply`, {
+    method: "POST",
+    headers: JSON_POST,
+    body: JSON.stringify({ account_id: id, allocations }),
+  });
+}
+
+/**
+ * `POST /api/v1/payments/{eventId}/reverse` — takes the whole payment off its
+ * invoices. `booksAcknowledged` is the person's yes when part of it is
+ * already in Tally, Zoho or QuickBooks and has to be reversed there too.
+ */
+export async function reverseAccountPayment(
+  accountId: string,
+  eventId: string,
+  booksAcknowledged: boolean,
+): Promise<void> {
+  const id = accountIdSchema.parse(accountId);
+  if (getPublicEnv().useAccountsMocks) {
+    return mockPaymentWrite(() => mockReverseAccountPayment(id, eventId));
+  }
+  await requestJson(`/payments/${eventId}/reverse`, {
+    method: "POST",
+    headers: JSON_POST,
+    body: JSON.stringify({ books_acknowledged: booksAcknowledged }),
+  });
+}
+
+/** `POST /api/v1/payments/{eventId}/dismiss` — for money that isn't a client payment. */
+export async function dismissAccountPayment(
+  accountId: string,
+  eventId: string,
+  reason: string,
+): Promise<void> {
+  const id = accountIdSchema.parse(accountId);
+  if (getPublicEnv().useAccountsMocks) {
+    return mockPaymentWrite(() => mockDismissAccountPayment(id, eventId));
+  }
+  await requestJson(`/payments/${eventId}/dismiss`, {
+    method: "POST",
+    headers: JSON_POST,
+    body: JSON.stringify({ reason }),
+  });
+}
+
+/** `POST /api/v1/payments` — a payment typed in from a bank statement, for this account. */
+export async function addAccountPayment(
+  accountId: string,
+  input: { amount_paise: number; received_on: string; utr: string },
+): Promise<void> {
+  const id = accountIdSchema.parse(accountId);
+  if (getPublicEnv().useAccountsMocks) {
+    await mockPaymentWrite(() => mockAddAccountPayment(id, input));
+    return;
+  }
+  await requestJson("/payments", {
+    method: "POST",
+    headers: JSON_POST,
+    body: JSON.stringify({ account_id: id, ...input }),
+  });
 }
 
 /** `GET /api/v1/accounts/{id}/activity?limit=` */

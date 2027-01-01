@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { AppButton } from "@/components/app/AppButton";
-import { ComingSoonNotification } from "@/components/app/ComingSoonNotification";
 import {
   Dialog,
   DialogContent,
@@ -12,9 +12,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatINR, formatShortDate } from "@/lib/format";
-import { getAccountInvoices, accountsQueryKeys } from "@/lib/services/accounts";
+import { invalidateAfterPaymentChange } from "@/lib/queries/payments";
+import { fromPaise, oldestFirst, splitProblem, toPaise, totals } from "@/lib/payments/split";
 import type { AccountPayment } from "@/lib/schemas/accounts";
-import { moneyToCents, useAllocationState } from "@/lib/hooks/useAllocationState";
+import type { OpenInvoice } from "@/lib/schemas/payment-queue";
+import {
+  accountsQueryKeys,
+  applyAccountPayment,
+  getAccountInvoices,
+  reverseAccountPayment,
+} from "@/lib/services/accounts";
 
 interface PaymentAllocationModalProps {
   open: boolean;
@@ -23,361 +30,431 @@ interface PaymentAllocationModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
-type TdsOption = "None" | "194C" | "194J" | "194H" | "Custom";
+type Inputs = Record<string, { cash: string; tds: string }>;
 
-/** Modal for allocating received payments to unpaid invoices with per-invoice TDS selection and balance tracking. Prevents over-allocation and supports auto-fill. */
+/** Integer paise as ₹ for the screen. */
+const rupees = (paise: number) => formatINR(fromPaise(paise));
+
+/**
+ * Allocate a received payment across this account's open invoices, or look at
+ * how one was split and reverse it.
+ *
+ * Each invoice takes cash and, separately, the TDS the client withheld on it.
+ * The invoice is credited cash + TDS; TDS never comes out of the money that
+ * arrived. Money not put on an invoice stays on the account as unapplied
+ * credit and can be allocated later.
+ */
 export function PaymentAllocationModal({
   open,
   payment,
   accountId,
   onOpenChange,
 }: PaymentAllocationModalProps) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const [isDirty, setIsDirty] = useState(false);
-  const [comingSoonMessage, setComingSoonMessage] = useState<string | null>(null);
-  const comingSoonTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [confirmingReverse, setConfirmingReverse] = useState(false);
-
-  useEffect(
-    () => () => {
-      if (comingSoonTimer.current) clearTimeout(comingSoonTimer.current);
-    },
-    [],
+  if (!payment) return null;
+  const canAllocate = payment.event_id !== null && toPaise(payment.unapplied) !== 0;
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : onOpenChange(false))}>
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-hidden flex flex-col">
+        {canAllocate ? (
+          <AllocateForm
+            key={`${payment.payment_id}:${payment.unapplied}`}
+            payment={payment}
+            accountId={accountId}
+            onClose={() => onOpenChange(false)}
+          />
+        ) : (
+          <SplitView
+            key={payment.payment_id}
+            payment={payment}
+            accountId={accountId}
+            onClose={() => onOpenChange(false)}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
   );
+}
 
-  const showComingSoon = (message: string) => {
-    setComingSoonMessage(message);
-    if (comingSoonTimer.current) clearTimeout(comingSoonTimer.current);
-    comingSoonTimer.current = setTimeout(() => setComingSoonMessage(null), 4000);
-  };
+/** The split form: cash and TDS per open invoice, checked here and again by the database. */
+function AllocateForm({
+  payment,
+  accountId,
+  onClose,
+}: {
+  payment: AccountPayment;
+  accountId: string;
+  onClose: () => void;
+}) {
+  const client = useQueryClient();
+  const eventId = payment.event_id ?? "";
+  const unapplied = toPaise(payment.unapplied) ?? 0;
+  const [inputs, setInputs] = useState<Inputs>({});
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const invoicesQuery = useQuery({
     queryKey: accountsQueryKeys.invoices(accountId),
     queryFn: () => getAccountInvoices(accountId),
-    enabled: open && !!payment,
   });
 
-  // Memoised so setInvoices keeps its identity between renders; a new array
-  // here would re-run the effect below and reset the user's edits.
-  const initialAllocations = useMemo(
-    () =>
-      payment?.allocations.map((a) => ({
-        invoiceId: a.invoice_id,
-        invoiceNumber: a.invoice_number,
-        amount: a.amount,
-      })),
-    [payment],
+  // The database takes one line per invoice per payment, so an invoice this
+  // payment is already on isn't offered again; reverse to change it.
+  const alreadyOn = useMemo(
+    () => new Set(payment.allocations.map((a) => a.invoice_id)),
+    [payment.allocations],
   );
-  const allocation = useAllocationState(payment?.amount ?? "0.00", initialAllocations);
-  const { setInvoices } = allocation;
+  const invoices: OpenInvoice[] = useMemo(
+    () =>
+      (invoicesQuery.data?.groups ?? [])
+        .flatMap((g) => g.invoices)
+        .map((inv) => ({
+          invoice_id: inv.invoice_id,
+          account_id: accountId,
+          number: inv.number,
+          due_date: inv.due_date,
+          open_paise: toPaise(inv.amount_outstanding) ?? 0,
+        }))
+        .filter((inv) => inv.open_paise > 0 && !alreadyOn.has(inv.invoice_id)),
+    [invoicesQuery.data, accountId, alreadyOn],
+  );
 
+  const parsed = invoices
+    .filter((inv) => selected.has(inv.invoice_id))
+    .map((inv) => ({
+      invoice_id: inv.invoice_id,
+      amount_paise: toPaise(inputs[inv.invoice_id]?.cash ?? ""),
+      tds_paise: toPaise(inputs[inv.invoice_id]?.tds ?? ""),
+    }));
+  const unreadable = parsed.some((r) => r.amount_paise === null || r.tds_paise === null);
+  const rows = parsed
+    .map((r) => ({ ...r, amount_paise: r.amount_paise ?? 0, tds_paise: r.tds_paise ?? 0 }))
+    .filter((r) => r.amount_paise > 0 || r.tds_paise > 0);
+  const sum = totals(unapplied, rows);
+  const problem = unreadable
+    ? "Use numbers only, with up to two decimals."
+    : splitProblem(unapplied, rows, invoices);
+
+  const apply = useMutation({
+    mutationFn: () => applyAccountPayment(accountId, eventId, rows),
+    onSuccess: () => {
+      toast.success(
+        sum.left > 0
+          ? `Allocated. ${rupees(sum.left)} stays on the account to allocate later.`
+          : "Allocated. Reminders stop for invoices that are now settled.",
+      );
+      onClose();
+    },
+    onError: (error) => toast.error(error.message),
+    onSettled: () => invalidateAfterPaymentChange(client),
+  });
+
+  // A refetch after another person's change can close an invoice; drop it.
   useEffect(() => {
-    if (!open || !invoicesQuery.data) return;
+    const open = new Set(invoices.map((i) => i.invoice_id));
+    setSelected((current) => {
+      const next = new Set([...current].filter((id) => open.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [invoices]);
 
-    const invoices = invoicesQuery.data.groups.flatMap((group) =>
-      group.invoices.map((inv) => ({
-        invoiceId: inv.invoice_id,
-        invoiceNumber: inv.number,
-        outstandingBalance: inv.amount_outstanding,
-      })),
+  const cashLeftFor = (invoiceId: string) =>
+    unapplied -
+    rows.filter((r) => r.invoice_id !== invoiceId).reduce((s, r) => s + r.amount_paise, 0);
+
+  const toggle = (invoice: OpenInvoice) => {
+    const on = !selected.has(invoice.invoice_id);
+    setSelected((current) => {
+      const next = new Set(current);
+      if (on) next.add(invoice.invoice_id);
+      else next.delete(invoice.invoice_id);
+      return next;
+    });
+    const cash = on
+      ? Math.max(0, Math.min(invoice.open_paise, cashLeftFor(invoice.invoice_id)))
+      : 0;
+    setInputs((current) => ({
+      ...current,
+      [invoice.invoice_id]: { cash: on && cash > 0 ? fromPaise(cash) : "", tds: "" },
+    }));
+  };
+
+  const set = (id: string, field: "cash" | "tds", value: string) => {
+    setSelected((current) => (current.has(id) ? current : new Set(current).add(id)));
+    setInputs((current) => ({
+      ...current,
+      [id]: { cash: "", tds: "", ...current[id], [field]: value },
+    }));
+  };
+
+  const fillOldestFirst = () => {
+    const fill = oldestFirst(unapplied, invoices);
+    setSelected(new Set(fill.map((a) => a.invoice_id)));
+    setInputs(
+      Object.fromEntries(
+        fill.map((a) => [a.invoice_id, { cash: fromPaise(a.amount_paise), tds: "" }]),
+      ),
     );
-
-    setInvoices(invoices);
-  }, [invoicesQuery.data, open, setInvoices]);
-
-  const handleAutoFill = () => {
-    if (!invoicesQuery.data) return;
-
-    const invoicesByAge = invoicesQuery.data.groups.flatMap((group) =>
-      group.invoices.map((inv) => ({
-        invoiceId: inv.invoice_id,
-        outstandingBalance: inv.amount_outstanding,
-      })),
-    );
-
-    allocation.autoFillOldestFirst(invoicesByAge);
-    setIsDirty(true);
   };
 
-  const handleClose = () => {
-    if (isDirty) {
-      if (!window.confirm("Discard changes to this allocation?")) return;
-    }
-    setIsDirty(false);
-    setConfirmingReverse(false);
-    onOpenChange(false);
-  };
-
-  const handleApply = () => {
-    if (allocation.balance.isOverAllocated) return;
-    showComingSoon("Saving allocations is coming soon — backend support is being added.");
-  };
-
-  const handleDialogKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Tab" && dialogRef.current) {
-      const focusables = Array.from(
-        dialogRef.current.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])'),
-      ).filter((el) => !(el as HTMLButtonElement | HTMLInputElement).disabled);
-
-      if (!focusables.length) return;
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement;
-
-      if (e.shiftKey && active === first) {
-        e.preventDefault();
-        (last as HTMLElement).focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        (first as HTMLElement).focus();
-      }
-    }
-  };
-
-  if (!payment) return null;
-
-  const hasAllocations = payment.allocations.length > 0;
-  const remainingCents = allocation.balance.receivedCents - allocation.balance.allocatedCents;
-  const isFullyAllocated = allocation.balance.allocatedCents === allocation.balance.receivedCents;
-  // Money left over that is smaller than every unpicked invoice's balance
-  // can't settle anything, so it stays on the account as credit.
-  const uncheckedRows = allocation.rows.filter((r) => !r.selected);
-  const heldAsCredit =
-    remainingCents > 0n &&
-    uncheckedRows.length > 0 &&
-    uncheckedRows.every((r) => remainingCents < moneyToCents(r.outstandingBalance));
-  const tdsOptions: TdsOption[] = ["None", "194J", "194C", "194H", "Custom"];
+  const alreadyApplied = (toPaise(payment.amount) ?? 0) - unapplied;
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : handleClose())}>
-      <DialogContent
-        className="max-h-[90vh] max-w-2xl overflow-hidden flex flex-col"
-        onKeyDown={handleDialogKeyDown}
-      >
-        <DialogHeader>
-          <DialogTitle>Allocate payment</DialogTitle>
-          <DialogDescription>
-            {formatINR(payment.amount)} received · {payment.source} ·{" "}
-            {formatShortDate(payment.date)}
-          </DialogDescription>
-        </DialogHeader>
+    <form
+      className="flex min-h-0 flex-1 flex-col"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!problem) apply.mutate();
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>Allocate payment</DialogTitle>
+        <DialogDescription>
+          {formatINR(payment.amount)} received · {payment.source} · {formatShortDate(payment.date)}
+          {alreadyApplied > 0 ? ` · ${rupees(unapplied)} left to allocate` : null}
+        </DialogDescription>
+      </DialogHeader>
 
-        <div className="space-y-4 overflow-y-auto flex-1" ref={dialogRef}>
-          <div className="px-6">
-            {/* Auto-fill button */}
-            <AppButton
-              variant="text"
-              onClick={handleAutoFill}
-              disabled={invoicesQuery.isLoading}
-              className="mb-3"
-            >
-              Auto-fill oldest first
-            </AppButton>
-
-            {/* Invoice rows */}
-            {invoicesQuery.isLoading ? (
-              <div className="space-y-2">
-                {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className="h-12 bg-subtle rounded animate-pulse" />
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-0 divide-y divide-hairline">
-                {allocation.rows.map((row) => (
-                  <div key={row.invoiceId} className="py-3">
-                    <div className="flex items-center gap-3 mb-2">
-                      <input
-                        type="checkbox"
-                        id={`chk-${row.invoiceId}`}
-                        checked={row.selected}
-                        onChange={() => {
-                          allocation.toggleInvoice(row.invoiceId);
-                          setIsDirty(true);
-                        }}
-                        className="w-4 h-4 accent-accent"
-                      />
-                      <label
-                        htmlFor={`chk-${row.invoiceId}`}
-                        className="flex-1 text-body font-semibold text-fg cursor-pointer"
-                      >
-                        {row.invoiceNumber}{" "}
-                        <span className="font-normal text-fg-muted">· balance</span>{" "}
-                        <span className="tnum font-semibold text-fg">
-                          {formatINR(row.outstandingBalance)}
-                        </span>
-                      </label>
-                      <label htmlFor={`amt-${row.invoiceId}`} className="sr-only">
-                        Amount allocated to {row.invoiceNumber}
-                      </label>
-                      <input
-                        id={`amt-${row.invoiceId}`}
-                        type="text"
-                        inputMode="numeric"
-                        value={row.allocated}
-                        onChange={(e) => {
-                          allocation.setAllocationAmount(row.invoiceId, e.target.value);
-                          setIsDirty(true);
-                        }}
-                        disabled={!row.selected}
-                        className="tnum w-28 rounded border border-hairline px-2 py-1.5 text-right text-body font-semibold text-fg disabled:opacity-50 disabled:cursor-not-allowed focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2"
-                      />
-                    </div>
-
-                    {/* TDS options - show for selected invoices */}
-                    {row.selected && (
-                      <div className="pl-7 space-y-2">
-                        <div className="text-prose font-semibold text-fg-muted uppercase tracking-wide text-xs">
-                          TDS treatment
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {tdsOptions.map((opt) => (
-                            <button
-                              key={opt}
-                              type="button"
-                              disabled
-                              title="Coming soon"
-                              className="px-3 py-1 text-prose font-semibold border border-hairline rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              {opt}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
+      <div className="flex-1 space-y-4 overflow-y-auto px-6 py-2">
+        {payment.allocations.length > 0 ? (
+          <div className="rounded-lg bg-subtle px-4 py-3 text-prose text-fg">
+            Already on{" "}
+            {payment.allocations
+              .map(
+                (a) =>
+                  `${a.invoice_number} (${formatINR(a.amount)}${
+                    toPaise(a.tds) ? ` + ${formatINR(a.tds)} TDS` : ""
+                  })`,
+              )
+              .join(", ")}
+            .
           </div>
+        ) : null}
 
-          {/* Balance tracking */}
-          <div className="px-6 space-y-2">
-            <div
-              className={`rounded-lg border p-3 flex items-center gap-2 ${
-                allocation.balance.isOverAllocated
-                  ? "bg-error-tint border-error-edge"
-                  : isFullyAllocated
-                    ? "bg-accent-tint border-accent"
-                    : "bg-warn-tint border-warn-edge"
-              }`}
-            >
-              {!allocation.balance.isOverAllocated && isFullyAllocated && (
-                <svg width="16" height="16" viewBox="0 0 16 16" className="flex-shrink-0">
-                  <circle cx="8" cy="8" r="7" fill="#DCEEE5" />
-                  <path
-                    d="M5 8.2 L7 10.2 L11 6"
-                    stroke="#087A52"
-                    strokeWidth="1.6"
-                    fill="none"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              )}
-              <div className="tnum text-body font-semibold">
-                {allocation.balance.isOverAllocated
-                  ? `${formatINR(
-                      (() => {
-                        const excess =
-                          allocation.balance.allocatedCents - allocation.balance.receivedCents;
-                        const rupees = excess / 100n;
-                        const paise = excess % 100n;
-                        return `${rupees}.${paise.toString().padStart(2, "0")}`;
-                      })(),
-                    )} over-allocated`
-                  : isFullyAllocated
-                    ? "Fully allocated"
-                    : `${formatINR(allocation.balance.remaining)} left`}
-              </div>
-            </div>
-
-            {heldAsCredit && (
-              <div className="text-prose text-warn">
-                {formatINR(allocation.balance.remaining)} will be held as unapplied credit on this
-                account.
-              </div>
-            )}
-
-            {allocation.balance.isOverAllocated && (
-              <div className="text-prose text-danger">
-                You've allocated{" "}
-                {formatINR(
-                  (() => {
-                    const excess =
-                      allocation.balance.allocatedCents - allocation.balance.receivedCents;
-                    const rupees = excess / 100n;
-                    const paise = excess % 100n;
-                    return `${rupees}.${paise.toString().padStart(2, "0")}`;
-                  })(),
-                )}{" "}
-                more than was received.
-              </div>
-            )}
+        {invoicesQuery.isPending ? (
+          <div className="space-y-2">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-12 animate-pulse rounded bg-subtle" />
+            ))}
           </div>
-
-          {comingSoonMessage && (
-            <div className="px-6">
-              <ComingSoonNotification message={comingSoonMessage} variant="toast" />
-            </div>
-          )}
-        </div>
-
-        <DialogFooter className="flex items-center justify-between px-6 py-4 border-t border-hairline">
-          {!confirmingReverse && hasAllocations && (
+        ) : invoicesQuery.isError ? (
+          <div className="flex items-center gap-3">
+            <p className="text-prose font-semibold text-danger">
+              Couldn't load this account's invoices.
+            </p>
             <AppButton
               variant="secondary"
-              onClick={() => setConfirmingReverse(true)}
-              className="text-danger"
+              type="button"
+              onClick={() => void invoicesQuery.refetch()}
             >
-              Reverse this allocation
+              Retry
             </AppButton>
-          )}
+          </div>
+        ) : invoices.length === 0 ? (
+          <p className="text-prose text-fg-muted">
+            This account has no open invoices to put this payment on.
+          </p>
+        ) : (
+          <>
+            <AppButton variant="text" type="button" onClick={fillOldestFirst}>
+              Fill oldest first
+            </AppButton>
+            <ul className="divide-y divide-hairline rounded-lg border border-hairline">
+              {invoices.map((invoice) => {
+                const id = invoice.invoice_id;
+                const on = selected.has(id);
+                const cash = toPaise(inputs[id]?.cash ?? "") ?? 0;
+                const rest = invoice.open_paise - cash;
+                return (
+                  <li key={id} className="px-4 py-3">
+                    <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_9rem_8rem]">
+                      <label className="col-span-2 flex cursor-pointer items-start gap-3 sm:col-span-1">
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          onChange={() => toggle(invoice)}
+                          className="mt-1 h-4 w-4 accent-accent"
+                        />
+                        <span>
+                          <span className="block text-body font-semibold text-fg">
+                            {invoice.number}
+                          </span>
+                          <span className="block text-prose text-fg-muted">
+                            {rupees(invoice.open_paise)} owed · due{" "}
+                            {formatShortDate(invoice.due_date)}
+                          </span>
+                        </span>
+                      </label>
+                      {(["cash", "tds"] as const).map((field) => (
+                        <label key={field} className="block">
+                          <span className="text-prose text-fg-muted">
+                            {field === "cash" ? "Payment" : "TDS deducted"}
+                          </span>
+                          <input
+                            className="field tnum mt-1 text-right"
+                            inputMode="decimal"
+                            aria-label={`${field === "cash" ? "Payment" : "TDS"} for ${invoice.number}`}
+                            value={inputs[id]?.[field] ?? ""}
+                            onChange={(e) => set(id, field, e.target.value)}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    {on && cash > 0 && rest > 0 ? (
+                      <AppButton
+                        variant="text"
+                        type="button"
+                        className="mt-1 sm:ml-7"
+                        onClick={() => set(id, "tds", fromPaise(rest))}
+                      >
+                        Count the other {rupees(rest)} as TDS
+                      </AppButton>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
 
-          {confirmingReverse && (
-            <div className="flex items-center gap-3">
-              <p className="text-prose text-fg-muted">
-                Reverse {formatINR(payment.amount)} across {payment.allocations.length} invoice
-                {payment.allocations.length !== 1 ? "s" : ""}? Their balances and aging will be
-                restored.
-              </p>
-              <AppButton variant="secondary" onClick={() => setConfirmingReverse(false)}>
-                Cancel
-              </AppButton>
-              <AppButton
-                variant="secondary"
-                onClick={() => {
-                  setConfirmingReverse(false);
-                  showComingSoon(
-                    "Reversing allocations is coming soon — backend support is being added.",
-                  );
-                }}
-              >
-                Reverse allocation
-              </AppButton>
+        <dl className="grid grid-cols-3 gap-3 rounded-lg bg-subtle px-4 py-3">
+          {(
+            [
+              ["Allocated", sum.cash],
+              ["TDS", sum.tds],
+              ["Left on account", Math.max(sum.left, 0)],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-prose text-fg-muted">{label}</dt>
+              <dd className="tnum text-body font-semibold text-fg">{rupees(value)}</dd>
             </div>
-          )}
+          ))}
+        </dl>
+        {problem && rows.length > 0 ? (
+          <p role="alert" className="text-prose font-semibold text-danger">
+            {problem}
+          </p>
+        ) : sum.left > 0 && rows.length > 0 ? (
+          <p className="text-prose text-fg-muted">
+            {rupees(sum.left)} stays on this account as unapplied credit. You can allocate it later.
+          </p>
+        ) : null}
+      </div>
 
-          {!confirmingReverse && (
-            <div className="flex gap-2">
-              <AppButton variant="secondary" onClick={handleClose}>
-                Cancel
-              </AppButton>
-              <AppButton
-                onClick={handleApply}
-                disabled={allocation.balance.isOverAllocated}
-                title={
-                  allocation.balance.isOverAllocated
-                    ? "Cannot apply: allocation exceeds received amount"
-                    : ""
-                }
-              >
-                Apply
-              </AppButton>
-            </div>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <DialogFooter className="border-t border-hairline px-6 py-4">
+        <AppButton variant="secondary" type="button" onClick={onClose}>
+          Cancel
+        </AppButton>
+        <AppButton type="submit" disabled={problem !== null} loading={apply.isPending}>
+          {sum.tds > 0 ? "Apply with TDS" : "Apply"}
+        </AppButton>
+      </DialogFooter>
+    </form>
+  );
+}
+
+/** How a payment was split, with Reverse for one received here. */
+function SplitView({
+  payment,
+  accountId,
+  onClose,
+}: {
+  payment: AccountPayment;
+  accountId: string;
+  onClose: () => void;
+}) {
+  const client = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
+  const eventId = payment.event_id;
+  const reverse = useMutation({
+    mutationFn: () => reverseAccountPayment(accountId, eventId ?? "", acknowledged),
+    onSuccess: () => {
+      toast.success("Reversed. The invoices are open again and reminders restart.");
+      onClose();
+    },
+    onError: (error) => toast.error(error.message),
+    onSettled: () => invalidateAfterPaymentChange(client),
+  });
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Payment split</DialogTitle>
+        <DialogDescription>
+          {formatINR(payment.amount)} received · {payment.source} · {formatShortDate(payment.date)}
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="flex-1 space-y-4 overflow-y-auto px-6 py-2">
+        <ul className="divide-y divide-hairline rounded-lg border border-hairline">
+          {payment.allocations.map((a) => (
+            <li key={a.invoice_id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <span className="text-body font-semibold text-fg">{a.invoice_number}</span>
+              <span className="tnum text-body text-fg">
+                {formatINR(a.amount)}
+                {toPaise(a.tds) ? (
+                  <span className="text-fg-muted"> + {formatINR(a.tds)} TDS</span>
+                ) : null}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-prose text-fg-muted">{payment.status_label}</p>
+        {eventId === null ? (
+          <p className="text-prose text-fg-muted">
+            This payment came in from your books or an import, so any change to it is made there.
+          </p>
+        ) : null}
+        {confirming && payment.in_books ? (
+          <label className="flex gap-3 rounded-lg bg-warn-tint px-4 py-3 text-prose font-semibold text-warn">
+            <input
+              type="checkbox"
+              checked={acknowledged}
+              onChange={(e) => setAcknowledged(e.target.checked)}
+            />
+            This receipt is already in your books. I will reverse it there myself.
+          </label>
+        ) : null}
+        {confirming ? (
+          <p className="text-prose text-fg">
+            Reverse {formatINR(payment.amount)} across {payment.allocations.length} invoice
+            {payment.allocations.length === 1 ? "" : "s"}? Their balances go back to what they were
+            and reminders start again.
+          </p>
+        ) : null}
+      </div>
+
+      <DialogFooter className="border-t border-hairline px-6 py-4">
+        {eventId !== null && payment.is_applied && !confirming ? (
+          <AppButton
+            variant="secondary"
+            type="button"
+            className="text-danger"
+            onClick={() => setConfirming(true)}
+          >
+            Reverse this allocation
+          </AppButton>
+        ) : null}
+        {confirming ? (
+          <>
+            <AppButton variant="secondary" type="button" onClick={() => setConfirming(false)}>
+              Keep it
+            </AppButton>
+            <AppButton
+              type="button"
+              disabled={payment.in_books && !acknowledged}
+              loading={reverse.isPending}
+              onClick={() => reverse.mutate()}
+            >
+              Reverse allocation
+            </AppButton>
+          </>
+        ) : (
+          <AppButton variant="secondary" type="button" onClick={onClose}>
+            Close
+          </AppButton>
+        )}
+      </DialogFooter>
+    </>
   );
 }
